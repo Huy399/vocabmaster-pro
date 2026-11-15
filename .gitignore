@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+
+# Database (Giữ sạch dữ liệu cá nhân khi chia sẻ, ngoại trừ từ điển offline)
+*.db
+*.db-wal
+*.db-shm
+!app/dict_av.db
+vocab.db
+
+# Environment, Archives & Config
+.env
+.DS_Store
+*.log
+*.zip
