@@ -1,73 +1,125 @@
-# VocabMaster 🎓 - Web Học Từ Vựng Tiếng Anh Từ Tài Liệu (PDF / DOCX)
+# VocabMaster Pro 🎓 - Web Học Từ Vựng Tiếng Anh Thông Minh
 
-Hệ thống Web Application hoàn chỉnh giúp tự động hóa quá trình học từ vựng tiếng Anh từ các tài liệu bạn tải lên (sách, bài báo, tài liệu học tập định dạng PDF, Word DOCX hoặc văn bản TXT).
+Hệ thống Web Application hoàn chỉnh giúp tự động hóa quá trình học từ vựng tiếng Anh từ tài liệu bạn tải lên (sách, bài báo, tài liệu học tập định dạng **PDF, DOCX, TXT, CSV**), kết hợp công cụ dịch ngữ cảnh, tra từ đồng/trái nghĩa và thuật toán lặp lại ngắt quãng hiện đại.
 
 ---
 
 ## 🌟 Các tính năng nổi bật
 
-### 1. Cơ chế trích xuất từ vựng kép (Hybrid Extraction)
-* **Chế độ Offline Smart NLP (Mặc định)**: Tự động quét và trích xuất **TOÀN BỘ từ vựng** có trong tài liệu (không giới hạn số lượng, xử lý hàng nghìn từ chỉ trong 0.05 giây), lọc stop words, tìm câu ngữ cảnh thực tế trong tài liệu và tra nghĩa tiếng Việt cùng phiên âm IPA tích hợp sẵn. Hoạt động 100% không cần kết nối mạng hay API key.
-* **Chế độ Gemini AI (Tùy chọn)**: Bạn có thể nhập `Gemini API Key` trực tiếp trên thanh Cài đặt của web để AI tự động phân tích ngữ cảnh chuyên sâu các từ vựng học thuật quan trọng, sau đó hệ thống tự động kết hợp để lưu trữ toàn bộ từ vựng trong file bài đọc.
+### 1. Cơ chế trích xuất từ vựng kép (Hybrid Extraction) & Nhập/Xuất dữ liệu
+* **Chế độ Offline Smart NLP (Mặc định)**: Tự động quét và trích xuất từ vựng từ file PDF, DOCX, TXT với từ điển Anh–Việt tích hợp (`app/dict_av.db`, `app/offline_dict.json`), tìm câu ngữ cảnh thực tế, lọc stop words và gắn phiên âm IPA + cấp độ CEFR. Hoạt động 100% không cần API key.
+* **Nhập CSV & Xuất Anki**: Hỗ trợ nhập danh sách từ vựng trực tiếp từ file `.csv` và xuất kho từ vựng ra file CSV tương thích Anki.
+* **Chế độ Gemini AI (Tùy chọn)**: Nhập `Gemini API Key` trong phần Cài đặt trên giao diện web (mặc định dùng `gemini-2.5-flash`) để AI phân tích ngữ cảnh chuyên sâu và bóc tách từ vựng học thuật.
 
-### 2. Sáu (6) phương pháp học từ vựng trực quan
-1. 📇 **Thẻ ghi nhớ 3D (Flashcards Mode)**:
-   * Hiệu ứng lật thẻ 3D mượt mà.
-   * Phát âm âm thanh chuẩn (US/UK) qua Web Speech API.
-   * Hiển thị từ, loại từ, cấp độ CEFR, phiên âm IPA, nghĩa tiếng Việt và câu ví dụ ngữ cảnh từ tài liệu gốc.
+### 2. Chín (9) tab học tập & công cụ tích hợp
+1. 📇 **1. Flashcards 3D**:
+   * Hiệu ứng lật thẻ 3D mượt mà, phát âm chuẩn (US/UK) qua Web Speech API.
+   * Hiển thị từ, loại từ, cấp độ CEFR, phiên âm IPA, nghĩa tiếng Việt và câu ví dụ ngữ cảnh.
    * Phím tắt: `Space` (Lật thẻ), `Mũi tên Trái/Phải` (Chuyển thẻ), `1/3/4/5` (Đánh giá độ nhớ).
-2. 🧠 **Lặp lại ngắt quãng (Spaced Repetition System - SM-2)**:
-   * Ứng dụng thuật toán SuperMemo-2 (chuẩn Anki) tính toán thời điểm vàng cần ôn tập từng từ dựa trên mức độ phản xạ của bạn (`Quên`, `Khó`, `Tốt`, `Dễ`).
-3. 🎯 **Trắc nghiệm 4 lựa chọn (Quiz Mode)**:
-   * Đặt câu hỏi ngữ cảnh với 4 đáp án (1 đúng + 3 sai được sinh tự động), tính điểm và duy trì chuỗi thắng (Streak 🔥).
-4. ✍️ **Điền từ vào chỗ trống (Fill in the Blanks)**:
-   * Ẩn từ vựng trong chính câu gốc của tài liệu tải lên. Có nút gợi ý chữ cái đầu và kiểm tra tự động khi nhấn `Enter`.
-5. 🧩 **Trò chơi ghép thẻ từ vựng (Word Matching Game)**:
-   * Ghép đôi các thẻ từ vựng tiếng Anh với nghĩa tiếng Việt tương ứng dưới áp lực đồng hồ đếm giây và hiệu ứng pháo hoa khi chiến thắng.
-6. 📖 **Đọc tài liệu tương tác (Interactive Document Reader)**:
-   * Hiển thị toàn bộ văn bản tài liệu đã upload. Click vào bất kỳ từ nào trên trang để xem nghĩa, nghe phát âm và bấm "+ Thêm vào danh sách học".
-7. 📚 **Kho từ vựng & Quản lý**:
-   * Tìm kiếm từ vựng, lọc theo trạng thái (`Mới`, `Đang học`, `Thành thạo`), thêm từ mới thủ công và xóa từ.
+2. 🧠 **2. Ôn tập SRS (FSRS v5 + SM-2)**:
+   * Kết hợp thuật toán SuperMemo-2 (SM-2) và **FSRS v5** (theo dõi các chỉ số *Stability*, *Difficulty*, *Retrievability* và phát hiện *Leech*) để tính thời điểm ôn tập tối ưu dựa trên 4 mức đánh giá (`Quên`, `Khó`, `Tốt`, `Dễ`).
+3. 🎯 **3. Trắc nghiệm (Quiz Mode)**:
+   * Câu hỏi ngữ cảnh với 4 đáp án (1 đúng + 3 nhiễu), tính điểm và duy trì chuỗi thắng (Streak 🔥).
+4. ✍️ **4. Điền từ vào câu (Fill in the Blanks)**:
+   * Ẩn từ vựng trong chính câu ngữ cảnh từ tài liệu, có nút gợi ý chữ cái đầu và kiểm tra nhanh bằng phím `Enter`.
+5. 🧩 **5. Ghép thẻ từ vựng (Word Matching Game)**:
+   * Ghép đôi thẻ tiếng Anh với nghĩa tiếng Việt theo thời gian thực cùng hiệu ứng hoàn thành.
+6. 🔀 **6. Đồng & Trái nghĩa (Thesaurus)**:
+   * Tra cứu từ đồng nghĩa, trái nghĩa, phân tích sắc thái và dịch đa chiều.
+7. 🌐 **7. Dịch thuật & Phân tích AI (Smart AI Translator)**:
+   * Dịch câu/đoạn văn Anh–Việt thông minh kèm bóc tách từ vựng quan trọng để lưu thẳng vào kho học (hỗ trợ cả Offline & Gemini AI).
+8. 📖 **8. Đọc tương tác (Interactive Document Reader)**:
+   * Hiển thị nội dung tài liệu đã tải lên; click vào bất kỳ từ nào để tra nghĩa, nghe phát âm và bấm thêm vào danh sách học.
+9. 📚 **9. Kho từ vựng & Quản lý (Manage & Anki)**:
+   * Tìm kiếm, lọc theo trạng thái (`Mới`, `Đang học`, `Thành thạo`), thêm/sửa/xóa từ thủ công, quản lý tài liệu, tùy chỉnh ảnh nền và **xuất file CSV Anki**.
 
 ---
 
-## 🚀 Hướng dẫn khởi chạy ứng dụng
+## 🚀 Hướng dẫn khởi chạy cục bộ
 
 ### Cách 1: Chạy bằng script 1 chạm
 ```bash
-cd /home/Huy/vocab_learning_web
+cd VocabMaster_Pro
 ./run.sh
 ```
+*(Trên Windows có thể chạy `run.bat`)*
 
 ### Cách 2: Chạy trực tiếp qua Python
 ```bash
-cd /home/Huy/vocab_learning_web
+cd VocabMaster_Pro
+pip install -r requirements.txt
 python3 -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-Sau khi khởi chạy, mở trình duyệt web và truy cập:
+Sau khi khởi chạy, mở trình duyệt và truy cập:
 👉 **`http://127.0.0.1:8000`** (hoặc `http://localhost:8000`)
+
+---
+
+## 🐳 Triển khai với Docker Compose
+
+`docker-compose.yml` cấu hình sẵn named volume `vocab_data` gắn vào `/app/data` (tách biệt hoàn toàn khỏi mã nguồn `/app`, giúp rebuild image an toàn mà không mất dữ liệu SQLite hay ảnh nền tải lên):
+
+```bash
+cd VocabMaster_Pro
+docker compose up -d --build
+```
+
+Kiểm tra trạng thái container và healthcheck:
+```bash
+docker compose ps
+curl http://127.0.0.1:8000/api/health
+```
+
+---
+
+## ☁️ Triển khai lên Render
+
+Dự án đã có sẵn tệp [`render.yaml`](render.yaml) (Blueprint) sử dụng `runtime: docker` và `healthCheckPath: /api/health`.
+
+1. Đẩy repository lên GitHub/GitLab và tạo **New Blueprint Instance** trên Render trỏ tới repo chứa `render.yaml`.
+2. **Lưu ý quan trọng về SQLite persistence**:
+   * Trên gói `free` của Render, hệ thống tệp là **tạm thời (ephemeral)** — mọi dữ liệu trong `vocab.db` và ảnh nền tải lên trong `/app/data/uploads` sẽ bị đặt lại khi service restart hoặc deploy phiên bản mới.
+   * Để lưu trữ dữ liệu bền vững trên Render, hãy chuyển sang gói trả phí (từ `starter` trở lên) và bỏ comment khối `disk:` trong `render.yaml` (`mountPath: /app/data`, `sizeGB: 1`) khớp với `VOCAB_DATA_DIR=/app/data`.
+
+---
+
+## ⚙️ Biến môi trường (Environment Variables)
+
+| Biến | Mặc định | Mô tả |
+| --- | --- | --- |
+| `VOCAB_DATA_DIR` | *(trống — lưu tại gốc dự án)* | Đường dẫn thư mục lưu trữ bền vững cho `vocab.db` và thư mục `uploads/` (ảnh nền tùy chỉnh). Trong Docker/Render đặt là `/app/data`. |
+| `ADMIN_API_KEY` | *(trống — không khóa)* | Khóa bảo vệ tùy chọn cho các endpoint xóa hàng loạt (`DELETE /api/words`, `DELETE /api/documents`). Khi được thiết lập, client phải gửi header `X-Admin-Key` khớp giá trị này (nếu không sẽ nhận HTTP `403`). |
+| `CORS_ORIGINS` | `http://localhost:8000,http://127.0.0.1:8000,http://localhost:3000` | Danh sách origin được phép gọi API CORS, phân tách bằng dấu phẩy. |
+| `PORT` | `8000` | Cổng lắng nghe của Uvicorn (Render tự động truyền biến này). |
+| `PYTHONUNBUFFERED` | `1` (trong Docker/Render) | Xuất log Python trực tiếp không qua bộ đệm. |
 
 ---
 
 ## 📁 Cấu trúc thư mục dự án
 
-```
-vocab_learning_web/
+```text
+VocabMaster_Pro/
 ├── app/
-│   ├── main.py              # Máy chủ FastAPI và các REST API endpoints
-│   ├── database.py          # Quản lý SQLite database (Documents, Words, Logs)
-│   ├── parsers.py           # Bộ đọc file PDF (pypdf) và DOCX (python-docx)
-│   ├── vocab_engine.py      # Trích xuất từ vựng (Gemini AI + Smart NLP)
-│   ├── srs.py               # Thuật toán Spaced Repetition SM-2
+│   ├── main.py              # Máy chủ FastAPI và các REST API endpoints (/api/health, v.v.)
+│   ├── database.py          # Quản lý SQLite database (hỗ trợ VOCAB_DATA_DIR)
+│   ├── parsers.py           # Bộ đọc file PDF (pypdf/pymupdf), DOCX (python-docx), TXT, CSV
+│   ├── vocab_engine.py      # Trích xuất từ vựng, dịch thuật & thesaurus (Gemini AI + Smart NLP)
+│   ├── srs.py               # Thuật toán Spaced Repetition SM-2 kết hợp FSRS v5
+│   ├── dict_av.db           # Từ điển Anh–Việt SQLite tích hợp (offline)
+│   ├── offline_dict.json    # Dữ liệu từ điển bổ sung offline
+│   ├── offline_full_dict.py # Bộ nạp từ điển offline mở rộng
 │   └── static/              # Giao diện Single Page Application
-│       ├── index.html       # Cấu trúc giao diện HTML5 + TailwindCSS
-│       ├── app.js           # Xử lý logic 6 chế độ học, Audio TTS, Confetti
-│       └── style.css        # Hiệu ứng xoay thẻ 3D, Card animations
-├── vocab.db                 # Cơ sở dữ liệu SQLite cục bộ
+│       ├── index.html       # Giao diện 9 tab HTML5 + TailwindCSS
+│       ├── app.js           # Logic 9 chế độ học, Audio TTS, CSV/Anki, FSRS/SM-2
+│       ├── style.css        # Hiệu ứng xoay thẻ 3D, Card animations & Themes
+│       └── uploads/         # Thư mục ảnh nền mặc định khi chạy local
+├── Dockerfile               # Docker image Python 3.12-slim kèm HEALTHCHECK /api/health
+├── docker-compose.yml       # Triển khai Docker Compose với volume vocab_data:/app/data
+├── render.yaml              # Render Blueprint (healthCheckPath, VOCAB_DATA_DIR, hướng dẫn disk)
 ├── seed_data.py             # Script nạp từ vựng mẫu ban đầu
-├── test_app.py              # Bộ kiểm thử tự động toàn diện
 ├── requirements.txt         # Danh sách thư viện phụ thuộc
-├── run.sh                   # Script khởi động máy chủ
+├── run.sh / run.bat         # Script khởi động máy chủ nhanh
+├── test_*.py                # Bộ kiểm thử tự động (unit, E2E, lexical benchmark, security)
 └── README.md                # Tài liệu hướng dẫn
 ```

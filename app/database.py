@@ -3,18 +3,24 @@ Database management with SQLite for Vocabulary Learning Application.
 """
 import sqlite3
 import json
+import math
 import os
 import re
 import logging
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import List, Dict, Any, Optional
-from app.srs import calculate_sm2
+from app.srs import calculate_sm2, FSRSEngine, FSRSRating, CardState, detect_leech
 
 logger = logging.getLogger(__name__)
 
 
-DB_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "vocab.db")
+_data_dir = os.environ.get("VOCAB_DATA_DIR", "").strip()
+if _data_dir:
+    os.makedirs(_data_dir, exist_ok=True)
+    DB_PATH = os.path.join(_data_dir, "vocab.db")
+else:
+    DB_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "vocab.db")
 
 def safe_json_loads(data: Any) -> list:
     """Giải mã JSON danh sách an toàn, chống crash khi dữ liệu null hoặc malformed."""
@@ -25,6 +31,38 @@ def safe_json_loads(data: Any) -> list:
         return res if isinstance(res, list) else []
     except (json.JSONDecodeError, TypeError):
         return []
+
+
+def _hydrate_word_row(row: sqlite3.Row) -> Dict[str, Any]:
+    """Chuyển đổi SQLite row thành dict chuẩn hóa kèm distractors và cờ is_leech."""
+    d = dict(row)
+    d["distractors"] = safe_json_loads(d.get("distractors"))
+    d["is_leech"] = detect_leech(int(d.get("lapses") or 0))
+    return d
+
+
+def _normalize_quality(quality: Any) -> int:
+    """Chuẩn hóa điểm đánh giá SM-2 về khoảng nguyên [0, 5]."""
+    try:
+        q_val = float(quality)
+        if math.isnan(q_val) or math.isinf(q_val):
+            return 0
+        return max(0, min(5, int(round(q_val))))
+    except (ValueError, TypeError):
+        return 0
+
+
+def _compute_elapsed_days(last_reviewed_at: Any, now_utc: datetime) -> float:
+    """Tính số ngày đã trôi qua từ lần ôn trước (0.0 nếu chưa từng ôn hoặc dữ liệu không hợp lệ)."""
+    if not last_reviewed_at or not isinstance(last_reviewed_at, str):
+        return 0.0
+    try:
+        last_dt = datetime.fromisoformat(last_reviewed_at)
+        if last_dt.tzinfo is None:
+            last_dt = last_dt.replace(tzinfo=timezone.utc)
+        return max(0.0, (now_utc - last_dt).total_seconds() / 86400.0)
+    except (ValueError, TypeError):
+        return 0.0
 
 def get_connection():
     """Tạo kết nối SQLite có cấu hình an toàn."""
@@ -49,7 +87,7 @@ def get_db_context(write: bool = False):
         if write:
             conn.commit()
     except Exception:
-        if write:
+        if write and conn.in_transaction:
             try:
                 conn.rollback()
             except Exception as rollback_err:
@@ -101,6 +139,11 @@ def init_db():
             ease_factor REAL DEFAULT 2.5,
             due_date TEXT NOT NULL,
             status TEXT DEFAULT 'new',
+            stability REAL DEFAULT 0.0,
+            difficulty REAL DEFAULT 5.0,
+            lapses INTEGER DEFAULT 0,
+            srs_state INTEGER DEFAULT 0,
+            last_reviewed_at TEXT DEFAULT '',
             created_at TEXT NOT NULL,
             FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE SET NULL,
             UNIQUE(word)
@@ -126,11 +169,20 @@ def init_db():
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_words_doc_id ON words(document_id);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_review_logs_word_id ON review_logs(word_id);")
 
-        # Migration: Tự động bổ sung cột example_vi nếu chưa có
+        # Migration: Tự động bổ sung các cột mới nếu bảng words đã tồn tại từ phiên bản cũ
         cursor.execute("PRAGMA table_info(words);")
-        columns = [row["name"] for row in cursor.fetchall()]
-        if "example_vi" not in columns:
-            cursor.execute("ALTER TABLE words ADD COLUMN example_vi TEXT DEFAULT '';")
+        columns = {row["name"] for row in cursor.fetchall()}
+        migrations = (
+            ("example_vi", "ALTER TABLE words ADD COLUMN example_vi TEXT DEFAULT '';"),
+            ("stability", "ALTER TABLE words ADD COLUMN stability REAL DEFAULT 0.0;"),
+            ("difficulty", "ALTER TABLE words ADD COLUMN difficulty REAL DEFAULT 5.0;"),
+            ("lapses", "ALTER TABLE words ADD COLUMN lapses INTEGER DEFAULT 0;"),
+            ("srs_state", "ALTER TABLE words ADD COLUMN srs_state INTEGER DEFAULT 0;"),
+            ("last_reviewed_at", "ALTER TABLE words ADD COLUMN last_reviewed_at TEXT DEFAULT '';"),
+        )
+        for col_name, ddl_sql in migrations:
+            if col_name not in columns:
+                cursor.execute(ddl_sql)
 
 def save_document(filename: str, file_type: str, text_content: str, word_count: int = 0) -> int:
     with get_db_context(write=True) as conn:
@@ -150,17 +202,18 @@ def save_words(document_id: Optional[int], words_data: List[Dict[str, Any]]) -> 
     valid_words = []
     word_set = set()
     for item in words_data:
-        word = item.get("word", "").strip().lower()
+        word = (item.get("word") or "").strip().lower()
         if not word or word in word_set:
             continue
         word_set.add(word)
-        ipa = item.get("ipa", "")
-        pos = item.get("pos", "")
-        meaning_vi = item.get("meaning_vi", "")
-        example_sentence = item.get("example_sentence", "")
-        example_vi = item.get("example_vi", "")
-        distractors = json.dumps(item.get("distractors", []), ensure_ascii=False)
-        cefr_level = item.get("cefr_level", "B1")
+        ipa = item.get("ipa") or ""
+        pos = item.get("pos") or ""
+        meaning_vi = item.get("meaning_vi") or ""
+        example_sentence = item.get("example_sentence") or ""
+        example_vi = item.get("example_vi") or ""
+        raw_distractors = item.get("distractors")
+        distractors = json.dumps(raw_distractors if isinstance(raw_distractors, list) else [], ensure_ascii=False)
+        cefr_level = item.get("cefr_level") or "B1"
         valid_words.append((
             document_id, word, ipa, pos, meaning_vi, example_sentence, example_vi,
             distractors, cefr_level, now_iso, now_iso
@@ -193,9 +246,7 @@ def save_words(document_id: Optional[int], words_data: List[Dict[str, Any]]) -> 
             placeholders = ",".join(["?"] * len(chunk))
             cursor.execute(f"SELECT * FROM words WHERE word IN ({placeholders})", chunk)
             for row in cursor.fetchall():
-                d = dict(row)
-                d["distractors"] = safe_json_loads(d.get("distractors"))
-                saved_words.append(d)
+                saved_words.append(_hydrate_word_row(row))
 
         return saved_words
 
@@ -226,12 +277,7 @@ def get_all_words(
 
         cursor.execute(query, params)
         rows = cursor.fetchall()
-        result = []
-        for r in rows:
-            d = dict(r)
-            d["distractors"] = safe_json_loads(d.get("distractors"))
-            result.append(d)
-        return result
+        return [_hydrate_word_row(r) for r in rows]
 
 def count_words(
     filter_status: Optional[str] = None,
@@ -287,15 +333,10 @@ def get_due_words(limit: int = 50) -> List[Dict[str, Any]]:
             LIMIT ?
         """, (now_iso, limit))
         rows = cursor.fetchall()
-        result = []
-        for r in rows:
-            d = dict(r)
-            d["distractors"] = safe_json_loads(d.get("distractors"))
-            result.append(d)
-        return result
+        return [_hydrate_word_row(r) for r in rows]
 
 def update_srs_review(word_id: int, quality: int, mode: str = "flashcard") -> Dict[str, Any]:
-    """Cập nhật trạng thái nhớ từ sau một lượt ôn tập với logic chuẩn SM-2."""
+    """Cập nhật trạng thái nhớ từ sau một lượt ôn tập: giữ SM-2 tương thích ngược và cập nhật FSRS DSR."""
     with get_db_context(write=True) as conn:
         cursor = conn.cursor()
         cursor.execute("SELECT * FROM words WHERE id = ?", (word_id,))
@@ -304,20 +345,57 @@ def update_srs_review(word_id: int, quality: int, mode: str = "flashcard") -> Di
             raise ValueError("Word not found")
 
         w = dict(row)
+        quality_int = _normalize_quality(quality)
+        now_utc = datetime.now(timezone.utc)
+        now_iso = now_utc.isoformat()
+        elapsed_days = _compute_elapsed_days(w.get("last_reviewed_at"), now_utc)
+
         sm2_result = calculate_sm2(
-            quality=quality,
+            quality=quality_int,
             repetitions=w["repetitions"],
             ease_factor=w["ease_factor"],
-            interval=w["interval"]
+            interval=w["interval"],
+            elapsed_days=elapsed_days,
         )
 
         # Logic cập nhật trạng thái chuẩn: Chỉ giáng cấp khi trả lời SAI (quality < 3)
-        if quality < 3:
+        if quality_int < 3:
             new_status = "learning"
-        elif w.get("status") == "mastered" or (sm2_result["repetitions"] >= 5 and quality >= 4):
+        elif w.get("status") == "mastered" or (sm2_result["repetitions"] >= 5 and quality_int >= 4):
             new_status = "mastered"
         else:
             new_status = "learning"
+
+        # Ánh xạ quality SM-2 (0-5) sang FSRSRating
+        if quality_int <= 2:
+            fsrs_rating = FSRSRating.AGAIN
+        elif quality_int == 3:
+            fsrs_rating = FSRSRating.HARD
+        elif quality_int == 4:
+            fsrs_rating = FSRSRating.GOOD
+        else:
+            fsrs_rating = FSRSRating.EASY
+
+        raw_state = w.get("srs_state")
+        if raw_state is None or (raw_state == 0 and w.get("status") != "new"):
+            if w.get("status") == "mastered":
+                current_state = CardState.REVIEW
+            elif w.get("status") == "learning":
+                current_state = CardState.LEARNING
+            else:
+                current_state = CardState.NEW
+        else:
+            current_state = raw_state
+
+        fsrs_result = FSRSEngine().evaluate(
+            rating=fsrs_rating,
+            state=current_state,
+            stability=float(w.get("stability") or 0.0),
+            difficulty=float(w.get("difficulty") if w.get("difficulty") is not None else 5.0),
+            elapsed_days=elapsed_days,
+            lapses=int(w.get("lapses") or 0),
+            fuzz=False,
+        )
 
         cursor.execute("""
             UPDATE words
@@ -325,7 +403,12 @@ def update_srs_review(word_id: int, quality: int, mode: str = "flashcard") -> Di
                 repetitions = ?,
                 ease_factor = ?,
                 due_date = ?,
-                status = ?
+                status = ?,
+                stability = ?,
+                difficulty = ?,
+                lapses = ?,
+                srs_state = ?,
+                last_reviewed_at = ?
             WHERE id = ?
         """, (
             sm2_result["interval"],
@@ -333,19 +416,24 @@ def update_srs_review(word_id: int, quality: int, mode: str = "flashcard") -> Di
             sm2_result["ease_factor"],
             sm2_result["due_date"],
             new_status,
+            fsrs_result.stability,
+            fsrs_result.difficulty,
+            fsrs_result.lapses,
+            int(fsrs_result.state),
+            now_iso,
             word_id
         ))
 
         # Ghi log lịch sử ôn tập
-        now_iso = datetime.now(timezone.utc).isoformat()
         cursor.execute("""
             INSERT INTO review_logs (word_id, quality, mode, reviewed_at)
             VALUES (?, ?, ?, ?)
-        """, (word_id, quality, mode, now_iso))
+        """, (word_id, quality_int, mode or "flashcard", now_iso))
 
         cursor.execute("SELECT * FROM words WHERE id = ?", (word_id,))
-        updated_row = dict(cursor.fetchone())
-        updated_row["distractors"] = safe_json_loads(updated_row.get("distractors"))
+        updated_row = _hydrate_word_row(cursor.fetchone())
+        updated_row["retrievability"] = fsrs_result.retrievability
+        updated_row["is_leech"] = fsrs_result.is_leech
         return updated_row
 
 def get_stats() -> Dict[str, Any]:

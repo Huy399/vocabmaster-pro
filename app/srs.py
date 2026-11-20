@@ -78,13 +78,24 @@ def estimate_retrievability(stability: float, elapsed_days: float, decay_exponen
     Tại t = S, R(S, S) = 0.90 (90% target retention).
     Factor được xác định từ: (1 + Factor)^(-w8) = 0.90  =>  Factor = 0.9^(-1/w8) - 1.
     """
-    if stability <= 0.0:
+    try:
+        s_val = float(stability)
+        t_val = float(elapsed_days)
+        d_exp = float(decay_exponent)
+    except (TypeError, ValueError):
         return 0.0
-    if elapsed_days <= 0.0:
-        return 1.0
 
-    factor = math.pow(0.9, -1.0 / decay_exponent) - 1.0
-    r = math.pow(1.0 + factor * (elapsed_days / stability), -decay_exponent)
+    if math.isnan(s_val) or math.isinf(s_val) or s_val <= 0.0:
+        return 0.0
+    if math.isnan(d_exp) or math.isinf(d_exp) or d_exp <= 0.0:
+        return 0.0
+    if math.isnan(t_val) or t_val <= 0.0:
+        return 1.0
+    if math.isinf(t_val):
+        return 0.0
+
+    factor = math.pow(0.9, -1.0 / d_exp) - 1.0
+    r = math.pow(1.0 + factor * (t_val / s_val), -d_exp)
     return max(0.0, min(1.0, float(r)))
 
 
@@ -226,7 +237,14 @@ def calculate_sm2(
         stability = max(0.4, stability * 0.5)
 
     # Tính Retrievability hiện tại
-    days_elapsed = float(elapsed_days) if elapsed_days is not None else float(interval_int)
+    if elapsed_days is not None:
+        try:
+            e_val = float(elapsed_days)
+            days_elapsed = 0.0 if (math.isnan(e_val) or math.isinf(e_val) or e_val < 0.0) else e_val
+        except (ValueError, TypeError):
+            days_elapsed = float(interval_int)
+    else:
+        days_elapsed = float(interval_int)
     current_retrievability = estimate_retrievability(stability, days_elapsed)
 
     # Quy đổi Difficulty theo thang [1.0, 10.0] từ Ease Factor (EF càng thấp -> D càng cao)
@@ -263,6 +281,7 @@ class FSRSReviewOutput:
     due_date: str
     state: CardState
     is_leech: bool
+    lapses: int = 0
 
 
 class FSRSEngine:
@@ -275,21 +294,34 @@ class FSRSEngine:
         # Factor chuẩn sao cho tại t = S thì R(S, S) = 0.90
         self.factor = math.pow(0.9, -1.0 / self.w[8]) - 1.0
 
+    @staticmethod
+    def _safe_float(value: Any, default: float) -> float:
+        try:
+            val = float(value)
+            if math.isnan(val) or math.isinf(val):
+                return default
+            return val
+        except (TypeError, ValueError):
+            return default
+
     def retrievability(self, stability: float, elapsed_days: float) -> float:
         """Xác suất nhớ tại thời điểm t ngày: R(t, S)."""
-        if stability <= 0.0:
+        s_val = self._safe_float(stability, 0.0)
+        t_val = self._safe_float(elapsed_days, 0.0)
+        if s_val <= 0.0:
             return 0.0
-        if elapsed_days <= 0.0:
+        if t_val <= 0.0:
             return 1.0
-        r = math.pow(1.0 + self.factor * (elapsed_days / stability), -self.w[8])
+        r = math.pow(1.0 + self.factor * (t_val / s_val), -self.w[8])
         return max(0.0, min(1.0, float(r)))
 
     def next_interval(self, stability: float, target_retention: float = DEFAULT_TARGET_RETENTION) -> int:
         """Tính chu kỳ ngày ôn kế tiếp I = f(S, R_target)."""
-        if stability <= 0.0:
+        s_val = self._safe_float(stability, 0.0)
+        if s_val <= 0.0:
             return 1
-        tr = max(0.70, min(0.98, target_retention))
-        ivl = (stability / self.factor) * (math.pow(tr, -1.0 / self.w[8]) - 1.0)
+        tr = max(0.70, min(0.98, self._safe_float(target_retention, DEFAULT_TARGET_RETENTION)))
+        ivl = (s_val / self.factor) * (math.pow(tr, -1.0 / self.w[8]) - 1.0)
         return max(1, min(MAX_INTERVAL_DAYS, int(round(ivl))))
 
     def init_difficulty(self, rating: FSRSRating) -> float:
@@ -299,25 +331,32 @@ class FSRSEngine:
 
     def next_difficulty(self, current_d: float, rating: FSRSRating) -> float:
         """Cập nhật độ khó mới kèm hiện tượng hồi quy trung bình."""
+        safe_d = max(1.0, min(10.0, self._safe_float(current_d, 5.0)))
         delta = -self.w[6] * (float(rating.value) - 3.0)
-        d_raw = current_d + delta
+        d_raw = safe_d + delta
         d0_good = self.init_difficulty(FSRSRating.GOOD)
         d_reverted = self.w[7] * d0_good + (1.0 - self.w[7]) * d_raw
         return max(1.0, min(10.0, d_reverted))
 
     def next_recall_stability(self, d: float, s: float, r: float, rating: FSRSRating) -> float:
         """Cập nhật Stability khi Recall thành công."""
+        safe_d = max(1.0, min(10.0, self._safe_float(d, 5.0)))
+        safe_s = max(0.1, self._safe_float(s, 0.1))
+        safe_r = max(0.0, min(1.0, self._safe_float(r, 0.9)))
         hard_penalty = self.w[15] if rating == FSRSRating.HARD else 1.0
         easy_bonus = self.w[16] if rating == FSRSRating.EASY else 1.0
-        growth = 1.0 + math.exp(self.w[8]) * (11.0 - d) * math.pow(max(0.1, s), -self.w[9]) * \
-                 (math.exp(self.w[10] * (1.0 - r)) - 1.0) * hard_penalty * easy_bonus
-        return max(0.1, s * growth)
+        growth = 1.0 + math.exp(self.w[8]) * (11.0 - safe_d) * math.pow(safe_s, -self.w[9]) * \
+                 (math.exp(self.w[10] * (1.0 - safe_r)) - 1.0) * hard_penalty * easy_bonus
+        return max(0.1, safe_s * growth)
 
     def next_forget_stability(self, d: float, s: float, r: float) -> float:
         """Cập nhật Stability khi bị quên (Lapse)."""
-        s_forget = self.w[11] * math.pow(d, -self.w[12]) * \
-                   (math.pow(s + 1.0, self.w[13]) - 1.0) * math.exp(self.w[14] * (1.0 - r))
-        return max(0.1, min(s_forget, s))
+        safe_d = max(1.0, min(10.0, self._safe_float(d, 5.0)))
+        safe_s = max(0.1, self._safe_float(s, 0.1))
+        safe_r = max(0.0, min(1.0, self._safe_float(r, 0.0)))
+        s_forget = self.w[11] * math.pow(safe_d, -self.w[12]) * \
+                   (math.pow(safe_s + 1.0, self.w[13]) - 1.0) * math.exp(self.w[14] * (1.0 - safe_r))
+        return max(0.1, min(s_forget, safe_s))
 
     def evaluate(
         self,
@@ -333,16 +372,20 @@ class FSRSEngine:
         """Đánh giá và cập nhật trạng thái thẻ FSRS."""
         r_enum = FSRSRating(max(1, min(4, int(rating))))
         s_enum = CardState(max(0, min(3, int(state))))
-        r_current = self.retrievability(stability, elapsed_days)
+        safe_s = max(0.0, self._safe_float(stability, 0.0))
+        safe_d = max(1.0, min(10.0, self._safe_float(difficulty, 5.0)))
+        safe_elapsed = max(0.0, self._safe_float(elapsed_days, 0.0))
+        new_lapses = max(0, int(lapses or 0))
 
-        new_lapses = lapses
-        is_leech = False
+        r_current = self.retrievability(safe_s, safe_elapsed)
 
-        if s_enum == CardState.NEW or stability <= 0.0:
+        if s_enum == CardState.NEW or safe_s <= 0.0:
             new_d = self.init_difficulty(r_enum)
             new_s = self.w[r_enum.value - 1]
             if r_enum == FSRSRating.AGAIN:
-                next_state = CardState.LEARNING
+                if s_enum != CardState.NEW:
+                    new_lapses += 1
+                next_state = CardState.RELEARNING if s_enum != CardState.NEW else CardState.LEARNING
                 interval = 1
             elif r_enum == FSRSRating.EASY:
                 next_state = CardState.REVIEW
@@ -353,16 +396,17 @@ class FSRSEngine:
         else:
             if r_enum == FSRSRating.AGAIN:
                 new_lapses += 1
-                is_leech = detect_leech(new_lapses)
                 next_state = CardState.RELEARNING
-                new_d = self.next_difficulty(difficulty, r_enum)
-                new_s = self.next_forget_stability(new_d, stability, r_current)
+                new_d = self.next_difficulty(safe_d, r_enum)
+                new_s = self.next_forget_stability(new_d, safe_s, r_current)
                 interval = 1
             else:
                 next_state = CardState.REVIEW
-                new_d = self.next_difficulty(difficulty, r_enum)
-                new_s = self.next_recall_stability(new_d, stability, r_current, r_enum)
+                new_d = self.next_difficulty(safe_d, r_enum)
+                new_s = self.next_recall_stability(new_d, safe_s, r_current, r_enum)
                 interval = self.next_interval(new_s, target_retention)
+
+        is_leech = detect_leech(new_lapses)
 
         if fuzz and interval >= 3:
             interval = calculate_fuzz(interval)
@@ -380,5 +424,6 @@ class FSRSEngine:
             retrievability=round(r_current, 4),
             due_date=due_dt.isoformat(),
             state=next_state,
-            is_leech=is_leech
+            is_leech=is_leech,
+            lapses=new_lapses
         )

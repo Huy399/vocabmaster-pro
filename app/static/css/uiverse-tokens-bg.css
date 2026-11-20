@@ -1,0 +1,436 @@
+/* ==========================================================================
+   VocabMaster Pro — Master Design Tokens & UIverse #7 Grid/Aurora Background
+   Source Reference: UIverse #7 (adamgiebl/curvy-earwig-79)
+   Scope: Theme tokens (5 accents x Light/Dark), ambient grid + aurora layers,
+          custom wallpaper compatibility, sticky header glass, scrollbars,
+          selection, and sticky-safe horizontal overflow protection.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Master Design Tokens (Light Mode + Default Indigo Theme)
+   -------------------------------------------------------------------------- */
+:root,
+[data-theme="indigo"] {
+  /* Core Theme Tokens */
+  --primary: #6366f1;
+  --primary-hover: #4f46e5;
+  --primary-light: #eef2ff;
+  --primary-border: #818cf8;
+  --primary-ring: rgba(99, 102, 241, 0.35);
+  --primary-text: #4f46e5;
+  --primary-rgb: 99, 102, 241;
+
+  /* Secondary & Tertiary Harmonious Accents */
+  --accent-2: #8b5cf6;
+  --accent-3: #06b6d4;
+
+  /* Background & Surface Hierarchy (Light Mode) */
+  --uiv-bg-base: #f8fafc;
+  --uiv-surface: rgba(255, 255, 255, 0.84);
+  --uiv-surface-solid: #ffffff;
+  --uiv-surface-elevated: rgba(255, 255, 255, 0.94);
+  --uiv-surface-muted: rgba(241, 245, 249, 0.82);
+
+  /* Borders & Glass Blur */
+  --uiv-border: rgba(148, 163, 184, 0.24);
+  --uiv-border-strong: rgba(100, 116, 139, 0.36);
+  --uiv-glass-blur: 16px;
+
+  /* Elevation & Accent Glows */
+  --uiv-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --uiv-shadow-md: 0 8px 24px -4px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+  --uiv-shadow-lg: 0 20px 44px -12px rgba(15, 23, 42, 0.14), 0 4px 12px -2px rgba(15, 23, 42, 0.05);
+  --uiv-shadow-glow: 0 10px 30px -6px rgba(99, 102, 241, 0.28);
+
+  /* UIverse #7 Grid & Ambient Aurora Tokens */
+  --uiv-grid-color: rgba(100, 116, 139, 0.09);
+  --uiv-aurora-1: rgba(99, 102, 241, 0.12);
+  --uiv-aurora-2: rgba(139, 92, 246, 0.09);
+
+  /* Typography Ink Tokens */
+  --uiv-text-primary: #0f172a;
+  --uiv-text-secondary: #475569;
+  --uiv-text-muted: #64748b;
+
+  /* Motion Timing Functions */
+  --uiv-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --uiv-ease-smooth: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* --------------------------------------------------------------------------
+   2. Light Mode Accent Theme Overrides
+   -------------------------------------------------------------------------- */
+[data-theme="emerald"] {
+  --primary: #10b981;
+  --primary-hover: #059669;
+  --primary-light: #ecfdf5;
+  --primary-border: #34d399;
+  --primary-ring: rgba(16, 185, 129, 0.35);
+  --primary-text: #059669;
+  --primary-rgb: 16, 185, 129;
+
+  --accent-2: #14b8a6;
+  --accent-3: #0ea5e9;
+
+  --uiv-shadow-glow: 0 10px 30px -6px rgba(16, 185, 129, 0.26);
+  --uiv-grid-color: rgba(16, 185, 129, 0.085);
+  --uiv-aurora-1: rgba(16, 185, 129, 0.12);
+  --uiv-aurora-2: rgba(20, 184, 166, 0.09);
+}
+
+[data-theme="ocean"] {
+  --primary: #0ea5e9;
+  --primary-hover: #0284c7;
+  --primary-light: #f0f9ff;
+  --primary-border: #38bdf8;
+  --primary-ring: rgba(14, 165, 233, 0.35);
+  --primary-text: #0284c7;
+  --primary-rgb: 14, 165, 233;
+
+  --accent-2: #3b82f6;
+  --accent-3: #06b6d4;
+
+  --uiv-shadow-glow: 0 10px 30px -6px rgba(14, 165, 233, 0.26);
+  --uiv-grid-color: rgba(14, 165, 233, 0.085);
+  --uiv-aurora-1: rgba(14, 165, 233, 0.12);
+  --uiv-aurora-2: rgba(59, 130, 246, 0.09);
+}
+
+[data-theme="amber"] {
+  --primary: #f59e0b;
+  --primary-hover: #d97706;
+  --primary-light: #fffbeb;
+  --primary-border: #fbbf24;
+  --primary-ring: rgba(245, 158, 11, 0.35);
+  --primary-text: #d97706;
+  --primary-rgb: 245, 158, 11;
+
+  --accent-2: #f97316;
+  --accent-3: #eab308;
+
+  --uiv-shadow-glow: 0 10px 30px -6px rgba(245, 158, 11, 0.26);
+  --uiv-grid-color: rgba(217, 119, 6, 0.075);
+  --uiv-aurora-1: rgba(245, 158, 11, 0.11);
+  --uiv-aurora-2: rgba(249, 115, 22, 0.085);
+}
+
+[data-theme="rose"] {
+  --primary: #f43f5e;
+  --primary-hover: #e11d48;
+  --primary-light: #fff1f2;
+  --primary-border: #fb7185;
+  --primary-ring: rgba(244, 63, 94, 0.35);
+  --primary-text: #e11d48;
+  --primary-rgb: 244, 63, 94;
+
+  --accent-2: #ec4899;
+  --accent-3: #8b5cf6;
+
+  --uiv-shadow-glow: 0 10px 30px -6px rgba(244, 63, 94, 0.26);
+  --uiv-grid-color: rgba(244, 63, 94, 0.075);
+  --uiv-aurora-1: rgba(244, 63, 94, 0.11);
+  --uiv-aurora-2: rgba(236, 72, 153, 0.085);
+}
+
+/* --------------------------------------------------------------------------
+   3. Dark Mode Tokens (Deep Midnight Slate + Theme-Aware Luminous Accents)
+   -------------------------------------------------------------------------- */
+html.dark,
+html.dark[data-theme="indigo"] {
+  --primary-light: rgba(99, 102, 241, 0.18);
+  --primary-text: #a5b4fc;
+  --accent-2: #a78bfa;
+  --accent-3: #22d3ee;
+
+  --uiv-bg-base: #090d16;
+  --uiv-surface: rgba(15, 23, 42, 0.74);
+  --uiv-surface-solid: #111827;
+  --uiv-surface-elevated: rgba(22, 31, 51, 0.88);
+  --uiv-surface-muted: rgba(30, 41, 59, 0.56);
+
+  --uiv-border: rgba(255, 255, 255, 0.09);
+  --uiv-border-strong: rgba(255, 255, 255, 0.17);
+
+  --uiv-shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.35);
+  --uiv-shadow-md: 0 12px 30px -6px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --uiv-shadow-lg: 0 24px 56px -12px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --uiv-shadow-glow: 0 12px 34px -6px rgba(99, 102, 241, 0.38);
+
+  --uiv-grid-color: rgba(148, 163, 184, 0.085);
+  --uiv-aurora-1: rgba(99, 102, 241, 0.18);
+  --uiv-aurora-2: rgba(56, 189, 248, 0.11);
+
+  --uiv-text-primary: #f8fafc;
+  --uiv-text-secondary: #cbd5e1;
+  --uiv-text-muted: #94a3b8;
+}
+
+html.dark[data-theme="emerald"] {
+  --primary-light: rgba(16, 185, 129, 0.18);
+  --primary-text: #6ee7b7;
+  --accent-2: #2dd4bf;
+  --accent-3: #38bdf8;
+  --uiv-shadow-glow: 0 12px 34px -6px rgba(16, 185, 129, 0.35);
+  --uiv-grid-color: rgba(148, 163, 184, 0.085);
+  --uiv-aurora-1: rgba(16, 185, 129, 0.16);
+  --uiv-aurora-2: rgba(45, 212, 191, 0.11);
+}
+
+html.dark[data-theme="ocean"] {
+  --primary-light: rgba(14, 165, 233, 0.18);
+  --primary-text: #7dd3fc;
+  --accent-2: #60a5fa;
+  --accent-3: #22d3ee;
+  --uiv-shadow-glow: 0 12px 34px -6px rgba(14, 165, 233, 0.35);
+  --uiv-grid-color: rgba(148, 163, 184, 0.085);
+  --uiv-aurora-1: rgba(14, 165, 233, 0.17);
+  --uiv-aurora-2: rgba(59, 130, 246, 0.12);
+}
+
+html.dark[data-theme="amber"] {
+  --primary-light: rgba(245, 158, 11, 0.18);
+  --primary-text: #fde68a;
+  --accent-2: #fb923c;
+  --accent-3: #facc15;
+  --uiv-shadow-glow: 0 12px 34px -6px rgba(245, 158, 11, 0.32);
+  --uiv-grid-color: rgba(148, 163, 184, 0.085);
+  --uiv-aurora-1: rgba(245, 158, 11, 0.14);
+  --uiv-aurora-2: rgba(249, 115, 22, 0.10);
+}
+
+html.dark[data-theme="rose"] {
+  --primary-light: rgba(244, 63, 94, 0.18);
+  --primary-text: #fecdd3;
+  --accent-2: #f472b6;
+  --accent-3: #a78bfa;
+  --uiv-shadow-glow: 0 12px 34px -6px rgba(244, 63, 94, 0.34);
+  --uiv-grid-color: rgba(148, 163, 184, 0.085);
+  --uiv-aurora-1: rgba(244, 63, 94, 0.16);
+  --uiv-aurora-2: rgba(236, 72, 153, 0.11);
+}
+
+/* --------------------------------------------------------------------------
+   4. Viewport Overflow Protection (Preserving position: sticky on Sidebar)
+   -------------------------------------------------------------------------- */
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-x: clip !important;
+}
+
+/* --------------------------------------------------------------------------
+   5. Base Canvas + UIverse #7 Architectural Grid & Ambient Aurora Mesh
+   -------------------------------------------------------------------------- */
+html:not(.has-custom-bg) {
+  background-color: var(--uiv-bg-base) !important;
+  color-scheme: light;
+}
+
+html.dark:not(.has-custom-bg) {
+  background-color: var(--uiv-bg-base) !important;
+  color-scheme: dark;
+}
+
+/* Keep body transparent when default canvas is active so negative z-index
+   pseudo-elements (::before / ::after) paint cleanly above html's base color */
+html:not(.has-custom-bg) body:not(.has-custom-bg),
+html.dark:not(.has-custom-bg) body:not(.has-custom-bg) {
+  background-color: transparent !important;
+  background-image: none !important;
+  color: var(--uiv-text-primary) !important;
+}
+
+/* Ambient Soft Aurora Mesh (z-index: -4) */
+html:not(.has-custom-bg) body:not(.has-custom-bg)::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -4;
+  pointer-events: none;
+  background-image:
+    radial-gradient(64% 52% at 14% -6%, var(--uiv-aurora-1) 0%, transparent 70%),
+    radial-gradient(56% 48% at 88% 6%, var(--uiv-aurora-2) 0%, transparent 72%),
+    radial-gradient(52% 40% at 50% 104%, var(--uiv-aurora-1) 0%, transparent 76%);
+  transition: opacity 0.35s var(--uiv-ease-smooth);
+}
+
+/* UIverse #7 Crisp 55px Architectural Grid with Radial Edge Vignette (z-index: -3) */
+html:not(.has-custom-bg) body:not(.has-custom-bg)::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -3;
+  pointer-events: none;
+  background-image:
+    linear-gradient(
+      0deg,
+      transparent 24%,
+      var(--uiv-grid-color) 25%,
+      var(--uiv-grid-color) 26%,
+      transparent 27%,
+      transparent 74%,
+      var(--uiv-grid-color) 75%,
+      var(--uiv-grid-color) 76%,
+      transparent 77%,
+      transparent
+    ),
+    linear-gradient(
+      90deg,
+      transparent 24%,
+      var(--uiv-grid-color) 25%,
+      var(--uiv-grid-color) 26%,
+      transparent 27%,
+      transparent 74%,
+      var(--uiv-grid-color) 75%,
+      var(--uiv-grid-color) 76%,
+      transparent 77%,
+      transparent
+    );
+  background-size: 55px 55px;
+  background-position: center top;
+  -webkit-mask-image: radial-gradient(
+    ellipse 92% 86% at 50% 34%,
+    #000000 36%,
+    rgba(0, 0, 0, 0.55) 72%,
+    transparent 100%
+  );
+  mask-image: radial-gradient(
+    ellipse 92% 86% at 50% 34%,
+    #000000 36%,
+    rgba(0, 0, 0, 0.55) 72%,
+    transparent 100%
+  );
+}
+
+/* --------------------------------------------------------------------------
+   6. Custom Wallpaper Override (Cleanly Disable Grid & Aurora Layers)
+   -------------------------------------------------------------------------- */
+html.has-custom-bg,
+body.has-custom-bg,
+html.dark.has-custom-bg,
+html.dark body.has-custom-bg {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+html.has-custom-bg body::before,
+html.has-custom-bg body::after,
+body.has-custom-bg::before,
+body.has-custom-bg::after {
+  display: none !important;
+  content: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   7. Sticky Header Glass Polish
+   -------------------------------------------------------------------------- */
+header {
+  background-color: rgba(255, 255, 255, 0.78) !important;
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  border-bottom: 1px solid var(--uiv-border) !important;
+  box-shadow: 0 4px 24px -6px rgba(15, 23, 42, 0.06);
+  transition: background-color 0.25s var(--uiv-ease-smooth),
+    border-color 0.25s var(--uiv-ease-smooth),
+    box-shadow 0.25s var(--uiv-ease-smooth);
+}
+
+html.dark header {
+  background-color: rgba(9, 13, 22, 0.78) !important;
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  box-shadow: 0 8px 32px -8px rgba(0, 0, 0, 0.45);
+}
+
+body.has-custom-bg header.bg-white,
+html.has-custom-bg header {
+  background-color: rgba(255, 255, 255, 0.84) !important;
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+}
+
+html.dark body.has-custom-bg header.bg-white,
+html.dark.has-custom-bg header {
+  background-color: rgba(9, 13, 22, 0.84) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.1) !important;
+}
+
+/* --------------------------------------------------------------------------
+   8. Text Selection & Smooth Custom Scrollbars
+   -------------------------------------------------------------------------- */
+::selection {
+  background-color: rgba(var(--primary-rgb, 99, 102, 241), 0.18);
+  color: var(--primary-text);
+}
+
+html.dark ::selection {
+  background-color: rgba(var(--primary-rgb, 99, 102, 241), 0.34);
+  color: #f8fafc;
+}
+
+/* Firefox Scrollbar Tokens */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+}
+
+html.dark * {
+  scrollbar-color: rgba(148, 163, 184, 0.24) transparent;
+}
+
+/* WebKit Scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.45);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  transition: background-color 0.2s ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.68);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+html.dark ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.22);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(var(--primary-rgb, 99, 102, 241), 0.55);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+/* Ultra-slim scrollbar for sticky sidebar navigation */
+.sidebar-nav::-webkit-scrollbar {
+  width: 5px;
+}
+
+/* --------------------------------------------------------------------------
+   9. Reduced Motion Accessibility
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  html:not(.has-custom-bg) body:not(.has-custom-bg)::after,
+  header {
+    transition: none !important;
+  }
+}

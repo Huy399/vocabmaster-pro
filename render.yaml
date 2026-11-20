@@ -4,3 +4,23 @@ services:
     runtime: docker
     plan: free
     autoDeploy: true
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      - key: VOCAB_DATA_DIR
+        value: /app/data
+      # - key: ADMIN_API_KEY
+      #   sync: false
+      # - key: CORS_ORIGINS
+      #   value: https://your-app.onrender.com
+
+    # Lưu ý về tính bền vững của SQLite trên Render:
+    # Gói `free` sử dụng hệ thống tệp tạm thời (ephemeral filesystem), nên dữ liệu
+    # trong `vocab.db` và thư mục `uploads/` sẽ bị đặt lại sau mỗi lần restart hoặc deploy.
+    # Khi nâng cấp lên gói trả phí (Starter trở lên), hãy đổi `plan` và bỏ comment
+    # khối `disk:` bên dưới để gắn ổ đĩa lưu trữ bền vững vào `/app/data`:
+    # disk:
+    #   name: vocab-data
+    #   mountPath: /app/data
+    #   sizeGB: 1

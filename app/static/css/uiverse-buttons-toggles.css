@@ -1,0 +1,1120 @@
+/* ==========================================================================
+   VocabMaster Pro — UIverse Buttons, Toggles & Tactile Rating Controls
+   Scoped strictly under .uiv-* (plus refined .btn-rate-* tactile upgrades)
+   Supports Light Mode, Dark Mode (html.dark), and 5 accent themes.
+   ========================================================================== */
+
+/* Shared Ripple Host Utility */
+.uiv-ripple-host,
+.uiv-cta-btn,
+.uiv-ai-glow-btn,
+.uiv-pill-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+/* ==========================================================================
+   1. Primary CTA Button (Adapted from UIverse: adeladel522/giant-earwig-69)
+   HTML: <button class="uiv-cta-btn ...">
+           <span class="uiv-cta-label">Label</span>
+           <span class="uiv-cta-icon"><svg>...</svg></span>
+         </button>
+   ========================================================================== */
+.uiv-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.62rem 1.25rem;
+  border-radius: 0.9rem;
+  position: relative;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: 0.015em;
+  line-height: 1.2;
+  color: #ffffff;
+  border: 1.5px solid rgba(255, 255, 255, 0.26);
+  background: linear-gradient(135deg, var(--primary, #6366f1), var(--accent-2, #8b5cf6));
+  box-shadow:
+    0 8px 20px -6px var(--primary-ring, rgba(99, 102, 241, 0.45)),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.28s ease,
+    border-color 0.28s ease;
+}
+
+.uiv-cta-btn::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -120%;
+  width: 70%;
+  height: 100%;
+  background: linear-gradient(120deg, transparent 20%, rgba(255, 255, 255, 0.45) 50%, transparent 80%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.uiv-cta-btn .uiv-cta-label {
+  position: relative;
+  z-index: 1;
+  white-space: nowrap;
+  color: #ffffff;
+}
+
+.uiv-cta-btn .uiv-cta-icon {
+  position: relative;
+  z-index: 1;
+  right: auto;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: none;
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.28s ease;
+}
+
+.uiv-cta-btn .uiv-cta-icon svg {
+  width: 1rem;
+  height: 1rem;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+@keyframes uivCtaShine {
+  0% {
+    left: -120%;
+  }
+  100% {
+    left: 150%;
+  }
+}
+
+.uiv-cta-btn:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+  border-color: rgba(255, 255, 255, 0.5);
+  box-shadow:
+    0 12px 26px -6px var(--primary-ring, rgba(99, 102, 241, 0.58)),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+.uiv-cta-btn:hover:not(:disabled)::before {
+  animation: uivCtaShine 0.75s ease-out 1;
+}
+
+.uiv-cta-btn:hover:not(:disabled) .uiv-cta-icon {
+  transform: translateX(4px);
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.uiv-cta-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
+.uiv-cta-btn:focus-visible {
+  outline: 2px solid var(--primary, #6366f1);
+  outline-offset: 2px;
+}
+
+.uiv-cta-btn:disabled,
+.uiv-cta-btn[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+  filter: grayscale(0.2);
+  box-shadow: none;
+  transform: none;
+}
+
+html.dark .uiv-cta-btn {
+  border-color: rgba(255, 255, 255, 0.2);
+  box-shadow:
+    0 10px 24px -6px var(--primary-ring, rgba(99, 102, 241, 0.52)),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+html.dark .uiv-cta-btn .uiv-cta-icon {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  box-shadow: none;
+}
+
+html.dark .uiv-cta-btn:hover:not(:disabled) .uiv-cta-icon {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* Compact Header Variant */
+.uiv-cta-btn--sm {
+  height: 38px;
+  padding: 0 0.95rem;
+  gap: 0.45rem;
+  font-size: 0.875rem;
+  border-radius: 0.8rem;
+}
+
+.uiv-cta-btn--sm .uiv-cta-icon {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+.uiv-cta-btn--sm .uiv-cta-icon svg {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+/* Full-width Modal / Form / SRS Variant */
+.uiv-cta-btn--block {
+  width: 100%;
+  justify-content: center;
+}
+
+/* Responsive Icon-Only Collapse on Narrow Mobile (< 640px) when label has Tailwind .hidden */
+@media (max-width: 639px) {
+  .uiv-cta-btn:has(.uiv-cta-label.hidden) {
+    width: 38px;
+    min-width: 38px;
+    height: 38px;
+    padding: 0;
+    gap: 0;
+    justify-content: center;
+    border-radius: 0.8rem;
+  }
+
+  .uiv-cta-btn:has(.uiv-cta-label.hidden) .uiv-cta-icon {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .uiv-cta-btn:has(.uiv-cta-label.hidden):hover:not(:disabled) .uiv-cta-icon {
+    transform: scale(1.06);
+  }
+}
+
+/* ==========================================================================
+   2. Secondary Micro-interaction Button (UIverse: mobinkakei/cold-bat-89)
+   HTML: <button class="uiv-learn-btn ...">
+           <span class="uiv-btn-text">Text</span>
+           <span class="uiv-circle" aria-hidden="true">
+             <svg class="uiv-chevrons-svg" ...>...</svg>
+           </span>
+         </button>
+   ========================================================================== */
+.uiv-learn-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  padding: 0.7rem 1.35rem;
+  border: 1px solid rgba(var(--primary-rgb, 99, 102, 241), 0.22);
+  border-radius: 0.95rem;
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #1e293b;
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  vertical-align: middle;
+  cursor: pointer;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  box-shadow: 0 4px 14px -4px rgba(15, 23, 42, 0.08);
+  transition:
+    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.26s ease,
+    box-shadow 0.26s ease,
+    background-color 0.26s ease;
+}
+
+.uiv-learn-btn .uiv-btn-text {
+  position: relative;
+  z-index: 1;
+  color: inherit;
+  white-space: nowrap;
+  line-height: 1.25;
+}
+
+.uiv-learn-btn .uiv-circle {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--primary, #6366f1);
+  flex-shrink: 0;
+}
+
+.uiv-learn-btn .uiv-chevrons-svg {
+  width: 28px;
+  height: 14px;
+  overflow: visible;
+  display: block;
+  color: var(--primary, #6366f1);
+}
+
+.uiv-learn-btn .uiv-chev-one {
+  transform: translateX(-35%);
+  opacity: 0.4;
+  transition:
+    transform 0.35s ease,
+    opacity 0.3s ease;
+}
+
+.uiv-learn-btn .uiv-chev-two {
+  transform: translateX(-18%);
+  opacity: 0.72;
+  transition:
+    transform 0.3s ease,
+    opacity 0.25s ease;
+}
+
+.uiv-learn-btn .uiv-chev-three {
+  opacity: 1;
+  transition: transform 0.25s ease;
+}
+
+@keyframes uivChevronWave {
+  0% {
+    color: currentColor;
+    filter: brightness(1);
+  }
+  50% {
+    color: var(--accent-2, #8b5cf6);
+    filter: brightness(1.22);
+  }
+  100% {
+    color: currentColor;
+    filter: brightness(1);
+  }
+}
+
+.uiv-learn-btn:hover:not(:disabled) {
+  transform: translateY(-1.5px);
+  border-color: var(--primary, #6366f1);
+  background: rgba(var(--primary-rgb, 99, 102, 241), 0.08);
+  box-shadow: 0 10px 22px -6px var(--primary-ring, rgba(99, 102, 241, 0.34));
+}
+
+.uiv-learn-btn:hover:not(:disabled) .uiv-chev-one {
+  transform: translateX(0);
+  opacity: 1;
+  animation: uivChevronWave 0.9s ease 0s 1;
+}
+
+.uiv-learn-btn:hover:not(:disabled) .uiv-chev-two {
+  transform: translateX(0);
+  opacity: 1;
+  animation: uivChevronWave 0.9s ease 0.14s 1;
+}
+
+.uiv-learn-btn:hover:not(:disabled) .uiv-chev-three {
+  transform: translateX(0);
+  opacity: 1;
+  animation: uivChevronWave 0.9s ease 0.28s 1;
+}
+
+/* Backward-compat fallback if .uiv-arrow-icon is still present */
+.uiv-learn-btn .uiv-arrow-icon {
+  position: relative;
+  display: inline-block;
+  width: 0.95rem;
+  height: 2px;
+  background: currentColor;
+  border-radius: 9999px;
+  transition: transform 0.25s ease;
+}
+
+.uiv-learn-btn .uiv-arrow-icon::before {
+  content: "";
+  position: absolute;
+  top: -0.22rem;
+  right: 0;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.uiv-learn-btn:hover:not(:disabled) .uiv-arrow-icon {
+  transform: translateX(3px);
+}
+
+.uiv-learn-btn:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+
+.uiv-learn-btn:focus-visible {
+  outline: 2px solid var(--primary, #6366f1);
+  outline-offset: 2px;
+}
+
+.uiv-learn-btn:disabled,
+.uiv-learn-btn[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Dark Mode Adaptation */
+html.dark .uiv-learn-btn {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #f8fafc;
+  box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.45);
+}
+
+html.dark .uiv-learn-btn .uiv-circle,
+html.dark .uiv-learn-btn .uiv-chevrons-svg {
+  color: var(--primary, #818cf8);
+}
+
+html.dark .uiv-learn-btn:hover:not(:disabled) {
+  border-color: var(--primary, #818cf8);
+  background: rgba(var(--primary-rgb, 99, 102, 241), 0.14);
+  box-shadow: 0 10px 24px -6px var(--primary-ring, rgba(99, 102, 241, 0.45));
+}
+
+/* Compact Header / Inline Variant */
+.uiv-learn-btn--sm {
+  padding: 0.5rem 1.05rem;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  border-radius: 0.8rem;
+}
+
+.uiv-learn-btn--sm .uiv-chevrons-svg {
+  width: 24px;
+  height: 12px;
+}
+
+/* Icon-Only Collapse on Narrow Screens (< 640px) when label has .hidden */
+@media (max-width: 639px) {
+  .uiv-learn-btn:has(.uiv-btn-text.hidden) {
+    width: 38px;
+    min-width: 38px;
+    height: 38px;
+    padding: 0;
+    gap: 0;
+    justify-content: center;
+  }
+}
+
+/* ==========================================================================
+   3. Day/Night Sun-Moon Theme Toggle Switch
+   Adapted from UIverse: Madflows/fresh-fireant-15
+   HTML: <label class="uiv-theme-switch" title="...">
+           <span class="uiv-sun"><svg>...</svg></span>
+           <span class="uiv-moon"><svg>...</svg></span>
+           <input type="checkbox" id="navbar-theme-toggle" class="uiv-switch-input">
+           <span class="uiv-slider"></span>
+         </label>
+   ========================================================================== */
+.uiv-theme-switch {
+  --_sw-w: 54px;
+  --_sw-h: 28px;
+  --_sw-knob: 22px;
+  --_sw-pad: 3px;
+  --_sw-icon: 18px;
+  font-size: 16px;
+  position: relative;
+  display: inline-block;
+  width: 54px;
+  height: 28px;
+  flex-shrink: 0;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Protect hidden checkbox from global html.dark input overrides */
+.uiv-theme-switch .uiv-switch-input,
+html.dark .uiv-theme-switch .uiv-switch-input,
+html.dark .uiv-theme-switch .uiv-switch-input:focus {
+  position: absolute !important;
+  opacity: 0 !important;
+  width: 0 !important;
+  height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  pointer-events: none;
+}
+
+.uiv-theme-switch .uiv-slider {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  background-color: #73c0fc;
+  border-radius: 9999px;
+  box-shadow:
+    inset 0 2px 5px rgba(14, 116, 144, 0.22),
+    0 2px 6px rgba(115, 192, 252, 0.32);
+  transition: background-color 0.35s ease, box-shadow 0.3s ease;
+}
+
+.uiv-theme-switch .uiv-slider::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  bottom: 3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #ffffff 0%, #e8eef5 100%);
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.24);
+  z-index: 2;
+  transition:
+    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.35s ease;
+}
+
+.uiv-theme-switch .uiv-sun svg {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  z-index: 1;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+  transition: transform 0.35s ease;
+}
+
+.uiv-theme-switch .uiv-moon svg {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  z-index: 1;
+  width: 18px;
+  height: 18px;
+  fill: #73c0fc;
+  pointer-events: none;
+  transition: transform 0.35s ease;
+}
+
+.uiv-theme-switch:hover .uiv-sun svg,
+.uiv-theme-switch:hover .uiv-moon svg {
+  transform: rotate(22deg);
+}
+
+.uiv-theme-switch:hover .uiv-slider {
+  background-color: #82c8fd;
+  box-shadow:
+    inset 0 2px 5px rgba(14, 116, 144, 0.2),
+    0 3px 10px rgba(115, 192, 252, 0.45);
+}
+
+.uiv-theme-switch:hover .uiv-switch-input:checked + .uiv-slider {
+  background-color: #1f3d66;
+  box-shadow:
+    inset 0 2px 7px rgba(0, 0, 0, 0.42),
+    0 3px 12px rgba(var(--primary-rgb, 99, 102, 241), 0.32);
+}
+
+.uiv-theme-switch .uiv-switch-input:checked + .uiv-slider {
+  background-color: #183153;
+  box-shadow:
+    inset 0 2px 7px rgba(0, 0, 0, 0.48),
+    0 2px 8px rgba(24, 49, 83, 0.5);
+}
+
+.uiv-theme-switch .uiv-switch-input:checked + .uiv-slider::before {
+  transform: translateX(26px);
+  background: linear-gradient(145deg, #f8fafc 0%, #cbd5e1 100%);
+}
+
+.uiv-theme-switch .uiv-switch-input:focus-visible + .uiv-slider {
+  outline: 2px solid var(--primary, #6366f1);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--primary-ring, rgba(99, 102, 241, 0.35));
+}
+
+/* ==========================================================================
+   4. Violet Neon Glow AI Button (UIverse: cssbuttons-io/funny-dog-69)
+   Classes: .uiv-ai-glow-btn, .uiv-ai-glow-btn--compact
+   ========================================================================== */
+.uiv-ai-glow-btn {
+  --uiv-glow-color: var(--primary, #6366f1);
+  --uiv-glow-spread: rgba(var(--primary-rgb, 99, 102, 241), 0.34);
+  --uiv-enhanced-glow: rgba(var(--primary-rgb, 99, 102, 241), 0.55);
+  --uiv-btn-color: var(--primary-hover, #4f46e5);
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.72rem 1.45rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: #ffffff;
+  background: linear-gradient(135deg, var(--primary, #6366f1) 0%, var(--accent-2, #8b5cf6) 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.32);
+  border-radius: 0.95rem;
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+  box-shadow:
+    0 8px 22px -6px var(--uiv-glow-spread),
+    0 0 0 1px rgba(var(--primary-rgb, 99, 102, 241), 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  transition:
+    transform 0.25s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    box-shadow 0.3s ease,
+    background 0.3s ease,
+    border-color 0.3s ease,
+    color 0.25s ease;
+}
+
+/* Subtle, non-overflowing floor glow underneath the AI button */
+.uiv-ai-glow-btn::after {
+  content: "";
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  top: 88%;
+  height: 42%;
+  border-radius: 9999px;
+  background-color: var(--uiv-glow-spread);
+  filter: blur(12px);
+  opacity: 0.28;
+  pointer-events: none;
+  z-index: -1;
+  transition: opacity 0.3s ease, filter 0.3s ease;
+}
+
+.uiv-ai-glow-btn:not(:disabled):hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 255, 255, 0.52);
+  box-shadow:
+    0 12px 28px -5px var(--uiv-enhanced-glow),
+    0 0 16px -2px var(--uiv-glow-spread),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.uiv-ai-glow-btn:not(:disabled):hover::after {
+  opacity: 0.5;
+  filter: blur(14px);
+}
+
+.uiv-ai-glow-btn:not(:disabled):active {
+  transform: translateY(0) scale(0.97);
+  box-shadow:
+    0 4px 12px -2px var(--uiv-glow-spread),
+    inset 0 2px 6px rgba(15, 23, 42, 0.22);
+}
+
+.uiv-ai-glow-btn:focus-visible {
+  outline: 2px solid var(--primary, #6366f1);
+  outline-offset: 2px;
+}
+
+.uiv-ai-glow-btn:disabled,
+.uiv-ai-glow-btn[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.uiv-ai-glow-btn:disabled::after {
+  display: none;
+}
+
+/* Dark Mode Neon Intensity (restrained, non-glaring) */
+html.dark .uiv-ai-glow-btn {
+  --uiv-glow-spread: rgba(var(--primary-rgb, 99, 102, 241), 0.38);
+  --uiv-enhanced-glow: rgba(var(--primary-rgb, 99, 102, 241), 0.56);
+  color: #f8fafc;
+  background: linear-gradient(
+    135deg,
+    rgba(var(--primary-rgb, 99, 102, 241), 0.28) 0%,
+    rgba(15, 23, 42, 0.92) 100%
+  );
+  border: 1.5px solid var(--primary, #818cf8);
+  text-shadow: 0 0 0.35em rgba(var(--primary-rgb, 99, 102, 241), 0.45);
+  box-shadow:
+    0 0 0.85em 0.05em rgba(var(--primary-rgb, 99, 102, 241), 0.32),
+    0 6px 18px -6px rgba(var(--primary-rgb, 99, 102, 241), 0.38),
+    inset 0 0 0.6em 0.05em rgba(var(--primary-rgb, 99, 102, 241), 0.25);
+}
+
+html.dark .uiv-ai-glow-btn::after {
+  opacity: 0.34;
+  filter: blur(14px);
+}
+
+html.dark .uiv-ai-glow-btn:not(:disabled):hover {
+  color: #ffffff;
+  background: linear-gradient(135deg, var(--primary, #6366f1) 0%, var(--accent-2, #8b5cf6) 100%);
+  border-color: rgba(255, 255, 255, 0.46);
+  box-shadow:
+    0 0 1em 0.1em rgba(var(--primary-rgb, 99, 102, 241), 0.45),
+    0 10px 24px -6px rgba(var(--primary-rgb, 99, 102, 241), 0.42),
+    inset 0 0 0.65em 0.05em rgba(255, 255, 255, 0.26);
+}
+
+html.dark .uiv-ai-glow-btn:not(:disabled):hover::after {
+  opacity: 0.52;
+}
+
+/* Compact Inline Variant (e.g. #thesaurus-btn-submit inside .uiv-search-inner) */
+.uiv-ai-glow-btn--compact {
+  height: 2.5rem;
+  padding: 0 1.15rem;
+  font-size: 0.875rem;
+  border-radius: 0.75rem;
+}
+
+.uiv-ai-glow-btn--compact::after {
+  display: none;
+}
+
+/* ==========================================================================
+   5. Sleek Secondary / Action Pill Button (.uiv-pill-btn)
+   ========================================================================== */
+.uiv-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #334155;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
+  box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.08);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    transform 0.22s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.25s ease;
+}
+
+.uiv-pill-btn:not(:disabled):hover {
+  transform: translateY(-1.5px);
+  color: var(--primary-text, #4f46e5);
+  background: var(--primary-light, #eef2ff);
+  border-color: var(--primary-border, #818cf8);
+  box-shadow: 0 6px 16px -4px rgba(var(--primary-rgb, 99, 102, 241), 0.24);
+}
+
+.uiv-pill-btn:not(:disabled):active {
+  transform: translateY(0) scale(0.97);
+}
+
+.uiv-pill-btn:focus-visible {
+  outline: 2px solid var(--primary, #6366f1);
+  outline-offset: 2px;
+}
+
+.uiv-pill-btn:disabled,
+.uiv-pill-btn[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+html.dark .uiv-pill-btn {
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.45);
+}
+
+html.dark .uiv-pill-btn:not(:disabled):hover {
+  color: #ffffff;
+  background: rgba(var(--primary-rgb, 99, 102, 241), 0.2);
+  border-color: var(--primary, #818cf8);
+  box-shadow: 0 8px 20px -4px rgba(var(--primary-rgb, 99, 102, 241), 0.4);
+}
+
+/* ==========================================================================
+   6. Refined Tactile Hover & Specular Sheen for SRS Rating Buttons
+   ========================================================================== */
+.btn-rate-forgot,
+.btn-rate-vhard,
+.btn-rate-hard,
+.btn-rate-good,
+.btn-rate-easy {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 0.25s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    box-shadow 0.25s var(--uiv-ease-smooth, cubic-bezier(0.16, 1, 0.3, 1)),
+    border-color 0.2s ease,
+    background 0.25s ease;
+}
+
+.btn-rate-forgot::before,
+.btn-rate-vhard::before,
+.btn-rate-hard::before,
+.btn-rate-good::before,
+.btn-rate-easy::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, transparent 25%, rgba(255, 255, 255, 0.35) 50%, transparent 75%);
+  transform: translateX(-110%);
+  transition: transform 0.55s var(--uiv-ease-smooth, cubic-bezier(0.16, 1, 0.3, 1));
+  pointer-events: none;
+}
+
+.btn-rate-forgot:hover,
+.btn-rate-vhard:hover,
+.btn-rate-hard:hover,
+.btn-rate-good:hover,
+.btn-rate-easy:hover {
+  transform: translateY(-3px) scale(1.015);
+}
+
+.btn-rate-forgot:hover::before,
+.btn-rate-vhard:hover::before,
+.btn-rate-hard:hover::before,
+.btn-rate-good:hover::before,
+.btn-rate-easy:hover::before {
+  transform: translateX(110%);
+}
+
+.btn-rate-forgot:active,
+.btn-rate-vhard:active,
+.btn-rate-hard:active,
+.btn-rate-good:active,
+.btn-rate-easy:active {
+  transform: translateY(0) scale(0.96);
+}
+
+.btn-rate-forgot:focus-visible,
+.btn-rate-vhard:focus-visible,
+.btn-rate-hard:focus-visible,
+.btn-rate-good:focus-visible,
+.btn-rate-easy:focus-visible {
+  outline: 2px solid var(--primary, #6366f1);
+  outline-offset: 2px;
+}
+
+html.dark .btn-rate-forgot::before,
+html.dark .btn-rate-vhard::before,
+html.dark .btn-rate-hard::before,
+html.dark .btn-rate-good::before,
+html.dark .btn-rate-easy::before {
+  background: linear-gradient(120deg, transparent 25%, rgba(255, 255, 255, 0.14) 50%, transparent 75%);
+}
+
+/* ==========================================================================
+   7. Sparkle Hover Pill Button (UIverse: AlimurtuzaCodes/average-liger-0)
+   Classes: .uiv-sparkle-chip, .uiv-sparkle-svg
+   ========================================================================== */
+.uiv-sparkle-chip {
+  padding: 0.375rem 0.85rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+html .uiv-sparkle-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid var(--uiv-border-strong, rgba(100, 116, 139, 0.36));
+  color: #334155;
+  box-shadow: var(--uiv-shadow-sm, 0 1px 3px rgba(15, 23, 42, 0.05));
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: all 0.35s var(--uiv-ease-smooth, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.uiv-sparkle-chip .uiv-sparkle-svg {
+  width: 0.85rem;
+  height: 0.85rem;
+  flex-shrink: 0;
+  fill: var(--primary, #6366f1);
+  transition:
+    transform 0.55s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    fill 0.3s ease;
+}
+
+html .uiv-sparkle-chip:not(:disabled):hover {
+  background: linear-gradient(135deg, var(--accent-2, #8b5cf6), var(--primary, #6366f1));
+  color: #ffffff !important;
+  border-color: transparent;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.16),
+    0 6px 16px -4px var(--primary-ring, rgba(99, 102, 241, 0.3));
+  transform: translateY(-1.5px);
+}
+
+html .uiv-sparkle-chip:not(:disabled):hover .uiv-sparkle-svg {
+  fill: #ffffff;
+  color: #ffffff;
+  transform: scale(1.16) rotate(16deg);
+}
+
+html .uiv-sparkle-chip:not(:disabled):active {
+  transform: translateY(0) scale(0.97);
+}
+
+.uiv-sparkle-chip:focus-visible {
+  outline: 2px solid var(--primary, #6366f1);
+  outline-offset: 2px;
+}
+
+.uiv-sparkle-chip:disabled,
+.uiv-sparkle-chip[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+html.dark .uiv-sparkle-chip {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.35);
+}
+
+html.dark .uiv-sparkle-chip:not(:disabled):hover {
+  background: linear-gradient(135deg, var(--accent-2, #a78bfa), var(--primary, #6366f1));
+  color: #ffffff !important;
+  border-color: transparent;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.2),
+    0 6px 16px -4px var(--primary-ring, rgba(99, 102, 241, 0.38));
+}
+
+/* ==========================================================================
+   8. 3D Tactile Mechanical Push Button (UIverse: Madflows/terrible-catfish-72)
+   Tamed crisp 2px 3D depth lip for snappy rapid clicking.
+   Classes: .uiv-push-3d, .uiv-push-3d--primary
+   ========================================================================== */
+html .uiv-push-3d {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform-style: preserve-3d;
+  overflow: visible;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  background-color: var(--uiv-surface-solid, #ffffff);
+  border: 1.5px solid var(--uiv-border-strong, rgba(100, 116, 139, 0.36));
+  color: var(--uiv-text-primary, #0f172a);
+  transition:
+    transform 115ms cubic-bezier(0, 0, 0.58, 1),
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+html .uiv-push-3d::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background-color: var(--primary-light, #eef2ff);
+  z-index: -1;
+  pointer-events: none;
+  transform: translate3d(0, 2px, -1px);
+  box-shadow:
+    0 0 0 1.5px var(--primary-border, #818cf8),
+    0 1.5px 0 0 var(--primary-border, #818cf8),
+    0 4px 10px -2px rgba(15, 23, 42, 0.14);
+  transition:
+    transform 115ms cubic-bezier(0, 0, 0.58, 1),
+    box-shadow 115ms cubic-bezier(0, 0, 0.58, 1),
+    background-color 120ms ease;
+}
+
+html .uiv-push-3d:hover:not(:disabled) {
+  background-color: var(--primary-light, #eef2ff);
+  border-color: var(--primary-border, #818cf8);
+  color: var(--primary-text, #4f46e5);
+  transform: translate3d(0, 1px, 0);
+}
+
+html .uiv-push-3d:hover:not(:disabled)::before {
+  transform: translate3d(0, 1px, -1px);
+}
+
+html .uiv-push-3d:active:not(:disabled) {
+  transform: translate3d(0, 2px, 0);
+}
+
+html .uiv-push-3d:active:not(:disabled)::before {
+  transform: translate3d(0, 0, -1px);
+  box-shadow: none;
+}
+
+html .uiv-push-3d:focus-visible {
+  outline: 2px solid var(--primary, #6366f1);
+  outline-offset: 3px;
+}
+
+html.dark .uiv-push-3d {
+  background-color: var(--uiv-surface-solid, #111827);
+  border-color: var(--uiv-border-strong, rgba(255, 255, 255, 0.17));
+  color: var(--uiv-text-primary, #f8fafc);
+}
+
+html.dark .uiv-push-3d::before {
+  background-color: rgba(0, 0, 0, 0.75);
+  box-shadow:
+    0 0 0 1.5px rgba(0, 0, 0, 0.75),
+    0 1.5px 0 0 rgba(0, 0, 0, 0.75),
+    0 4px 10px -2px rgba(0, 0, 0, 0.5);
+}
+
+html.dark .uiv-push-3d:hover:not(:disabled) {
+  background-color: rgba(var(--primary-rgb, 99, 102, 241), 0.18);
+  border-color: var(--primary-border, #818cf8);
+  color: #ffffff;
+}
+
+html.dark .uiv-push-3d:active:not(:disabled)::before {
+  transform: translate3d(0, 0, -1px);
+  box-shadow: none;
+}
+
+/* Primary Filled Mechanical Push Variant */
+html .uiv-push-3d.uiv-push-3d--primary {
+  background-color: var(--primary, #6366f1);
+  border-color: var(--primary-hover, #4f46e5);
+  color: #ffffff;
+}
+
+html .uiv-push-3d.uiv-push-3d--primary::before {
+  background-color: var(--primary-hover, #4f46e5);
+  box-shadow:
+    0 0 0 1.5px var(--primary-hover, #4f46e5),
+    0 1.5px 0 0 var(--primary-hover, #4f46e5),
+    0 4px 12px -2px var(--primary-ring, rgba(99, 102, 241, 0.32));
+}
+
+html .uiv-push-3d.uiv-push-3d--primary:hover:not(:disabled) {
+  background-color: var(--primary-hover, #4f46e5);
+  border-color: var(--primary-hover, #4f46e5);
+  color: #ffffff;
+}
+
+html .uiv-push-3d.uiv-push-3d--primary:active:not(:disabled)::before {
+  transform: translate3d(0, 0, -1px);
+  box-shadow: none;
+}
+
+html.dark .uiv-push-3d.uiv-push-3d--primary {
+  background-color: var(--primary, #6366f1);
+  border-color: var(--primary-hover, #4f46e5);
+  color: #ffffff;
+}
+
+html.dark .uiv-push-3d.uiv-push-3d--primary::before {
+  background-color: var(--primary-hover, #4f46e5);
+  box-shadow:
+    0 0 0 1.5px rgba(0, 0, 0, 0.75),
+    0 1.5px 0 0 rgba(0, 0, 0, 0.75),
+    0 4px 12px -2px rgba(0, 0, 0, 0.6);
+}
+
+html.dark .uiv-push-3d.uiv-push-3d--primary:active:not(:disabled)::before {
+  transform: translate3d(0, 0, -1px);
+  box-shadow: none;
+}
+
+/* Disabled State (Flat & Dimmed, Preserves Layout) */
+html .uiv-push-3d:disabled,
+html .uiv-push-3d[aria-disabled="true"],
+html .uiv-push-3d.uiv-push-3d--primary:disabled,
+html .uiv-push-3d.uiv-push-3d--primary[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: translate3d(0, 0, 0);
+  box-shadow: none;
+}
+
+html .uiv-push-3d:disabled::before,
+html .uiv-push-3d[aria-disabled="true"]::before,
+html.dark .uiv-push-3d:disabled::before,
+html.dark .uiv-push-3d[aria-disabled="true"]::before {
+  opacity: 0;
+  transform: translate3d(0, 0, -1px);
+  box-shadow: none;
+}
+
+/* Reduced Motion Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .uiv-cta-btn::before,
+  .uiv-learn-btn .uiv-chev-one,
+  .uiv-learn-btn .uiv-chev-two,
+  .uiv-learn-btn .uiv-chev-three {
+    animation: none;
+  }
+
+  .uiv-cta-btn,
+  .uiv-cta-btn .uiv-cta-icon,
+  .uiv-learn-btn,
+  .uiv-learn-btn .uiv-chev-one,
+  .uiv-learn-btn .uiv-chev-two,
+  .uiv-learn-btn .uiv-chev-three,
+  .uiv-learn-btn .uiv-arrow-icon,
+  .uiv-theme-switch .uiv-slider,
+  .uiv-theme-switch .uiv-slider::before,
+  .uiv-theme-switch .uiv-sun svg,
+  .uiv-theme-switch .uiv-moon svg,
+  .uiv-ai-glow-btn,
+  .uiv-pill-btn,
+  .uiv-sparkle-chip,
+  .uiv-sparkle-chip .uiv-sparkle-svg,
+  .uiv-push-3d,
+  .uiv-push-3d::before,
+  .btn-rate-forgot,
+  .btn-rate-vhard,
+  .btn-rate-hard,
+  .btn-rate-good,
+  .btn-rate-easy {
+    transition: none;
+  }
+}

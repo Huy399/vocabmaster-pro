@@ -1,0 +1,1030 @@
+/* ==========================================================================
+   VocabMaster Pro - UIverse Inputs & Luminous Navigation Layer
+   Owns:
+     1) UIverse #5 Conic-Glow Search Input (.uiv-search-glow / --sm)
+     2) UIverse #8 Luminous Spring-Eased Glider Nav (.uiv-glider-rail / #sidebar-glider)
+     3) Sidebar Tab Pills & Badges (.sidebar-nav, .tab-btn)
+     4) Settings Segmented Controls (.theme-mode-btn, .font-scale-btn, .theme-color-btn)
+     5) Cohesive Inputs, Selects & Textareas across Light, Dark & 5 Themes
+     6) UIverse #17 Liquid Sliding-Pill Segmented Bar (.uiv-liquid-tabs)
+     7) UIverse #18 Bouncy Glassmorphic Multi-Glow Selector (.uiv-glass-tabs)
+     8) UIverse #22 Center-Expanding Focus Bar & Highlight Sweep (.uiv-focus-bar-wrap)
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. UIverse #5: Conic-Glow Futuristic Search Input
+   Adapted from Lakshay-art/curvy-earwig-22 (fluid width, dual-theme, scoped)
+   -------------------------------------------------------------------------- */
+.uiv-search-glow {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  border-radius: 1rem;
+  isolation: isolate;
+}
+
+.uiv-search-glow--sm {
+  width: 100%;
+  max-width: 100%;
+  border-radius: 0.875rem;
+}
+
+@media (min-width: 640px) {
+  .uiv-search-glow--sm {
+    width: 15.5rem;
+    flex-shrink: 0;
+  }
+}
+
+.uiv-glow-halo,
+.uiv-glow-ring {
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.uiv-glow-halo {
+  filter: blur(14px);
+  opacity: 0.25;
+  transition: opacity 0.35s ease, filter 0.35s ease;
+}
+
+.uiv-glow-ring {
+  opacity: 0.72;
+  transition: opacity 0.3s ease;
+}
+
+html.dark .uiv-glow-halo {
+  opacity: 0.34;
+}
+
+html.dark .uiv-glow-ring {
+  opacity: 0.88;
+}
+
+.uiv-glow-halo::before,
+.uiv-glow-ring::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(200%, 900px);
+  height: max(200%, 900px);
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  background-image: conic-gradient(
+    transparent 0%,
+    var(--primary) 8%,
+    transparent 18%,
+    transparent 50%,
+    var(--accent-2, #a855f7) 60%,
+    transparent 70%
+  );
+  transform: translate(-50%, -50%) rotate(80deg);
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+  will-change: transform;
+}
+
+.uiv-search-glow--sm .uiv-glow-halo::before,
+.uiv-search-glow--sm .uiv-glow-ring::before {
+  width: 520px;
+  height: 520px;
+}
+
+.uiv-search-glow:hover .uiv-glow-halo {
+  opacity: 0.42;
+}
+
+.uiv-search-glow:hover .uiv-glow-ring {
+  opacity: 0.95;
+}
+
+.uiv-search-glow:hover .uiv-glow-halo::before,
+.uiv-search-glow:hover .uiv-glow-ring::before {
+  transform: translate(-50%, -50%) rotate(200deg);
+}
+
+.uiv-search-glow:focus-within .uiv-glow-halo {
+  opacity: 0.55;
+  filter: blur(16px);
+}
+
+html.dark .uiv-search-glow:focus-within .uiv-glow-halo {
+  opacity: 0.65;
+}
+
+.uiv-search-glow:focus-within .uiv-glow-ring {
+  opacity: 1;
+}
+
+.uiv-search-glow:focus-within .uiv-glow-halo::before,
+.uiv-search-glow:focus-within .uiv-glow-ring::before {
+  transform: translate(-50%, -50%) rotate(260deg);
+}
+
+.uiv-search-inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  border-radius: calc(1rem - 2px);
+  background: var(--uiv-surface-solid, rgba(255, 255, 255, 0.96));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow:
+    inset 0 0 0 1px rgba(148, 163, 184, 0.22),
+    0 6px 20px -8px rgba(15, 23, 42, 0.1);
+  transition: background-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.uiv-search-glow--sm .uiv-search-inner {
+  border-radius: calc(0.875rem - 2px);
+}
+
+html.dark .uiv-search-inner {
+  background: var(--uiv-surface-solid, #0c1220);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    0 10px 26px -10px rgba(0, 0, 0, 0.65);
+}
+
+.uiv-search-glow:focus-within .uiv-search-inner {
+  box-shadow:
+    inset 0 0 0 1px rgba(var(--primary-rgb, 99, 102, 241), 0.28),
+    0 10px 28px -8px var(--primary-ring, rgba(99, 102, 241, 0.35));
+}
+
+html.dark .uiv-search-glow:focus-within .uiv-search-inner {
+  background: #0d1424;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 12px 32px -8px rgba(0, 0, 0, 0.75);
+}
+
+/* Keep search inputs inside .uiv-search-inner seamless (defeats legacy !important rules) */
+.uiv-search-glow .uiv-search-inner input,
+.uiv-search-glow .uiv-search-inner #thesaurus-input,
+.uiv-search-glow .uiv-search-inner #vocab-search-input,
+html.dark .uiv-search-glow .uiv-search-inner input,
+html.dark .uiv-search-glow .uiv-search-inner #thesaurus-input,
+html.dark .uiv-search-glow .uiv-search-inner #vocab-search-input {
+  width: 100%;
+  min-width: 0;
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  border-radius: inherit;
+}
+
+.uiv-search-glow .uiv-search-inner #thesaurus-input {
+  color: var(--uiv-text-primary, #0f172a);
+}
+
+.uiv-search-glow .uiv-search-inner #vocab-search-input {
+  color: var(--uiv-text-primary, #1e293b);
+}
+
+html.dark .uiv-search-glow .uiv-search-inner #thesaurus-input,
+html.dark .uiv-search-glow .uiv-search-inner #vocab-search-input {
+  color: var(--uiv-text-primary, #f8fafc) !important;
+}
+
+.uiv-search-glow .uiv-search-inner input::placeholder {
+  color: var(--uiv-text-muted, #94a3b8);
+}
+
+html.dark .uiv-search-glow .uiv-search-inner input::placeholder {
+  color: #64748b !important;
+}
+
+/* --------------------------------------------------------------------------
+   2. UIverse #8: Luminous Spring-Eased Glider Sidebar Control
+   Adapted from Smit-Prajapati/quick-panther-98 + Sidebar Glassmorphism
+   -------------------------------------------------------------------------- */
+.sidebar-nav {
+  position: relative;
+  overflow-x: hidden;
+  background: var(--uiv-surface, rgba(255, 255, 255, 0.84)) !important;
+  backdrop-filter: blur(var(--uiv-glass-blur, 16px));
+  -webkit-backdrop-filter: blur(var(--uiv-glass-blur, 16px));
+  border: 1px solid var(--uiv-border, rgba(226, 232, 240, 0.85)) !important;
+  box-shadow:
+    var(--uiv-shadow-md, 0 12px 32px -12px rgba(15, 23, 42, 0.09)),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+html.dark .sidebar-nav {
+  background: var(--uiv-surface, rgba(16, 21, 36, 0.84)) !important;
+  border-color: var(--uiv-border, rgba(255, 255, 255, 0.09)) !important;
+  box-shadow:
+    var(--uiv-shadow-md, 0 16px 40px -12px rgba(0, 0, 0, 0.58)),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+}
+
+html.has-custom-bg .sidebar-nav,
+body.has-custom-bg .sidebar-nav {
+  background: rgba(255, 255, 255, 0.88) !important;
+}
+
+html.dark.has-custom-bg .sidebar-nav,
+html.dark body.has-custom-bg .sidebar-nav {
+  background: rgba(15, 20, 34, 0.86) !important;
+}
+
+.uiv-glider-rail {
+  position: absolute;
+  left: 0.5rem;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.uiv-glider,
+#sidebar-glider {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 3px;
+  height: var(--glider-h, 48px);
+  transform: translateY(var(--glider-y, 0px));
+  border-radius: 9999px;
+  background: linear-gradient(180deg, transparent 0%, var(--primary) 50%, transparent 100%);
+  opacity: 0;
+  transition:
+    transform 0.5s cubic-bezier(0.37, 1.95, 0.66, 0.56),
+    height 0.35s ease,
+    opacity 0.25s ease;
+  pointer-events: none;
+  will-change: transform, height;
+}
+
+.uiv-glider::before,
+#sidebar-glider::before {
+  content: "";
+  position: absolute;
+  top: 10%;
+  bottom: 10%;
+  left: -2px;
+  width: 7px;
+  border-radius: 9999px;
+  background: var(--primary);
+  filter: blur(7px);
+  opacity: 0.78;
+  pointer-events: none;
+}
+
+html.dark .uiv-glider::before,
+html.dark #sidebar-glider::before {
+  opacity: 0.92;
+  filter: blur(8px);
+}
+
+.uiv-glider::after,
+#sidebar-glider::after {
+  content: "";
+  position: absolute;
+  top: 6%;
+  bottom: 6%;
+  left: 3px;
+  width: 140px;
+  border-radius: 0.75rem;
+  background: linear-gradient(90deg, var(--primary-ring, rgba(99, 102, 241, 0.35)), transparent);
+  opacity: 0.25;
+  pointer-events: none;
+}
+
+html.dark .uiv-glider::after,
+html.dark #sidebar-glider::after {
+  opacity: 0.32;
+}
+
+/* Hide legacy static ::before tab bar when .uiv-glider-rail is present */
+.sidebar-nav:has(.uiv-glider-rail) .tab-btn::before {
+  display: none;
+}
+
+/* --------------------------------------------------------------------------
+   3. Sidebar Navigation Tab Buttons & Badges
+   -------------------------------------------------------------------------- */
+.sidebar-nav .tab-btn {
+  position: relative;
+  z-index: 1;
+  border: 1px solid transparent;
+  transition:
+    transform 0.26s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    background-color 0.22s ease,
+    border-color 0.22s ease,
+    color 0.22s ease,
+    box-shadow 0.25s ease;
+}
+
+.sidebar-nav .tab-btn:not(.active):hover {
+  transform: translateX(4px);
+  background-color: rgba(241, 245, 249, 0.85);
+  border-color: rgba(226, 232, 240, 0.9);
+}
+
+html.dark .sidebar-nav .tab-btn:not(.active):hover {
+  background-color: rgba(255, 255, 255, 0.06) !important;
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+.sidebar-nav .tab-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--primary-ring);
+}
+
+.sidebar-nav .tab-btn .tab-icon-box {
+  transition:
+    transform 0.26s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    background-color 0.22s ease,
+    border-color 0.22s ease,
+    color 0.22s ease;
+}
+
+.sidebar-nav .tab-btn:not(.active):hover .tab-icon-box {
+  transform: scale(1.05);
+  background-color: var(--primary-light);
+  color: var(--primary);
+}
+
+html.dark .sidebar-nav .tab-btn:not(.active):hover .tab-icon-box {
+  background-color: rgba(var(--primary-rgb, 99, 102, 241), 0.18) !important;
+  color: var(--primary-text, #c7d2fe) !important;
+  border-color: var(--primary-ring) !important;
+}
+
+.sidebar-nav .tab-btn.active {
+  background: linear-gradient(135deg, var(--primary), var(--accent-2, var(--primary-hover))) !important;
+  border-color: rgba(255, 255, 255, 0.24) !important;
+  color: #ffffff !important;
+  box-shadow:
+    0 10px 24px -6px var(--primary-ring),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+}
+
+.sidebar-nav .tab-btn.active .tab-icon-box {
+  background-color: rgba(255, 255, 255, 0.22) !important;
+  border-color: rgba(255, 255, 255, 0.26) !important;
+  color: #ffffff !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.sidebar-nav .tab-btn.active .tab-title {
+  color: #ffffff !important;
+}
+
+.sidebar-nav .tab-btn.active .tab-subtext {
+  color: rgba(255, 255, 255, 0.85) !important;
+}
+
+.sidebar-nav .tab-btn.active #nav-badge-srs,
+.sidebar-nav .tab-btn.active #nav-badge-total {
+  background-color: rgba(255, 255, 255, 0.24) !important;
+  border-color: rgba(255, 255, 255, 0.26) !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+}
+
+/* --------------------------------------------------------------------------
+   4. Settings Segmented Radio / Mode / Font / Color Controls
+   -------------------------------------------------------------------------- */
+.theme-mode-btn,
+.font-scale-btn {
+  border: 1.5px solid var(--uiv-border, #e2e8f0);
+  background-color: var(--uiv-surface-muted, #f8fafc);
+  color: var(--uiv-text-secondary, #475569);
+  transition:
+    transform 0.22s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.22s ease;
+}
+
+.theme-mode-btn:hover,
+.font-scale-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--primary-border);
+  background-color: #ffffff;
+}
+
+.theme-mode-btn.active,
+.font-scale-btn.active {
+  border-color: var(--primary) !important;
+  background: var(--primary-light) !important;
+  color: var(--primary-text, var(--primary)) !important;
+  box-shadow:
+    0 6px 16px -6px var(--primary-ring),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55) !important;
+}
+
+html.dark .theme-mode-btn,
+html.dark .font-scale-btn {
+  border-color: rgba(255, 255, 255, 0.08);
+  background-color: rgba(15, 23, 42, 0.72);
+  color: #94a3b8;
+}
+
+html.dark .theme-mode-btn:hover,
+html.dark .font-scale-btn:hover {
+  border-color: var(--primary-border);
+  background-color: rgba(30, 41, 59, 0.85);
+  color: #e2e8f0;
+}
+
+html.dark .theme-mode-btn.active,
+html.dark .font-scale-btn.active {
+  border-color: var(--primary) !important;
+  background: rgba(var(--primary-rgb, 99, 102, 241), 0.2) !important;
+  color: #ffffff !important;
+  box-shadow:
+    0 8px 20px -6px var(--primary-ring),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+}
+
+.theme-mode-btn:focus-visible,
+.font-scale-btn:focus-visible,
+.theme-color-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--primary-ring);
+}
+
+.theme-color-btn {
+  border: 2px solid transparent;
+  transition:
+    transform 0.22s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    box-shadow 0.22s ease;
+}
+
+.theme-color-btn:hover {
+  transform: translateY(-2px);
+  background-color: rgba(148, 163, 184, 0.1);
+}
+
+.theme-color-btn.active {
+  border-color: var(--primary) !important;
+  background-color: var(--primary-light);
+  box-shadow: 0 6px 16px -6px var(--primary-ring);
+}
+
+html.dark .theme-color-btn:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+html.dark .theme-color-btn.active {
+  background-color: rgba(var(--primary-rgb, 99, 102, 241), 0.16);
+}
+
+.theme-color-btn.active .check-icon {
+  display: block !important;
+}
+
+/* --------------------------------------------------------------------------
+   5. Unified Inputs, Selects & Textareas with Cohesive Focus Rings
+   -------------------------------------------------------------------------- */
+#translator-input,
+#fill-input,
+#srs-typing-input,
+#fc-jump-input,
+#settings-gemini-key,
+#manual-word,
+#manual-meaning,
+#manual-ipa,
+#manual-example,
+.uiv-input,
+.uiv-textarea {
+  background-color: var(--uiv-surface-solid, #ffffff);
+  border-color: var(--uiv-border-strong, rgba(203, 213, 225, 0.9));
+  color: var(--uiv-text-primary, #0f172a);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.22s ease,
+    background-color 0.2s ease;
+}
+
+#translator-input,
+#fill-input,
+#srs-typing-input {
+  box-shadow: inset 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+
+#translator-input:hover,
+#fill-input:hover,
+#srs-typing-input:hover,
+#fc-jump-input:hover,
+#settings-gemini-key:hover,
+#manual-word:hover,
+#manual-meaning:hover,
+#manual-ipa:hover,
+#manual-example:hover,
+.uiv-input:hover,
+.uiv-textarea:hover {
+  border-color: var(--primary-border);
+}
+
+#translator-input:focus,
+#fill-input:focus,
+#srs-typing-input:focus,
+#fc-jump-input:focus,
+#settings-gemini-key:focus,
+#manual-word:focus,
+#manual-meaning:focus,
+#manual-ipa:focus,
+#manual-example:focus,
+.uiv-input:focus,
+.uiv-textarea:focus {
+  outline: none;
+  border-color: var(--primary) !important;
+  box-shadow:
+    0 0 0 3px var(--primary-ring),
+    0 8px 22px -8px var(--primary-ring) !important;
+}
+
+html.dark #translator-input,
+html.dark #fill-input,
+html.dark #srs-typing-input,
+html.dark #fc-jump-input,
+html.dark #settings-gemini-key,
+html.dark #manual-word,
+html.dark #manual-meaning,
+html.dark #manual-ipa,
+html.dark #manual-example,
+html.dark .uiv-input,
+html.dark .uiv-textarea {
+  background-color: rgba(12, 18, 32, 0.92) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #f8fafc !important;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+html.dark #translator-input:hover,
+html.dark #fill-input:hover,
+html.dark #srs-typing-input:hover,
+html.dark #fc-jump-input:hover,
+html.dark #settings-gemini-key:hover,
+html.dark #manual-word:hover,
+html.dark #manual-meaning:hover,
+html.dark #manual-ipa:hover,
+html.dark #manual-example:hover,
+html.dark .uiv-input:hover,
+html.dark .uiv-textarea:hover {
+  border-color: var(--primary-border) !important;
+}
+
+html.dark #translator-input:focus,
+html.dark #fill-input:focus,
+html.dark #srs-typing-input:focus,
+html.dark #fc-jump-input:focus,
+html.dark #settings-gemini-key:focus,
+html.dark #manual-word:focus,
+html.dark #manual-meaning:focus,
+html.dark #manual-ipa:focus,
+html.dark #manual-example:focus,
+html.dark .uiv-input:focus,
+html.dark .uiv-textarea:focus {
+  background-color: #0e1526 !important;
+  border-color: var(--primary) !important;
+  box-shadow:
+    0 0 0 3px var(--primary-ring),
+    0 10px 26px -8px var(--primary-ring) !important;
+}
+
+#srs-mode-select,
+#reader-doc-select,
+#vocab-filter-status,
+#vocab-page-size,
+#upload-max-words,
+#settings-tts-voice,
+#settings-font-family,
+#manual-pos,
+.uiv-select {
+  background-color: var(--uiv-surface-solid, #f8fafc);
+  border-color: var(--uiv-border-strong, rgba(203, 213, 225, 0.9));
+  color: var(--uiv-text-primary, #1e293b);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+#srs-mode-select:hover,
+#reader-doc-select:hover,
+#vocab-filter-status:hover,
+#vocab-page-size:hover,
+#upload-max-words:hover,
+#settings-tts-voice:hover,
+#settings-font-family:hover,
+#manual-pos:hover,
+.uiv-select:hover {
+  border-color: var(--primary-border);
+}
+
+#srs-mode-select:focus,
+#reader-doc-select:focus,
+#vocab-filter-status:focus,
+#vocab-page-size:focus,
+#upload-max-words:focus,
+#settings-tts-voice:focus,
+#settings-font-family:focus,
+#manual-pos:focus,
+.uiv-select:focus {
+  outline: none;
+  border-color: var(--primary) !important;
+  box-shadow: 0 0 0 3px var(--primary-ring) !important;
+}
+
+html.dark #srs-mode-select,
+html.dark #reader-doc-select,
+html.dark #vocab-filter-status,
+html.dark #vocab-page-size,
+html.dark #upload-max-words,
+html.dark #settings-tts-voice,
+html.dark #settings-font-family,
+html.dark #manual-pos,
+html.dark .uiv-select {
+  background-color: rgba(15, 23, 42, 0.92) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #e2e8f0 !important;
+}
+
+html.dark #srs-mode-select:focus,
+html.dark #reader-doc-select:focus,
+html.dark #vocab-filter-status:focus,
+html.dark #vocab-page-size:focus,
+html.dark #upload-max-words:focus,
+html.dark #settings-tts-voice:focus,
+html.dark #settings-font-family:focus,
+html.dark #manual-pos:focus,
+html.dark .uiv-select:focus {
+  border-color: var(--primary) !important;
+  box-shadow: 0 0 0 3px var(--primary-ring) !important;
+}
+
+/* --------------------------------------------------------------------------
+   6. UIverse #17: Horizontal Liquid Sliding-Pill Segmented Bar
+   Adapted from gleydson_9898/new-treefrog-13 (SRS mode switcher)
+   -------------------------------------------------------------------------- */
+.uiv-liquid-tabs {
+  --tab-count: 3;
+  --tab-idx: 0;
+  --gap: 4px;
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: var(--gap);
+  border-radius: 0.9rem;
+  background: rgba(241, 245, 249, 0.9);
+  border: 1px solid rgba(203, 213, 225, 0.8);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+  overflow: hidden;
+  max-width: 100%;
+  isolation: isolate;
+}
+
+html.dark .uiv-liquid-tabs {
+  background: rgba(8, 12, 22, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.uiv-liquid-tabs[data-active-index="0"] {
+  --tab-idx: 0;
+}
+
+.uiv-liquid-tabs[data-active-index="1"] {
+  --tab-idx: 1;
+}
+
+.uiv-liquid-tabs[data-active-index="2"] {
+  --tab-idx: 2;
+}
+
+.uiv-liquid-tab {
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+  padding: 0.42rem 0.72rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  border-radius: 0.68rem;
+  color: #64748b;
+  transition: color 0.3s ease, transform 0.2s ease;
+  user-select: none;
+}
+
+html.dark .uiv-liquid-tab {
+  color: #94a3b8;
+}
+
+.uiv-liquid-tab:not(.active):hover {
+  color: #334155;
+}
+
+html.dark .uiv-liquid-tab:not(.active):hover {
+  color: #e2e8f0;
+}
+
+.uiv-liquid-tab:active {
+  transform: scale(0.97);
+}
+
+.uiv-liquid-tab:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--primary-ring);
+}
+
+.uiv-liquid-tab.active,
+html.dark .uiv-liquid-tab.active,
+.uiv-liquid-tab.active:hover,
+html.dark .uiv-liquid-tab.active:hover {
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(15, 23, 42, 0.2);
+}
+
+.uiv-liquid-slider {
+  position: absolute;
+  top: var(--gap);
+  bottom: var(--gap);
+  left: var(--gap);
+  width: calc((100% - (var(--gap) * 2)) / var(--tab-count, 3));
+  border-radius: 0.68rem;
+  background: linear-gradient(135deg, var(--primary), var(--accent-2, var(--primary-hover)));
+  box-shadow:
+    0 4px 14px -2px var(--primary-ring),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  z-index: 1;
+  pointer-events: none;
+  transition: transform 0.5s cubic-bezier(0.22, 0.9, 0.25, 1);
+  transform: translateX(calc(var(--tab-idx, 0) * 100%));
+  will-change: transform;
+}
+
+/* --------------------------------------------------------------------------
+   7. UIverse #18: Bouncy Glassmorphic Multi-Glow Pill Selector
+   Adapted from chase2k25/slimy-chipmunk-97 (Vocabulary filter tabs)
+   -------------------------------------------------------------------------- */
+.uiv-glass-tabs {
+  --tab-count: 4;
+  --tab-idx: 0;
+  --gap: 4px;
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: var(--gap);
+  border-radius: 0.95rem;
+  background: rgba(255, 255, 255, 0.58);
+  border: 1px solid rgba(203, 213, 225, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow:
+    inset 1px 1px 4px rgba(15, 23, 42, 0.08),
+    inset -1px -1px 4px rgba(255, 255, 255, 0.75),
+    0 4px 14px -6px rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+  max-width: 100%;
+  isolation: isolate;
+}
+
+html.dark .uiv-glass-tabs {
+  background: rgba(15, 23, 42, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    inset 1px 1px 4px rgba(0, 0, 0, 0.48),
+    inset -1px -1px 4px rgba(255, 255, 255, 0.06),
+    0 8px 20px -8px rgba(0, 0, 0, 0.5);
+}
+
+.uiv-glass-tabs[data-active-index="0"] {
+  --tab-idx: 0;
+}
+
+.uiv-glass-tabs[data-active-index="1"] {
+  --tab-idx: 1;
+}
+
+.uiv-glass-tabs[data-active-index="2"] {
+  --tab-idx: 2;
+}
+
+.uiv-glass-tabs[data-active-index="3"] {
+  --tab-idx: 3;
+}
+
+.uiv-glass-tab {
+  position: relative;
+  z-index: 2;
+  min-width: 0;
+  padding: 0.44rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  border-radius: 0.72rem;
+  color: #475569;
+  transition: color 0.25s ease;
+  user-select: none;
+}
+
+html.dark .uiv-glass-tab {
+  color: #94a3b8;
+}
+
+.uiv-glass-tab:not(.active):hover {
+  color: #0f172a;
+}
+
+html.dark .uiv-glass-tab:not(.active):hover {
+  color: #f1f5f9;
+}
+
+.uiv-glass-tab:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--primary-ring);
+}
+
+.uiv-glass-tab.active,
+html.dark .uiv-glass-tab.active,
+.uiv-glass-tab.active:hover,
+html.dark .uiv-glass-tab.active:hover {
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(15, 23, 42, 0.22);
+}
+
+.uiv-glass-glider {
+  position: absolute;
+  top: var(--gap);
+  bottom: var(--gap);
+  left: var(--gap);
+  width: calc((100% - (var(--gap) * 2)) / 4);
+  border-radius: 0.72rem;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(135deg, var(--primary), var(--accent-2, var(--primary-hover)));
+  box-shadow:
+    0 4px 16px -2px var(--primary-ring),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition:
+    transform 0.5s cubic-bezier(0.37, 1.95, 0.66, 0.56),
+    background 0.35s ease,
+    box-shadow 0.35s ease;
+  transform: translateX(calc(var(--tab-idx, 0) * 100%));
+  will-change: transform;
+}
+
+.uiv-glass-tabs[data-active-index="0"] .uiv-glass-glider {
+  background: linear-gradient(135deg, var(--primary), var(--accent-2, var(--primary-hover)));
+  box-shadow:
+    0 4px 16px -2px var(--primary-ring),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.uiv-glass-tabs[data-active-index="1"] .uiv-glass-glider {
+  background: linear-gradient(135deg, #0ea5e9, #38bdf8);
+  box-shadow:
+    0 4px 16px -2px rgba(14, 165, 233, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+.uiv-glass-tabs[data-active-index="2"] .uiv-glass-glider {
+  background: linear-gradient(135deg, #f59e0b, #fbbf24);
+  box-shadow:
+    0 4px 16px -2px rgba(245, 158, 11, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+.uiv-glass-tabs[data-active-index="3"] .uiv-glass-glider {
+  background: linear-gradient(135deg, #10b981, #34d399);
+  box-shadow:
+    0 4px 16px -2px rgba(16, 185, 129, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+
+/* --------------------------------------------------------------------------
+   8. UIverse #22: Center-Expanding Focus Bar & Highlight Sweep Input
+   Adapted from dovatgabriel/mean-stingray-9
+   -------------------------------------------------------------------------- */
+.uiv-focus-bar-wrap {
+  position: relative;
+  width: 100%;
+  display: block;
+}
+
+.uiv-focus-bar-wrap > input,
+.uiv-focus-bar-wrap > textarea {
+  display: block;
+  width: 100%;
+}
+
+.uiv-focus-bar {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.uiv-focus-bar::before,
+.uiv-focus-bar::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  height: 2.5px;
+  width: 0;
+  background: linear-gradient(90deg, var(--primary), var(--accent-2, var(--primary-hover)));
+  border-radius: 9999px;
+  transition: width 0.28s var(--uiv-ease-smooth, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+.uiv-focus-bar::before {
+  left: 50%;
+}
+
+.uiv-focus-bar::after {
+  right: 50%;
+}
+
+.uiv-focus-bar-wrap:focus-within .uiv-focus-bar::before,
+.uiv-focus-bar-wrap:focus-within .uiv-focus-bar::after {
+  width: 48%;
+}
+
+.uiv-focus-highlight,
+.uiv-focus-bar-wrap:focus-within .uiv-focus-highlight {
+  display: none !important;
+  animation: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   9. Mobile & Reduced Motion Safeguards
+   -------------------------------------------------------------------------- */
+@media (max-width: 639px) {
+  .uiv-search-glow .uiv-search-inner #thesaurus-input {
+    font-size: 0.9375rem;
+  }
+
+  .uiv-glider::after,
+  #sidebar-glider::after {
+    width: 110px;
+  }
+}
+
+@media (max-width: 479px) {
+  .uiv-liquid-tabs {
+    width: 100%;
+  }
+
+  .uiv-liquid-tab {
+    padding: 0.38rem 0.45rem;
+    font-size: 0.6875rem;
+  }
+
+  .uiv-glass-tabs {
+    width: 100%;
+  }
+
+  .uiv-glass-tab {
+    padding: 0.38rem 0.25rem;
+    font-size: 0.6875rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .uiv-glow-halo::before,
+  .uiv-glow-ring::before,
+  .uiv-glider,
+  #sidebar-glider,
+  .sidebar-nav .tab-btn,
+  .sidebar-nav .tab-btn .tab-icon-box,
+  .theme-mode-btn,
+  .font-scale-btn,
+  .theme-color-btn,
+  .uiv-liquid-slider,
+  .uiv-liquid-tab,
+  .uiv-glass-glider,
+  .uiv-glass-tab,
+  .uiv-focus-bar::before,
+  .uiv-focus-bar::after {
+    transition-duration: 0.01ms !important;
+  }
+}

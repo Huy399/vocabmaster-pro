@@ -461,26 +461,40 @@ except Exception as e:
     logger.warning(f"Could not load offline_dict.json: {e}")
 
 _TRANSLATION_CACHE = {}
+_TRANSLATION_CACHE_LOCK = threading.Lock()
 
 def get_translation_cache() -> Dict[str, str]:
     """Tải trước toàn bộ kho từ vựng đã dịch vào RAM để tra cứu tức thì O(1)."""
     global _TRANSLATION_CACHE
     if not _TRANSLATION_CACHE:
-        for w, info in BUILTIN_VOCAB_DB.items():
-            _TRANSLATION_CACHE[w.lower()] = info["vi"]
-        try:
-            db_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "vocab.db")
-            if os.path.exists(db_path):
-                conn = sqlite3.connect(db_path, timeout=5.0)
-                cursor = conn.cursor()
-                cursor.execute("SELECT word, meaning_vi FROM words WHERE meaning_vi != '' AND meaning_vi NOT LIKE '(Thuật ngữ%'")
-                for r in cursor.fetchall():
-                    wl = r[0].lower()
-                    if wl not in _TRANSLATION_CACHE:
-                        _TRANSLATION_CACHE[wl] = r[1]
-                conn.close()
-        except Exception as e:
-            logger.warning(f"Could not pre-populate translation cache from DB: {e}", exc_info=True)
+        with _TRANSLATION_CACHE_LOCK:
+            if not _TRANSLATION_CACHE:
+                for w, info in BUILTIN_VOCAB_DB.items():
+                    _TRANSLATION_CACHE[w.lower()] = info["vi"]
+                conn = None
+                try:
+                    data_dir = os.environ.get("VOCAB_DATA_DIR", "").strip()
+                    db_path = (
+                        os.path.join(data_dir, "vocab.db")
+                        if data_dir
+                        else os.path.join(os.path.dirname(os.path.dirname(__file__)), "vocab.db")
+                    )
+                    if os.path.exists(db_path):
+                        conn = sqlite3.connect(db_path, timeout=5.0)
+                        cursor = conn.cursor()
+                        cursor.execute("SELECT word, meaning_vi FROM words WHERE meaning_vi != '' AND meaning_vi NOT LIKE '(Thuật ngữ%'")
+                        for r in cursor.fetchall():
+                            wl = r[0].lower()
+                            if wl not in _TRANSLATION_CACHE:
+                                _TRANSLATION_CACHE[wl] = r[1]
+                except Exception as e:
+                    logger.warning(f"Could not pre-populate translation cache from DB: {e}", exc_info=True)
+                finally:
+                    if conn is not None:
+                        try:
+                            conn.close()
+                        except Exception:
+                            pass
     return _TRANSLATION_CACHE
 
 def translate_single_word_robust(word: str) -> Optional[str]:
@@ -1510,6 +1524,32 @@ def extract_with_builtin_engine(text: str, max_words: Optional[int] = 0) -> List
 
     return results
 
+ALLOWED_GEMINI_MODELS = {
+    "gemini-2.5-flash",
+    "gemini-2.5-pro",
+    "gemini-2.0-flash",
+    "gemini-1.5-flash",
+    "gemini-1.5-pro",
+}
+DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+FALLBACK_GEMINI_MODELS = ("gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash")
+
+
+def _resolve_gemini_models(model: Optional[str] = None, max_models: int = 4) -> List[str]:
+    """Chuẩn hóa tên model Gemini, map các tên legacy gemini-3.x về gemini-2.5-flash và trả về danh sách fallback hợp lệ."""
+    pref_model = (model or DEFAULT_GEMINI_MODEL).strip()
+    if not pref_model or re.match(r"^gemini-3\.", pref_model, re.IGNORECASE):
+        pref_model = DEFAULT_GEMINI_MODEL
+    elif pref_model not in ALLOWED_GEMINI_MODELS:
+        pref_model = "gemini-2.5-pro" if "pro" in pref_model.lower() else DEFAULT_GEMINI_MODEL
+
+    models_to_try = [pref_model]
+    for m in FALLBACK_GEMINI_MODELS:
+        if m not in models_to_try:
+            models_to_try.append(m)
+    return models_to_try[:max(1, max_models)]
+
+
 def process_single_gemini_chunk(chunk: str, words_per_chunk: int, clean_key: str, models_to_try: List[str]) -> List[Dict[str, Any]]:
     """Phân tích một đoạn văn bản độc lập bằng Gemini AI."""
     prompt = f"""
@@ -1545,33 +1585,38 @@ def process_single_gemini_chunk(chunk: str, words_per_chunk: int, clean_key: str
             response = get_http_session().post(url, json=payload, headers=headers, timeout=30)
             if response.status_code == 200:
                 data = response.json()
-                raw_text = data["candidates"][0]["content"]["parts"][0]["text"]
+                candidates = data.get("candidates") or []
+                if not candidates:
+                    logger.warning(f"Gemini chunk extraction returned no candidates for model {model}")
+                    continue
+                raw_text = candidates[0]["content"]["parts"][0]["text"]
                 raw_text = re.sub(r"^```json\s*", "", raw_text.strip())
                 raw_text = re.sub(r"^```\s*", "", raw_text)
                 raw_text = re.sub(r"\s*```$", "", raw_text)
                 parsed = json.loads(raw_text)
                 if isinstance(parsed, list):
                     return parsed
+            else:
+                logger.warning(f"Gemini chunk extraction HTTP {response.status_code} with model {model}")
         except Exception as e:
             logger.warning(f"Gemini chunk extraction failed with model {model}: {e}")
             continue
     return []
 
-def extract_with_gemini(text: str, api_key: str, model: str = "gemini-2.5-flash", max_words: int = 500) -> Optional[List[Dict[str, Any]]]:
+def extract_with_gemini(text: str, api_key: str, model: Optional[str] = DEFAULT_GEMINI_MODEL, max_words: int = 500) -> Optional[List[Dict[str, Any]]]:
     """Sử dụng Gemini API trực tiếp trích xuất từ vựng sâu sắc theo ngữ cảnh với xử lý đa luồng song song."""
-    clean_key = api_key.strip().strip("'\"")
-    pref_model = model or "gemini-2.5-flash"
-    models_to_try = [pref_model]
-    for m in ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash", "gemini-3.7-flash"]:
-        if m not in models_to_try:
-            models_to_try.append(m)
-    
+    clean_key = (api_key or "").strip().strip("'\"")
+    if not clean_key:
+        return None
+    models_to_try = _resolve_gemini_models(model)
+
+    effective_max = max_words if (max_words and max_words > 0) else 500
     chunk_size = 12000
     text_chunks = [text[i:i + chunk_size] for i in range(0, min(len(text), 60000), chunk_size)]
     if not text_chunks:
         text_chunks = [text[:12000]]
-    
-    words_per_chunk = max(15, min(60, max_words // len(text_chunks) + 5))
+
+    words_per_chunk = max(15, min(60, effective_max // len(text_chunks) + 5))
     all_extracted = []
     seen_words = set()
 
@@ -1583,11 +1628,13 @@ def extract_with_gemini(text: str, api_key: str, model: str = "gemini-2.5-flash"
                 items = f.result()
                 if items:
                     for item in items:
-                        w_clean = item.get("word", "").strip().lower()
+                        if not isinstance(item, dict):
+                            continue
+                        w_clean = (item.get("word") or "").strip().lower()
                         if w_clean and is_valid_vocab_word(w_clean) and w_clean not in seen_words:
                             seen_words.add(w_clean)
                             all_extracted.append(item)
-                            if len(all_extracted) >= max_words:
+                            if len(all_extracted) >= effective_max:
                                 return all_extracted
             except Exception as e:
                 logger.warning(f"Gemini future retrieval failed: {e}")
@@ -1597,7 +1644,7 @@ def extract_with_gemini(text: str, api_key: str, model: str = "gemini-2.5-flash"
 def process_document_vocabulary(
     text: str,
     gemini_api_key: Optional[str] = None,
-    gemini_model: Optional[str] = "gemini-3.7-flash",
+    gemini_model: Optional[str] = "gemini-2.5-flash",
     max_words: Optional[int] = 0
 ) -> List[Dict[str, Any]]:
     """
@@ -3724,7 +3771,7 @@ def filter_by_semantic_tfidf(
 def fetch_thesaurus(
     word: str,
     gemini_api_key: Optional[str] = None,
-    gemini_model: Optional[str] = "gemini-3.7-flash",
+    gemini_model: Optional[str] = "gemini-2.5-flash",
     context: Optional[str] = None
 ) -> Dict[str, Any]:
     """
@@ -3815,21 +3862,7 @@ def fetch_thesaurus(
 
     if clean_key and not skip_gemini:
         try:
-            pref_model = (gemini_model or "gemini-2.5-flash").strip()
-            if pref_model in ("gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash"):
-                pref_model = "gemini-2.5-flash"
-            ALLOWED_GEMINI_MODELS = {
-                "gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash", 
-                "gemini-1.5-flash", "gemini-1.5-pro"
-            }
-            if pref_model not in ALLOWED_GEMINI_MODELS:
-                pref_model = "gemini-2.5-flash" if "flash" in pref_model else "gemini-1.5-flash"
-
-            models_to_try = [pref_model]
-            for m in ["gemini-2.5-flash", "gemini-2.0-flash"]:
-                if m not in models_to_try:
-                    models_to_try.append(m)
-            models_to_try = models_to_try[:2]
+            models_to_try = _resolve_gemini_models(gemini_model, max_models=3)
 
             context_instruction = ""
             if context:
@@ -3891,17 +3924,17 @@ Return ONLY JSON without markdown commentary.
                         raw_text = re.sub(r"\s*```$", "", raw_text)
                         parsed = json.loads(raw_text)
                         if isinstance(parsed, dict) and parsed.get("word"):
-                            parsed["meaning_vi"] = clean_vietnamese_text(parsed.get("meaning_vi", ""))
-                            parsed["example_vi"] = clean_vietnamese_text(parsed.get("example_vi", ""))
+                            parsed["meaning_vi"] = clean_vietnamese_text(parsed.get("meaning_vi") or "")
+                            parsed["example_vi"] = clean_vietnamese_text(parsed.get("example_vi") or "")
                             syns = []
-                            for item in parsed.get("synonyms", []):
+                            for item in (parsed.get("synonyms") or []):
                                 if isinstance(item, dict) and item.get("word"):
-                                    item["meaning_vi"] = clean_vietnamese_text(item.get("meaning_vi", ""))
+                                    item["meaning_vi"] = clean_vietnamese_text(item.get("meaning_vi") or "")
                                     syns.append(item)
                             ants = []
-                            for item in parsed.get("antonyms", []):
+                            for item in (parsed.get("antonyms") or []):
                                 if isinstance(item, dict) and item.get("word"):
-                                    item["meaning_vi"] = clean_vietnamese_text(item.get("meaning_vi", ""))
+                                    item["meaning_vi"] = clean_vietnamese_text(item.get("meaning_vi") or "")
                                     ants.append(item)
                             parsed["synonyms"] = syns
                             parsed["antonyms"] = ants
@@ -3994,6 +4027,7 @@ Return ONLY JSON without markdown commentary.
 
     is_non_polar = clean_word in SPURIOUS_CANDIDATE_RULES and len(SPURIOUS_CANDIDATE_RULES[clean_word]) == 0
     if is_non_polar:
+        curated_a = []
         raw_ants = []
         need_ant = False
     else:

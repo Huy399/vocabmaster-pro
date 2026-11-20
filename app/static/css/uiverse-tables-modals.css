@@ -1,0 +1,869 @@
+/* ==========================================================================
+   VocabMaster Pro — Tables, Interactive Reader, Drop Zone, Pagination & Modals
+   Scoped glassmorphic surfaces, tactile controls & smooth Light/Dark harmony
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Keyframes (Modals & Drop Zone)
+   -------------------------------------------------------------------------- */
+@keyframes uivBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes uivModalIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes uivDropFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1.05);
+  }
+  50% {
+    transform: translate3d(0, -4px, 0) scale(1.09);
+  }
+}
+
+@keyframes uivCheckPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   2. Modals & Backdrop Blur (#modal-upload, #modal-settings, #modal-add-word, #premade-modal)
+   -------------------------------------------------------------------------- */
+#modal-upload:not(.hidden),
+#modal-settings:not(.hidden),
+#modal-add-word:not(.hidden) {
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(10px) saturate(1.15);
+  -webkit-backdrop-filter: blur(10px) saturate(1.15);
+  animation: uivBackdropIn 0.22s var(--uiv-ease-smooth, cubic-bezier(0.16, 1, 0.3, 1)) both;
+}
+
+html.dark #modal-upload:not(.hidden),
+html.dark #modal-settings:not(.hidden),
+html.dark #modal-add-word:not(.hidden) {
+  background: rgba(3, 7, 18, 0.72);
+}
+
+/* Special opacity-driven transition handling for #premade-modal */
+#premade-modal {
+  background: rgba(15, 23, 42, 0.5);
+  backdrop-filter: blur(10px) saturate(1.15);
+  -webkit-backdrop-filter: blur(10px) saturate(1.15);
+  transition: opacity 0.28s var(--uiv-ease-smooth, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+html.dark #premade-modal {
+  background: rgba(3, 7, 18, 0.76);
+}
+
+/* Modal Card Panels (.uiv-modal-panel + direct child fallback) */
+.uiv-modal-panel,
+#modal-upload > div,
+#modal-settings > div,
+#modal-add-word > div,
+#premade-modal > div {
+  position: relative;
+  max-height: 90dvh;
+  overflow-y: auto;
+  border-radius: 1.5rem;
+  background-color: rgba(255, 255, 255, 0.91) !important;
+  background-image: radial-gradient(
+    420px circle at 14% 0%,
+    rgba(var(--primary-rgb, 99, 102, 241), 0.08),
+    transparent 65%
+  );
+  backdrop-filter: blur(22px) saturate(1.3);
+  -webkit-backdrop-filter: blur(22px) saturate(1.3);
+  border: 1px solid rgba(255, 255, 255, 0.78) !important;
+  box-shadow:
+    0 24px 60px -12px rgba(15, 23, 42, 0.22),
+    0 8px 20px -8px rgba(15, 23, 42, 0.1),
+    0 0 0 1px rgba(var(--primary-rgb, 99, 102, 241), 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+}
+
+html.dark .uiv-modal-panel,
+html.dark #modal-upload > div,
+html.dark #modal-settings > div,
+html.dark #modal-add-word > div,
+html.dark #premade-modal > div {
+  background-color: rgba(14, 19, 34, 0.92) !important;
+  background-image: radial-gradient(
+    440px circle at 14% 0%,
+    rgba(var(--primary-rgb, 99, 102, 241), 0.14),
+    transparent 68%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.11) !important;
+  box-shadow:
+    0 28px 70px -14px rgba(0, 0, 0, 0.88),
+    0 0 40px -14px rgba(var(--primary-rgb, 99, 102, 241), 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
+}
+
+#modal-upload:not(.hidden) > div,
+#modal-settings:not(.hidden) > div,
+#modal-add-word:not(.hidden) > div,
+#modal-upload:not(.hidden) .uiv-modal-panel,
+#modal-settings:not(.hidden) .uiv-modal-panel,
+#modal-add-word:not(.hidden) .uiv-modal-panel {
+  animation: uivModalIn 0.34s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) both;
+}
+
+/* Smooth spring transition for #premade-modal inner panel */
+#premade-modal > div,
+#premade-modal .uiv-modal-panel {
+  transition:
+    transform 0.34s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    opacity 0.24s ease;
+}
+
+#premade-modal.opacity-0 > div,
+#premade-modal.opacity-0 .uiv-modal-panel {
+  opacity: 0;
+  transform: translate3d(0, 10px, 0) scale(0.94);
+}
+
+#premade-modal:not(.hidden):not(.opacity-0) > div,
+#premade-modal:not(.hidden):not(.opacity-0) .uiv-modal-panel {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+/* Modal close button & inputs polish */
+#modal-upload button[aria-label="Đóng"],
+#modal-settings button[aria-label="Đóng cài đặt"],
+#modal-add-word button[aria-label="Đóng"],
+#premade-modal button[onclick*="closePremadeModal"] {
+  transition: transform 0.22s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)), background-color 0.2s ease, color 0.2s ease;
+}
+
+#modal-upload button[aria-label="Đóng"]:hover,
+#modal-settings button[aria-label="Đóng cài đặt"]:hover,
+#modal-add-word button[aria-label="Đóng"]:hover,
+#premade-modal button[onclick*="closePremadeModal"]:hover {
+  transform: rotate(90deg) scale(1.06);
+  background-color: rgba(var(--primary-rgb, 99, 102, 241), 0.1);
+  color: var(--primary);
+}
+
+#modal-settings input:not([type="range"]):focus,
+#modal-settings select:focus,
+#modal-add-word input:focus,
+#modal-add-word select:focus,
+#modal-add-word textarea:focus,
+#modal-upload select:focus {
+  border-color: var(--primary) !important;
+  box-shadow: 0 0 0 3px var(--primary-ring, rgba(99, 102, 241, 0.25));
+}
+
+/* Premade Deck Cards inside #premade-modal */
+#premade-modal button[onclick*="loadPremadeDeck"] {
+  background: rgba(248, 250, 252, 0.72);
+  border: 1px solid var(--uiv-border, rgba(226, 232, 240, 0.9));
+  transition:
+    transform 0.26s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    border-color 0.22s ease,
+    background-color 0.22s ease,
+    box-shadow 0.22s ease;
+}
+
+html.dark #premade-modal button[onclick*="loadPremadeDeck"] {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+#premade-modal button[onclick*="loadPremadeDeck"]:hover {
+  transform: translateY(-2px);
+  border-color: var(--primary-border, var(--primary));
+  background: rgba(var(--primary-rgb, 99, 102, 241), 0.08);
+  box-shadow: 0 10px 24px -10px rgba(var(--primary-rgb, 99, 102, 241), 0.35);
+}
+
+#premade-modal button[onclick*="loadPremadeDeck"]:active {
+  transform: scale(0.985);
+}
+
+/* --------------------------------------------------------------------------
+   3. Drag-and-Drop Upload Zone (#drop-zone)
+   -------------------------------------------------------------------------- */
+#drop-zone {
+  position: relative;
+  overflow: hidden;
+  border: 2px dashed rgba(var(--primary-rgb, 99, 102, 241), 0.36) !important;
+  background: linear-gradient(
+    155deg,
+    rgba(var(--primary-rgb, 99, 102, 241), 0.055) 0%,
+    rgba(var(--primary-rgb, 99, 102, 241), 0.015) 100%
+  ) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  transition:
+    transform 0.28s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    border-color 0.24s ease,
+    background 0.24s ease,
+    box-shadow 0.28s ease;
+}
+
+html.dark #drop-zone {
+  border-color: rgba(var(--primary-rgb, 99, 102, 241), 0.42) !important;
+  background: linear-gradient(
+    155deg,
+    rgba(var(--primary-rgb, 99, 102, 241), 0.12) 0%,
+    rgba(15, 23, 42, 0.45) 100%
+  ) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+#drop-zone::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    260px circle at 50% 35%,
+    rgba(var(--primary-rgb, 99, 102, 241), 0.16),
+    transparent 70%
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+}
+
+#drop-zone:hover,
+#drop-zone.border-indigo-500 {
+  border-color: var(--primary) !important;
+  transform: translateY(-2px);
+  box-shadow:
+    0 14px 32px -12px rgba(var(--primary-rgb, 99, 102, 241), 0.32),
+    inset 0 0 24px rgba(var(--primary-rgb, 99, 102, 241), 0.08);
+}
+
+html.dark #drop-zone:hover,
+html.dark #drop-zone.border-indigo-500 {
+  box-shadow:
+    0 16px 36px -12px rgba(var(--primary-rgb, 99, 102, 241), 0.42),
+    inset 0 0 28px rgba(var(--primary-rgb, 99, 102, 241), 0.14);
+}
+
+#drop-zone:hover::before,
+#drop-zone.border-indigo-500::before {
+  opacity: 1;
+}
+
+#drop-icon-box {
+  position: relative;
+  z-index: 1;
+  border: 1px solid rgba(var(--primary-rgb, 99, 102, 241), 0.22);
+  box-shadow:
+    0 6px 16px -6px rgba(var(--primary-rgb, 99, 102, 241), 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  transition:
+    transform 0.3s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    box-shadow 0.25s ease;
+}
+
+html.dark #drop-icon-box {
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 8px 20px -6px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+#drop-zone:hover #drop-icon-box,
+#drop-zone.border-indigo-500 #drop-icon-box {
+  animation: uivDropFloat 1.8s ease-in-out infinite;
+  box-shadow:
+    0 10px 24px -6px rgba(var(--primary-rgb, 99, 102, 241), 0.4),
+    0 0 0 4px rgba(var(--primary-rgb, 99, 102, 241), 0.12);
+}
+
+/* Crisp file-type format pills inside #drop-zone */
+#drop-zone span.inline-flex {
+  position: relative;
+  z-index: 1;
+  letter-spacing: 0.03em;
+  transition: transform 0.2s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)), box-shadow 0.2s ease;
+}
+
+#drop-zone:hover span.inline-flex {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px -4px rgba(15, 23, 42, 0.16);
+}
+
+/* --------------------------------------------------------------------------
+   4. Vocabulary Management Table (#pane-manage) & Pagination (#vocab-pagination)
+   -------------------------------------------------------------------------- */
+.uiv-table-wrap,
+#pane-manage .overflow-x-auto {
+  position: relative;
+  border-radius: 1.25rem;
+  border: 1px solid var(--uiv-border, rgba(226, 232, 240, 0.9));
+  background: var(--uiv-surface, rgba(255, 255, 255, 0.72));
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    0 10px 28px -14px rgba(15, 23, 42, 0.08);
+  max-height: min(64vh, 620px);
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+html.dark .uiv-table-wrap,
+html.dark #pane-manage .overflow-x-auto {
+  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(13, 18, 31, 0.74);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 14px 34px -14px rgba(0, 0, 0, 0.65);
+}
+
+#pane-manage table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+}
+
+/* Sticky sleek header row */
+.uiv-table-wrap table thead th,
+#pane-manage table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background-color: rgba(248, 250, 252, 0.94) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.95) !important;
+  color: var(--uiv-text-muted, #64748b) !important;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+html.dark .uiv-table-wrap table thead th,
+html.dark #pane-manage table thead th {
+  background-color: rgba(15, 21, 37, 0.94) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  color: #94a3b8 !important;
+}
+
+/* Silky row hover highlight with subtle left accent indicator */
+#pane-manage #vocab-table-body tr {
+  transition: background-color 0.18s ease;
+}
+
+#pane-manage #vocab-table-body td {
+  transition: background-color 0.18s ease, box-shadow 0.18s ease;
+  vertical-align: middle;
+}
+
+#pane-manage #vocab-table-body tr:hover td {
+  background-color: rgba(var(--primary-rgb, 99, 102, 241), 0.055) !important;
+}
+
+html.dark #pane-manage #vocab-table-body tr:hover td {
+  background-color: rgba(var(--primary-rgb, 99, 102, 241), 0.11) !important;
+}
+
+#pane-manage #vocab-table-body tr:hover td:first-child {
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+/* Keep word speak & delete buttons crisp inside table cells */
+#pane-manage #vocab-table-body tr td:first-child button {
+  border-radius: 0.5rem;
+  transition: transform 0.2s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)), background-color 0.18s ease;
+}
+
+#pane-manage #vocab-table-body tr td:first-child button:hover {
+  transform: scale(1.1);
+  background-color: rgba(var(--primary-rgb, 99, 102, 241), 0.12);
+}
+
+/* Manage toolbar inputs */
+#pane-manage #vocab-search-input:focus,
+#pane-manage #vocab-filter-status:focus {
+  border-color: var(--primary) !important;
+  box-shadow: 0 0 0 3px var(--primary-ring, rgba(99, 102, 241, 0.25));
+}
+
+/* Polished Pagination Bar */
+#vocab-pagination {
+  padding: 0.875rem 1rem 0.25rem;
+  border-top: 1px solid var(--uiv-border, rgba(226, 232, 240, 0.85));
+}
+
+html.dark #vocab-pagination {
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+
+#vocab-pagination select#vocab-page-size {
+  border-radius: 0.65rem;
+  border: 1px solid var(--uiv-border, rgba(203, 213, 225, 0.9));
+  background: var(--uiv-surface-solid, #ffffff);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+html.dark #vocab-pagination select#vocab-page-size {
+  background-color: rgba(15, 21, 37, 0.9) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #e2e8f0 !important;
+}
+
+#vocab-pagination select#vocab-page-size:focus {
+  border-color: var(--primary) !important;
+  box-shadow: 0 0 0 3px var(--primary-ring, rgba(99, 102, 241, 0.25));
+}
+
+#vocab-page-current {
+  background: rgba(var(--primary-rgb, 99, 102, 241), 0.1) !important;
+  color: var(--primary-text, var(--primary)) !important;
+  border: 1px solid rgba(var(--primary-rgb, 99, 102, 241), 0.24) !important;
+  border-radius: 9999px;
+  padding: 0.3rem 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+html.dark #vocab-page-current {
+  background: rgba(var(--primary-rgb, 99, 102, 241), 0.18) !important;
+  border-color: rgba(var(--primary-rgb, 99, 102, 241), 0.34) !important;
+  color: var(--primary-text, #a5b4fc) !important;
+}
+
+/* Tactile Pill Pagination Buttons */
+#vocab-pagination #btn-page-first,
+#vocab-pagination #btn-page-prev,
+#vocab-pagination #btn-page-next,
+#vocab-pagination #btn-page-last {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2rem;
+  border-radius: 9999px !important;
+  border: 1px solid var(--uiv-border, rgba(203, 213, 225, 0.9)) !important;
+  background: rgba(255, 255, 255, 0.82) !important;
+  color: var(--uiv-text-secondary, #334155) !important;
+  box-shadow: 0 2px 6px -2px rgba(15, 23, 42, 0.08);
+  transition:
+    transform 0.2s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+html.dark #vocab-pagination #btn-page-first,
+html.dark #vocab-pagination #btn-page-prev,
+html.dark #vocab-pagination #btn-page-next,
+html.dark #vocab-pagination #btn-page-last {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+  color: #e2e8f0 !important;
+  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.45);
+}
+
+#vocab-pagination #btn-page-first:hover:not(:disabled),
+#vocab-pagination #btn-page-prev:hover:not(:disabled),
+#vocab-pagination #btn-page-next:hover:not(:disabled),
+#vocab-pagination #btn-page-last:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--primary) !important;
+  background: rgba(var(--primary-rgb, 99, 102, 241), 0.1) !important;
+  color: var(--primary-text, var(--primary)) !important;
+  box-shadow: 0 6px 14px -6px rgba(var(--primary-rgb, 99, 102, 241), 0.4);
+}
+
+html.dark #vocab-pagination #btn-page-first:hover:not(:disabled),
+html.dark #vocab-pagination #btn-page-prev:hover:not(:disabled),
+html.dark #vocab-pagination #btn-page-next:hover:not(:disabled),
+html.dark #vocab-pagination #btn-page-last:hover:not(:disabled) {
+  background: rgba(var(--primary-rgb, 99, 102, 241), 0.2) !important;
+  color: #ffffff !important;
+}
+
+#vocab-pagination #btn-page-first:active:not(:disabled),
+#vocab-pagination #btn-page-prev:active:not(:disabled),
+#vocab-pagination #btn-page-next:active:not(:disabled),
+#vocab-pagination #btn-page-last:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+/* --------------------------------------------------------------------------
+   5. Interactive Document Reader (#pane-reader)
+   -------------------------------------------------------------------------- */
+#reader-doc-select:focus {
+  border-color: var(--primary) !important;
+  box-shadow: 0 0 0 3px var(--primary-ring, rgba(99, 102, 241, 0.25));
+}
+
+#reader-text-container {
+  position: relative;
+  border-radius: 1.25rem;
+  border: 1px solid var(--uiv-border, rgba(226, 232, 240, 0.9)) !important;
+  background: rgba(255, 255, 255, 0.84) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  line-height: 1.9;
+  font-size: 1.02rem;
+  letter-spacing: 0.004em;
+  color: #1e293b !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 10px 28px -14px rgba(15, 23, 42, 0.08);
+  scrollbar-gutter: stable;
+}
+
+html.dark #reader-text-container {
+  background: rgba(11, 16, 30, 0.84) !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
+  color: #e2e8f0 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 14px 36px -14px rgba(0, 0, 0, 0.65);
+}
+
+/* Interactive Reader Word Highlight */
+.reader-word {
+  cursor: pointer;
+  display: inline-block;
+  padding: 0.05rem 0.24rem;
+  margin: 0 0.02rem;
+  border-radius: 0.42rem;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.18s ease,
+    transform 0.18s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
+}
+
+.reader-word:hover {
+  background-color: rgba(var(--primary-rgb, 99, 102, 241), 0.14) !important;
+  color: var(--primary-text, var(--primary)) !important;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px -2px rgba(var(--primary-rgb, 99, 102, 241), 0.28);
+}
+
+html.dark .reader-word:hover {
+  background-color: rgba(var(--primary-rgb, 99, 102, 241), 0.26) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px -2px rgba(var(--primary-rgb, 99, 102, 241), 0.42);
+}
+
+.reader-word:active {
+  transform: scale(0.96);
+}
+
+.reader-word.is-saved {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+  color: #047857 !important;
+  font-weight: 600;
+  border-bottom: 2px solid #10b981 !important;
+  border-radius: 0.45rem 0.45rem 0.2rem 0.2rem;
+}
+
+html.dark .reader-word.is-saved {
+  background-color: rgba(16, 185, 129, 0.2) !important;
+  color: #6ee7b7 !important;
+  border-bottom: 2px solid #34d399 !important;
+}
+
+.reader-word.is-saved:hover {
+  background-color: rgba(16, 185, 129, 0.24) !important;
+  color: #065f46 !important;
+  box-shadow: 0 3px 12px -2px rgba(16, 185, 129, 0.35);
+}
+
+html.dark .reader-word.is-saved:hover {
+  background-color: rgba(16, 185, 129, 0.32) !important;
+  color: #a7f3d0 !important;
+}
+
+/* Lookup Sidebar Card (#lookup-content parent) & #lookup-sentence Quote Block */
+#pane-reader .grid > div:last-child,
+.uiv-lookup-card {
+  position: relative;
+  border-radius: 1.25rem;
+  background: rgba(248, 250, 252, 0.85) !important;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--uiv-border, rgba(226, 232, 240, 0.9)) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 12px 28px -14px rgba(15, 23, 42, 0.1);
+}
+
+html.dark #pane-reader .grid > div:last-child,
+html.dark #pane-reader .bg-slate-50,
+html.dark .uiv-lookup-card {
+  background: rgba(15, 21, 37, 0.82) !important;
+  border-color: rgba(255, 255, 255, 0.09) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 16px 36px -14px rgba(0, 0, 0, 0.7);
+}
+
+#lookup-word {
+  letter-spacing: -0.02em;
+  word-break: break-word;
+}
+
+#lookup-badge {
+  border: 1px solid rgba(var(--primary-rgb, 99, 102, 241), 0.18);
+}
+
+#lookup-sentence {
+  position: relative;
+  border-radius: 0.9rem !important;
+  border: 1px solid rgba(var(--primary-rgb, 99, 102, 241), 0.16) !important;
+  border-left: 3px solid var(--primary) !important;
+  background: rgba(255, 255, 255, 0.82) !important;
+  padding: 0.75rem 0.875rem !important;
+  line-height: 1.65;
+  color: #475569 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+html.dark #lookup-sentence {
+  background: rgba(9, 13, 24, 0.78) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  border-left: 3px solid var(--primary) !important;
+  color: #cbd5e1 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+/* --------------------------------------------------------------------------
+   6. Settings Modal Controls (#bg-presets-container, .bg-preset-thumb, Sliders)
+   -------------------------------------------------------------------------- */
+#bg-presets-container {
+  gap: 0.5rem;
+}
+
+.bg-preset-thumb {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.85rem;
+  border: 2px solid rgba(203, 213, 225, 0.75);
+  box-shadow: 0 3px 10px -4px rgba(15, 23, 42, 0.16);
+  cursor: pointer;
+  transition:
+    transform 0.24s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    border-color 0.2s ease,
+    box-shadow 0.22s ease;
+}
+
+html.dark .bg-preset-thumb {
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.55);
+}
+
+.bg-preset-thumb:hover {
+  transform: translateY(-2px) scale(1.03);
+  border-color: var(--primary-border, var(--primary));
+  box-shadow: 0 8px 18px -6px rgba(var(--primary-rgb, 99, 102, 241), 0.35);
+}
+
+.bg-preset-thumb:active {
+  transform: scale(0.96);
+}
+
+.bg-preset-thumb.active {
+  border-color: var(--primary) !important;
+  box-shadow:
+    0 0 0 3px var(--primary-ring, rgba(99, 102, 241, 0.3)),
+    0 8px 18px -6px rgba(var(--primary-rgb, 99, 102, 241), 0.4);
+}
+
+.bg-preset-thumb.active .check-icon {
+  display: block !important;
+  animation: uivCheckPop 0.26s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) both;
+}
+
+/* Custom Range Sliders (#bg-overlay-slider, #bg-blur-slider) */
+#bg-overlay-slider,
+#bg-blur-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    rgba(var(--primary-rgb, 99, 102, 241), 0.28),
+    rgba(var(--primary-rgb, 99, 102, 241), 0.14)
+  );
+  outline: none;
+  cursor: pointer;
+  transition: box-shadow 0.2s ease;
+}
+
+html.dark #bg-overlay-slider,
+html.dark #bg-blur-slider {
+  background: linear-gradient(
+    90deg,
+    rgba(var(--primary-rgb, 99, 102, 241), 0.38),
+    rgba(255, 255, 255, 0.14)
+  );
+}
+
+#bg-overlay-slider::-webkit-slider-runnable-track,
+#bg-blur-slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: transparent;
+}
+
+#bg-overlay-slider::-webkit-slider-thumb,
+#bg-blur-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -6px;
+  border-radius: 9999px;
+  background: var(--primary);
+  border: 2.5px solid #ffffff;
+  box-shadow:
+    0 2px 8px rgba(var(--primary-rgb, 99, 102, 241), 0.45),
+    0 0 0 1px rgba(var(--primary-rgb, 99, 102, 241), 0.25);
+  cursor: pointer;
+  transition: transform 0.2s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)), box-shadow 0.2s ease;
+}
+
+html.dark #bg-overlay-slider::-webkit-slider-thumb,
+html.dark #bg-blur-slider::-webkit-slider-thumb {
+  border-color: #0f172a;
+  box-shadow:
+    0 2px 10px rgba(var(--primary-rgb, 99, 102, 241), 0.6),
+    0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+
+#bg-overlay-slider:hover::-webkit-slider-thumb,
+#bg-blur-slider:hover::-webkit-slider-thumb {
+  transform: scale(1.16);
+  box-shadow:
+    0 4px 12px rgba(var(--primary-rgb, 99, 102, 241), 0.55),
+    0 0 0 4px var(--primary-ring, rgba(99, 102, 241, 0.25));
+}
+
+#bg-overlay-slider:focus-visible::-webkit-slider-thumb,
+#bg-blur-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 5px var(--primary-ring, rgba(99, 102, 241, 0.35));
+}
+
+#bg-overlay-slider::-moz-range-track,
+#bg-blur-slider::-moz-range-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: rgba(var(--primary-rgb, 99, 102, 241), 0.22);
+}
+
+#bg-overlay-slider::-moz-range-thumb,
+#bg-blur-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: var(--primary);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(var(--primary-rgb, 99, 102, 241), 0.45);
+  cursor: pointer;
+  transition: transform 0.2s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)), box-shadow 0.2s ease;
+}
+
+html.dark #bg-overlay-slider::-moz-range-thumb,
+html.dark #bg-blur-slider::-moz-range-thumb {
+  border-color: #0f172a;
+}
+
+/* --------------------------------------------------------------------------
+   7. Responsive Adjustments (390px Mobile Safety)
+   -------------------------------------------------------------------------- */
+@media (max-width: 639px) {
+  .uiv-modal-panel,
+  #modal-upload > div,
+  #modal-settings > div,
+  #modal-add-word > div,
+  #premade-modal > div {
+    border-radius: 1.25rem;
+    padding: 1.25rem;
+  }
+
+  .uiv-table-wrap,
+  #pane-manage .overflow-x-auto {
+    border-radius: 1rem;
+    max-height: 58vh;
+  }
+
+  #pane-manage table thead th,
+  #vocab-table-body td {
+    padding: 0.625rem 0.65rem;
+  }
+
+  #vocab-pagination {
+    padding: 0.75rem 0.25rem 0.25rem;
+  }
+
+  #reader-text-container {
+    padding: 1rem;
+    line-height: 1.8;
+    font-size: 0.96rem;
+    max-height: 55vh;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   8. Reduced Motion Accessibility
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  #modal-upload:not(.hidden),
+  #modal-settings:not(.hidden),
+  #modal-add-word:not(.hidden),
+  #modal-upload:not(.hidden) > div,
+  #modal-settings:not(.hidden) > div,
+  #modal-add-word:not(.hidden) > div,
+  #modal-upload:not(.hidden) .uiv-modal-panel,
+  #modal-settings:not(.hidden) .uiv-modal-panel,
+  #modal-add-word:not(.hidden) .uiv-modal-panel,
+  #drop-zone:hover #drop-icon-box,
+  #drop-zone.border-indigo-500 #drop-icon-box,
+  .bg-preset-thumb.active .check-icon {
+    animation: none !important;
+  }
+
+  #premade-modal,
+  #premade-modal > div,
+  #premade-modal .uiv-modal-panel,
+  #drop-zone,
+  #drop-icon-box,
+  .reader-word,
+  .bg-preset-thumb,
+  #btn-page-first,
+  #btn-page-prev,
+  #btn-page-next,
+  #btn-page-last {
+    transition-duration: 0.01ms !important;
+  }
+}

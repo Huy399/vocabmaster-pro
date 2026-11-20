@@ -5,8 +5,8 @@ import os
 import io
 import re
 import csv
+import hmac
 import json
-import html
 import shutil
 import time
 import logging
@@ -23,6 +23,7 @@ from pydantic import BaseModel
 
 logger = logging.getLogger(__name__)
 
+import app.database as app_db
 from app.database import (
     init_db, save_document, save_words, get_all_words, count_words, get_due_words,
     update_srs_review, get_stats, delete_word_by_id, clear_all_words_db,
@@ -74,9 +75,17 @@ CONTRACTION_REPLACEMENTS = {
 app = FastAPI(title="VocabMaster - Smart Vocabulary Learning App")
 
 app.add_middleware(GZipMiddleware, minimum_size=1000)
+DEFAULT_CORS_ORIGINS = [
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+    "http://localhost:3000",
+]
+_cors_origins_env = os.environ.get("CORS_ORIGINS", "")
+CORS_ORIGINS = [o.strip() for o in _cors_origins_env.split(",") if o.strip()] or DEFAULT_CORS_ORIGINS
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:8000", "http://127.0.0.1:8000", "http://localhost:3000"],
+    allow_origins=CORS_ORIGINS,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -133,21 +142,61 @@ async def smart_cache_middleware(request, call_next):
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
 os.makedirs(STATIC_DIR, exist_ok=True)
 
+ALLOWED_GEMINI_MODELS = {
+    "gemini-2.5-flash",
+    "gemini-2.5-pro",
+    "gemini-2.0-flash",
+    "gemini-1.5-flash",
+    "gemini-1.5-pro",
+}
+LEGACY_GEMINI_MODEL_ALIASES = {
+    "gemini-3.6-flash": "gemini-2.5-flash",
+    "gemini-3.7-flash": "gemini-2.5-flash",
+    "gemini-3.8-flash": "gemini-2.5-flash",
+}
+
+
+def _normalize_gemini_model(model: Optional[str]) -> str:
+    """Normalize Gemini model name, mapping legacy 3.x aliases to gemini-2.5-flash."""
+    m = (model or "").strip()
+    m = LEGACY_GEMINI_MODEL_ALIASES.get(m, m)
+    return m if m in ALLOWED_GEMINI_MODELS else "gemini-2.5-flash"
+
+
+def _require_admin_key(x_admin_key: Optional[str]) -> None:
+    """Enforce X-Admin-Key on destructive bulk endpoints when ADMIN_API_KEY is configured."""
+    admin_key = os.environ.get("ADMIN_API_KEY")
+    if admin_key:
+        if not x_admin_key or not hmac.compare_digest(
+            x_admin_key.encode("utf-8"), admin_key.encode("utf-8")
+        ):
+            raise HTTPException(status_code=403, detail="Forbidden: invalid or missing X-Admin-Key")
+
+
+def get_uploads_dir() -> str:
+    """Return custom background uploads directory, honoring VOCAB_DATA_DIR if set."""
+    data_dir = (os.environ.get("VOCAB_DATA_DIR") or "").strip()
+    if data_dir:
+        return os.path.join(data_dir, "uploads")
+    return os.path.join(STATIC_DIR, "uploads")
+
+
 def cleanup_adversarial_records():
-    """Dọn dẹp các bản ghi độc hại/thử nghiệm (XSS payload, test docs 10..16) còn sót lại trong DB."""
+    """Dọn dẹp các bản ghi XSS payload thử nghiệm còn sót lại trong DB."""
     try:
         import sqlite3
-        db_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "vocab.db")
-        if not os.path.exists(db_path):
-            db_path = "vocab.db"
-        if os.path.exists(db_path):
+        db_path = app_db.DB_PATH
+        if db_path and os.path.exists(db_path):
             conn = sqlite3.connect(db_path)
-            cur = conn.cursor()
-            cur.execute("DELETE FROM words WHERE word LIKE '%<script%' OR word LIKE '%<img%' OR word LIKE '%onerror%' OR meaning_vi LIKE '%<script%' OR meaning_vi LIKE '%onerror%'")
-            cur.execute("DELETE FROM words WHERE document_id >= 10 AND document_id <= 16")
-            cur.execute("DELETE FROM documents WHERE id >= 10 AND id <= 16")
-            conn.commit()
-            conn.close()
+            try:
+                cur = conn.cursor()
+                cur.execute(
+                    "DELETE FROM words WHERE word LIKE '%<script%' OR word LIKE '%<img%' "
+                    "OR word LIKE '%onerror%' OR meaning_vi LIKE '%<script%' OR meaning_vi LIKE '%onerror%'"
+                )
+                conn.commit()
+            finally:
+                conn.close()
     except Exception as e:
         logger.warning(f"Adversarial cleanup failed: {e}")
 
@@ -192,7 +241,7 @@ class ManualWordPayload(BaseModel):
 
 class GeminiKeyPayload(BaseModel):
     api_key: str
-    model: Optional[str] = "gemini-3.7-flash"
+    model: Optional[str] = "gemini-2.5-flash"
 
 class SmartTranslatePayload(BaseModel):
     text: str
@@ -214,11 +263,12 @@ def read_root():
 async def upload_document(
     file: UploadFile = File(...),
     gemini_api_key: Optional[str] = Form(None),
-    gemini_model: Optional[str] = Form("gemini-3.7-flash"),
+    gemini_model: Optional[str] = Form("gemini-2.5-flash"),
     max_words: Optional[str] = Form("all"),
     x_gemini_api_key: Optional[str] = Header(None, alias="X-Gemini-API-Key")
 ):
     effective_key = x_gemini_api_key or gemini_api_key
+    effective_model = _normalize_gemini_model(gemini_model)
     # Chống Path Traversal: chuẩn hóa tên tệp chỉ lấy phần tên cơ sở
     raw_filename = file.filename or "unknown"
     base_name = os.path.basename(raw_filename.replace("\\", "/")) or "unknown"
@@ -285,7 +335,7 @@ async def upload_document(
         extracted = process_document_vocabulary(
             text=cleaned,
             gemini_api_key=effective_key,
-            gemini_model=gemini_model,
+            gemini_model=effective_model,
             max_words=limit
         )
 
@@ -354,12 +404,12 @@ def api_add_manual_word(payload: ManualWordPayload):
     if len(raw_meaning) > 1000:
         raise HTTPException(status_code=422, detail="Nghĩa từ vựng quá dài (tối đa 1000 ký tự)")
 
-    # HTML-escape meaning và các trường metadata để bảo vệ chống XSS khi render trên web client
-    cleaned_meaning = html.escape(raw_meaning)
-    clean_ipa = html.escape(payload.ipa.strip()) if payload.ipa else f"/{clean_w}/"
-    clean_pos = html.escape(payload.pos.strip()) if payload.pos else "vocabulary"
-    clean_ex = html.escape(payload.example_sentence.strip()) if payload.example_sentence else f"This is an example for '{clean_w}'."
-    clean_level = html.escape(payload.cefr_level.strip()) if payload.cefr_level else "B1"
+    # Lưu dữ liệu thuần đã chuẩn hóa (client app.js sử dụng textContent / escapeHtml để chống DOM XSS, tránh double-escape)
+    cleaned_meaning = raw_meaning
+    clean_ipa = (payload.ipa or "").strip() or f"/{clean_w}/"
+    clean_pos = (payload.pos or "").strip() or "vocabulary"
+    clean_ex = (payload.example_sentence or "").strip() or f"This is an example for '{clean_w}'."
+    clean_level = (payload.cefr_level or "").strip() or "B1"
 
     word_obj = {
         "word": clean_w,
@@ -388,7 +438,8 @@ def api_delete_word(word_id: int):
     return {"success": True, "deleted_id": word_id}
 
 @app.delete("/api/words")
-def api_clear_all_words():
+def api_clear_all_words(x_admin_key: Optional[str] = Header(None, alias="X-Admin-Key")):
+    _require_admin_key(x_admin_key)
     clear_all_words_db()
     return {"success": True, "message": "Đã xóa toàn bộ từ vựng"}
 
@@ -419,7 +470,8 @@ def api_delete_document(doc_id: int):
     return {"success": True, "deleted_doc_id": doc_id}
 
 @app.delete("/api/documents")
-def api_clear_all_documents():
+def api_clear_all_documents(x_admin_key: Optional[str] = Header(None, alias="X-Admin-Key")):
+    _require_admin_key(x_admin_key)
     clear_all_documents_db()
     return {"success": True, "message": "Đã xóa toàn bộ tài liệu đã tải lên"}
 
@@ -884,7 +936,7 @@ def api_thesaurus(
     word: str,
     context: Optional[str] = None,
     gemini_api_key: Optional[str] = None,
-    gemini_model: Optional[str] = "gemini-3.7-flash",
+    gemini_model: Optional[str] = "gemini-2.5-flash",
     x_gemini_api_key: Optional[str] = Header(None, alias="X-Gemini-API-Key")
 ):
     """API Tra cứu Từ điển Đa chiều, Từ đồng nghĩa & Trái nghĩa kèm nghĩa Tiếng Việt."""
@@ -907,8 +959,9 @@ def api_thesaurus(
         raise HTTPException(status_code=400, detail="Từ tra cứu chỉ được chứa chữ cái tiếng Anh, khoảng trắng, dấu gạch ngang hoặc dấu nháy đơn")
 
     effective_key = x_gemini_api_key or gemini_api_key
+    effective_model = _normalize_gemini_model(gemini_model)
     clean_context = (context or "").strip()[:300]  # Giới hạn ngữ cảnh tối đa 300 ký tự
-    result = fetch_thesaurus(clean_word, gemini_api_key=effective_key, gemini_model=gemini_model, context=clean_context if clean_context else None)
+    result = fetch_thesaurus(clean_word, gemini_api_key=effective_key, gemini_model=effective_model, context=clean_context if clean_context else None)
 
     # Kiểm tra trạng thái đã lưu với cơ chế try-except an toàn
     saved_status_map = {}
@@ -1037,17 +1090,10 @@ def test_gemini_key(
     if not clean_key:
         return {"valid": False, "message": "Vui lòng nhập API Key để kiểm tra."}
 
-    ALLOWED_GEMINI_MODELS = {
-        "gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash",
-        "gemini-1.5-flash", "gemini-1.5-pro",
-        "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.8-flash"
-    }
-    pref_model = payload.model or "gemini-2.5-flash"
-    if pref_model not in ALLOWED_GEMINI_MODELS:
-        pref_model = "gemini-2.5-flash"
+    pref_model = _normalize_gemini_model(payload.model)
 
     models = [pref_model]
-    for m in ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash", "gemini-3.7-flash"]:
+    for m in ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]:
         if m not in models:
             models.append(m)
 
@@ -1101,7 +1147,7 @@ async def api_upload_background(file: UploadFile = File(...)):
     if ext not in allowed_exts:
         raise HTTPException(status_code=400, detail="Chỉ chấp nhận các định dạng ảnh: JPG, PNG, WEBP, GIF")
 
-    uploads_dir = os.path.join(STATIC_DIR, "uploads")
+    uploads_dir = get_uploads_dir()
     os.makedirs(uploads_dir, exist_ok=True)
 
     # Stream chunks với giới hạn an toàn tối đa 10MB
@@ -1158,7 +1204,7 @@ async def api_upload_background(file: UploadFile = File(...)):
 
 @app.delete("/api/delete-background")
 def api_delete_background():
-    uploads_dir = os.path.join(STATIC_DIR, "uploads")
+    uploads_dir = get_uploads_dir()
     if os.path.exists(uploads_dir):
         for f in os.listdir(uploads_dir):
             if f.startswith("custom_background"):
@@ -1169,6 +1215,33 @@ def api_delete_background():
                 except Exception as e:
                     logger.warning(f"Unexpected error deleting background {f}: {e}")
     return {"success": True, "message": "Đã xóa hình nền tùy chỉnh"}
+
+
+@app.get("/static/uploads/{filename}")
+def serve_uploaded_file(filename: str):
+    """Serve custom uploaded background files from VOCAB_DATA_DIR/uploads or STATIC_DIR/uploads."""
+    if (
+        not filename
+        or filename != os.path.basename(filename)
+        or "/" in filename
+        or "\\" in filename
+        or ".." in filename
+        or "\x00" in filename
+    ):
+        raise HTTPException(status_code=404, detail="File not found")
+
+    uploads_dir = os.path.realpath(get_uploads_dir())
+    target_path = os.path.realpath(os.path.join(uploads_dir, filename))
+    try:
+        if os.path.commonpath([uploads_dir, target_path]) != uploads_dir or target_path == uploads_dir:
+            raise HTTPException(status_code=404, detail="File not found")
+    except ValueError:
+        raise HTTPException(status_code=404, detail="File not found")
+
+    if not os.path.isfile(target_path):
+        raise HTTPException(status_code=404, detail="File not found")
+    return FileResponse(target_path)
+
 
 # Mount static files
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")

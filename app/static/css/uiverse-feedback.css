@@ -1,0 +1,1079 @@
+/* ==========================================================================
+   VocabMaster Pro - UIverse Loaders, Tooltips, Wave Toast & Badge Harmony
+   Module: css/uiverse-feedback.css
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. UIverse #6: Bouncing 3-Circle Dots Loader (.uiv-bounce-loader)
+   Adapted from mobinkakei/grumpy-turtle-41
+   -------------------------------------------------------------------------- */
+.uiv-bounce-loader {
+  position: relative;
+  width: 140px;
+  height: 54px;
+  margin: 0 auto;
+  z-index: 1;
+}
+
+.uiv-bounce-loader .uiv-dot {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  left: 18px;
+  background: linear-gradient(135deg, var(--primary, #6366f1), var(--accent-2, #a855f7));
+  box-shadow:
+    0 4px 12px rgba(var(--primary-rgb, 99, 102, 241), 0.38),
+    inset 0 1px 2px rgba(255, 255, 255, 0.5);
+  transform-origin: 50% 50%;
+  will-change: top, transform, height, border-radius;
+  animation: uivDotBounce 0.55s alternate infinite ease;
+}
+
+.uiv-bounce-loader .uiv-dot:nth-child(1) {
+  left: 18px;
+  animation-delay: 0s;
+}
+
+.uiv-bounce-loader .uiv-dot:nth-child(2) {
+  left: calc(50% - 8px);
+  animation-delay: 0.15s;
+}
+
+.uiv-bounce-loader .uiv-dot:nth-child(3) {
+  left: auto;
+  right: 18px;
+  animation-delay: 0.3s;
+}
+
+.uiv-bounce-loader .uiv-dot-shadow {
+  position: absolute;
+  width: 16px;
+  height: 4px;
+  top: 47px;
+  left: 18px;
+  border-radius: 50%;
+  background-color: rgba(15, 23, 42, 0.18);
+  filter: blur(1.5px);
+  transform-origin: 50% 50%;
+  z-index: -1;
+  will-change: transform, opacity;
+  animation: uivDotShadow 0.55s alternate infinite ease;
+}
+
+html.dark .uiv-bounce-loader .uiv-dot {
+  box-shadow:
+    0 4px 16px rgba(var(--primary-rgb, 99, 102, 241), 0.55),
+    inset 0 1px 2px rgba(255, 255, 255, 0.45);
+}
+
+html.dark .uiv-bounce-loader .uiv-dot-shadow {
+  background-color: rgba(0, 0, 0, 0.65);
+}
+
+.uiv-bounce-loader .uiv-dot-shadow:nth-child(4) {
+  left: 18px;
+  animation-delay: 0s;
+}
+
+.uiv-bounce-loader .uiv-dot-shadow:nth-child(5) {
+  left: calc(50% - 8px);
+  animation-delay: 0.15s;
+}
+
+.uiv-bounce-loader .uiv-dot-shadow:nth-child(6) {
+  left: auto;
+  right: 18px;
+  animation-delay: 0.3s;
+}
+
+@keyframes uivDotBounce {
+  0% {
+    top: 42px;
+    height: 5px;
+    border-radius: 50px 50px 25px 25px;
+    transform: scaleX(1.55);
+  }
+  40% {
+    height: 16px;
+    border-radius: 50%;
+    transform: scaleX(1);
+  }
+  100% {
+    top: 2px;
+    height: 16px;
+    border-radius: 50%;
+    transform: scaleX(0.96);
+  }
+}
+
+@keyframes uivDotShadow {
+  0% {
+    transform: scaleX(1.45);
+    opacity: 0.85;
+  }
+  40% {
+    transform: scaleX(1);
+    opacity: 0.52;
+  }
+  100% {
+    transform: scaleX(0.26);
+    opacity: 0.22;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   2. Smooth Fade-and-Slide CSS Tooltip (.uiv-tooltip-wrap / .uiv-tooltip)
+   Adapted from PriyanshuGupta28/dry-mole-12
+   -------------------------------------------------------------------------- */
+.uiv-tooltip-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.uiv-tooltip-wrap .uiv-tooltip {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translate3d(-50%, 5px, 0) scale(0.96);
+  padding: 0.38rem 0.72rem;
+  border-radius: 0.6rem;
+  background: rgba(15, 23, 42, 0.94);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 12px 26px -6px rgba(15, 23, 42, 0.38),
+    0 4px 12px -2px rgba(var(--primary-rgb, 99, 102, 241), 0.22);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  z-index: 60;
+  transition:
+    opacity 0.2s ease,
+    transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+    visibility 0.2s;
+}
+
+html.dark .uiv-tooltip-wrap .uiv-tooltip {
+  background: rgba(20, 28, 48, 0.96);
+  color: #f1f5f9;
+  border-color: rgba(var(--primary-rgb, 99, 102, 241), 0.35);
+  box-shadow:
+    0 14px 30px -6px rgba(0, 0, 0, 0.68),
+    0 0 16px rgba(var(--primary-rgb, 99, 102, 241), 0.24);
+}
+
+.uiv-tooltip-wrap .uiv-tooltip::before {
+  content: "";
+  position: absolute;
+  bottom: -5px;
+  left: 50%;
+  width: 9px;
+  height: 9px;
+  background: inherit;
+  border-right: 1px solid rgba(255, 255, 255, 0.14);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  transform: translateX(-50%) rotate(45deg);
+  pointer-events: none;
+}
+
+html.dark .uiv-tooltip-wrap .uiv-tooltip::before {
+  border-right-color: rgba(var(--primary-rgb, 99, 102, 241), 0.35);
+  border-bottom-color: rgba(var(--primary-rgb, 99, 102, 241), 0.35);
+}
+
+/* Bottom placement inside sticky header (prevents viewport top clipping) */
+header .uiv-tooltip-wrap .uiv-tooltip,
+.uiv-tooltip-wrap .uiv-tooltip.uiv-tooltip--bottom {
+  top: calc(100% + 10px);
+  bottom: auto;
+  transform: translate3d(-50%, -5px, 0) scale(0.96);
+}
+
+header .uiv-tooltip-wrap .uiv-tooltip::before,
+.uiv-tooltip-wrap .uiv-tooltip.uiv-tooltip--bottom::before {
+  top: -5px;
+  bottom: auto;
+  border-right: none;
+  border-bottom: none;
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+html.dark header .uiv-tooltip-wrap .uiv-tooltip::before,
+html.dark .uiv-tooltip-wrap .uiv-tooltip.uiv-tooltip--bottom::before {
+  border-left-color: rgba(var(--primary-rgb, 99, 102, 241), 0.35);
+  border-top-color: rgba(var(--primary-rgb, 99, 102, 241), 0.35);
+}
+
+/* Right-edge safe alignment for rightmost header button and edge controls */
+header .uiv-tooltip-wrap:last-child .uiv-tooltip,
+.uiv-tooltip-wrap .uiv-tooltip.uiv-tooltip--end {
+  left: auto;
+  right: 0;
+  transform: translate3d(0, 5px, 0) scale(0.96);
+}
+
+header .uiv-tooltip-wrap:last-child .uiv-tooltip,
+header .uiv-tooltip-wrap .uiv-tooltip.uiv-tooltip--end,
+.uiv-tooltip-wrap .uiv-tooltip.uiv-tooltip--bottom.uiv-tooltip--end {
+  transform: translate3d(0, -5px, 0) scale(0.96);
+}
+
+header .uiv-tooltip-wrap:last-child .uiv-tooltip::before,
+.uiv-tooltip-wrap .uiv-tooltip.uiv-tooltip--end::before {
+  left: auto;
+  right: 14px;
+  transform: rotate(45deg);
+}
+
+/* Explicit top override if needed */
+.uiv-tooltip-wrap .uiv-tooltip.uiv-tooltip--top {
+  top: auto;
+  bottom: calc(100% + 10px);
+  transform: translate3d(-50%, 5px, 0) scale(0.96);
+}
+
+.uiv-tooltip-wrap .uiv-tooltip.uiv-tooltip--top.uiv-tooltip--end {
+  transform: translate3d(0, 5px, 0) scale(0.96);
+}
+
+.uiv-tooltip-wrap .uiv-tooltip.uiv-tooltip--top::before {
+  top: auto;
+  bottom: -5px;
+  border-left: none;
+  border-top: none;
+  border-right: 1px solid rgba(255, 255, 255, 0.14);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+/* Hover & Keyboard Focus Reveal (smooth fade + Y-slide, no wiggle) */
+.uiv-tooltip-wrap:hover .uiv-tooltip,
+.uiv-tooltip-wrap:focus-within .uiv-tooltip {
+  opacity: 1;
+  visibility: visible;
+  transform: translate3d(-50%, 0, 0) scale(1);
+  animation: none;
+}
+
+header .uiv-tooltip-wrap:last-child:hover .uiv-tooltip,
+header .uiv-tooltip-wrap:last-child:focus-within .uiv-tooltip,
+.uiv-tooltip-wrap:hover .uiv-tooltip.uiv-tooltip--end,
+.uiv-tooltip-wrap:focus-within .uiv-tooltip.uiv-tooltip--end {
+  opacity: 1;
+  visibility: visible;
+  transform: translate3d(0, 0, 0) scale(1);
+  animation: none;
+}
+
+@media (hover: none) {
+  .uiv-tooltip-wrap .uiv-tooltip {
+    display: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   3. UIverse #10: Decorative Wave Toast Notification Card (#toast.uiv-toast-card)
+   Adapted from akshat-patel28/itchy-firefox-86
+   -------------------------------------------------------------------------- */
+#toast.uiv-toast-card {
+  position: fixed;
+  bottom: 1.5rem;
+  right: 1.5rem;
+  z-index: 65;
+  width: 344px;
+  max-width: min(360px, calc(100vw - 2rem));
+  min-height: 68px;
+  padding: 0.85rem 0.95rem 0.95rem 1rem;
+  border-radius: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: rgba(255, 255, 255, 0.92);
+  color: #0f172a;
+  border: 1px solid rgba(var(--primary-rgb, 99, 102, 241), 0.22);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  box-shadow:
+    0 20px 42px -12px rgba(15, 23, 42, 0.18),
+    0 6px 16px -4px rgba(var(--primary-rgb, 99, 102, 241), 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(0, 28px, 0) scale(0.95);
+  transition:
+    transform 0.42s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    opacity 0.26s ease,
+    box-shadow 0.3s ease;
+}
+
+html.dark #toast.uiv-toast-card {
+  background: rgba(15, 22, 38, 0.94);
+  color: #f8fafc;
+  border-color: rgba(var(--primary-rgb, 99, 102, 241), 0.34);
+  box-shadow:
+    0 22px 48px -12px rgba(0, 0, 0, 0.72),
+    0 0 24px -4px rgba(var(--primary-rgb, 99, 102, 241), 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+#toast.uiv-toast-card.uiv-toast-visible,
+#toast.uiv-toast-card.translate-y-0.opacity-100 {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+#toast.uiv-toast-card .uiv-toast-wave {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--primary, #6366f1);
+  fill: var(--primary, #6366f1);
+  opacity: 0.12;
+  pointer-events: none;
+  z-index: 0;
+}
+
+#toast.uiv-toast-card .uiv-toast-wave path {
+  fill: currentColor;
+}
+
+html.dark #toast.uiv-toast-card .uiv-toast-wave {
+  opacity: 0.22;
+}
+
+#toast.uiv-toast-card .uiv-toast-icon {
+  position: relative;
+  z-index: 1;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex-shrink: 0;
+  border-radius: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(
+    135deg,
+    rgba(var(--primary-rgb, 99, 102, 241), 0.16),
+    rgba(168, 85, 247, 0.16)
+  );
+  color: var(--primary, #6366f1);
+  border: 1px solid rgba(var(--primary-rgb, 99, 102, 241), 0.26);
+  box-shadow: 0 4px 10px -2px rgba(var(--primary-rgb, 99, 102, 241), 0.18);
+}
+
+html.dark #toast.uiv-toast-card .uiv-toast-icon {
+  background: linear-gradient(
+    135deg,
+    rgba(var(--primary-rgb, 99, 102, 241), 0.28),
+    rgba(168, 85, 247, 0.26)
+  );
+  color: #ffffff;
+  border-color: rgba(var(--primary-rgb, 99, 102, 241), 0.45);
+  box-shadow: 0 0 14px rgba(var(--primary-rgb, 99, 102, 241), 0.3);
+}
+
+#toast.uiv-toast-card .uiv-toast-body {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+}
+
+#toast.uiv-toast-card .uiv-toast-title {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  color: var(--primary-text, var(--primary, #4f46e5));
+}
+
+html.dark #toast.uiv-toast-card .uiv-toast-title {
+  color: var(--primary-border, #a5b4fc);
+}
+
+#toast.uiv-toast-card .uiv-toast-sub {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 500;
+  line-height: 1.35;
+  color: #334155;
+  word-break: break-word;
+}
+
+html.dark #toast.uiv-toast-card .uiv-toast-sub {
+  color: #e2e8f0;
+}
+
+#toast.uiv-toast-card .uiv-toast-close {
+  position: relative;
+  z-index: 2;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex-shrink: 0;
+  border-radius: 0.55rem;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, transform 0.18s ease;
+}
+
+#toast.uiv-toast-card .uiv-toast-close:hover {
+  background: rgba(var(--primary-rgb, 99, 102, 241), 0.12);
+  color: var(--primary, #6366f1);
+  transform: scale(1.06);
+}
+
+#toast.uiv-toast-card .uiv-toast-close:active {
+  transform: scale(0.92);
+}
+
+#toast.uiv-toast-card .uiv-toast-close:focus-visible {
+  outline: 2px solid var(--primary, #6366f1);
+  outline-offset: 1px;
+}
+
+html.dark #toast.uiv-toast-card .uiv-toast-close {
+  color: #94a3b8;
+}
+
+html.dark #toast.uiv-toast-card .uiv-toast-close:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #f8fafc;
+}
+
+#toast.uiv-toast-card .uiv-toast-close svg {
+  width: 14px;
+  height: 14px;
+}
+
+#toast.uiv-toast-card .uiv-toast-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 3px;
+  background: linear-gradient(90deg, var(--primary, #6366f1), var(--accent-2, #a855f7));
+  border-radius: 0 2px 2px 0;
+  transform-origin: left center;
+  transform: scaleX(0);
+  pointer-events: none;
+  z-index: 2;
+}
+
+#toast.uiv-toast-card.uiv-toast-visible .uiv-toast-progress,
+#toast.uiv-toast-card.translate-y-0.opacity-100 .uiv-toast-progress {
+  animation: uivToastProgress 2.6s linear forwards;
+}
+
+@keyframes uivToastProgress {
+  0% {
+    transform: scaleX(1);
+  }
+  100% {
+    transform: scaleX(0);
+  }
+}
+
+@media (max-width: 480px) {
+  #toast.uiv-toast-card {
+    right: 1rem;
+    bottom: 1rem;
+    width: calc(100vw - 2rem);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   4. Badge Harmony (.cefr-badge, .pro-badge, #srs-leech-badge)
+   -------------------------------------------------------------------------- */
+.cefr-badge {
+  position: relative;
+  box-shadow:
+    0 2px 6px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.cefr-badge:hover {
+  transform: translateY(-1px) scale(1.05);
+  box-shadow:
+    0 4px 12px rgba(15, 23, 42, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+html.dark .cefr-badge {
+  box-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.pro-badge {
+  background: linear-gradient(
+    135deg,
+    var(--primary, #6366f1) 0%,
+    var(--accent-2, #a855f7) 52%,
+    var(--accent-3, #ec4899) 100%
+  );
+  background-size: 200% 200%;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    0 3px 12px rgba(var(--primary-rgb, 99, 102, 241), 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.38);
+  transition: transform 0.22s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)), box-shadow 0.25s ease;
+}
+
+.pro-badge:hover {
+  transform: translateY(-1px) scale(1.04);
+  box-shadow:
+    0 5px 16px rgba(var(--primary-rgb, 99, 102, 241), 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+#srs-leech-badge:not(.hidden) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  box-shadow:
+    0 2px 10px rgba(244, 63, 94, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  animation: uivLeechGlow 2.6s ease-in-out infinite;
+}
+
+html.dark #srs-leech-badge:not(.hidden) {
+  box-shadow:
+    0 0 14px rgba(244, 63, 94, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+@keyframes uivLeechGlow {
+  0%, 100% {
+    box-shadow: 0 2px 10px rgba(244, 63, 94, 0.2);
+  }
+  50% {
+    box-shadow: 0 4px 16px rgba(244, 63, 94, 0.38);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   5. UIverse #13: 3D Rotating Wireframe Cube (.uiv-cube-scene / .uiv-cube-3d)
+   Adapted from AqFox/young-dragon-29
+   -------------------------------------------------------------------------- */
+.uiv-cube-scene {
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 280px;
+  transition: transform 0.35s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
+}
+
+.uiv-cube-scene:hover {
+  transform: translateY(-4px) scale(1.06);
+}
+
+.uiv-cube-3d {
+  width: 44px;
+  height: 44px;
+  position: relative;
+  transform-style: preserve-3d;
+  opacity: 0.72;
+  transition: opacity 0.35s ease;
+  animation: uivCubeSpin3D 12s infinite ease-in-out;
+  will-change: transform;
+}
+
+.uiv-cube-scene:hover .uiv-cube-3d {
+  opacity: 1;
+}
+
+.uiv-cube-3d > div {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--primary-light, rgba(99, 102, 241, 0.16));
+  border: 2px solid var(--primary, #6366f1);
+  border-radius: 0.35rem;
+  box-shadow:
+    0 0 14px var(--primary-ring, rgba(99, 102, 241, 0.35)),
+    inset 0 0 8px var(--primary-ring, rgba(99, 102, 241, 0.35));
+  transition: box-shadow 0.3s ease;
+}
+
+html:not(.dark) .uiv-cube-3d > div {
+  background: rgba(var(--primary-rgb, 99, 102, 241), 0.14);
+}
+
+.uiv-cube-scene:hover .uiv-cube-3d > div {
+  box-shadow:
+    0 0 20px var(--primary-ring, rgba(99, 102, 241, 0.45)),
+    inset 0 0 10px var(--primary-ring, rgba(99, 102, 241, 0.45));
+}
+
+.uiv-cube-3d > div:nth-of-type(1) {
+  transform: translateZ(-22px) rotateY(180deg);
+}
+
+.uiv-cube-3d > div:nth-of-type(2) {
+  transform: rotateY(-270deg) translateX(50%);
+  transform-origin: top right;
+}
+
+.uiv-cube-3d > div:nth-of-type(3) {
+  transform: rotateY(270deg) translateX(-50%);
+  transform-origin: center left;
+}
+
+.uiv-cube-3d > div:nth-of-type(4) {
+  transform: rotateX(90deg) translateY(-50%);
+  transform-origin: top center;
+}
+
+.uiv-cube-3d > div:nth-of-type(5) {
+  transform: rotateX(-90deg) translateY(50%);
+  transform-origin: bottom center;
+}
+
+.uiv-cube-3d > div:nth-of-type(6) {
+  transform: translateZ(22px);
+}
+
+@keyframes uivCubeSpin3D {
+  0% {
+    transform: rotate(45deg) rotateX(-25deg) rotateY(25deg);
+  }
+  50% {
+    transform: rotate(45deg) rotateX(-385deg) rotateY(25deg);
+  }
+  100% {
+    transform: rotate(45deg) rotateX(-385deg) rotateY(385deg);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   6. UIverse #14: Rhythmic Audio Equalizer Wave Bars (.uiv-audio-wave)
+   Adapted from SmookyDev/shaggy-donkey-90
+   -------------------------------------------------------------------------- */
+.uiv-audio-wave {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 9999px;
+  vertical-align: middle;
+}
+
+.uiv-audio-wave .uiv-wave-bar {
+  display: block;
+  width: 3px;
+  height: 14px;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, var(--primary, #6366f1), var(--accent-2, #8b5cf6));
+  transform-origin: center;
+  transform: scaleY(0.32);
+  opacity: 0.55;
+  transition: opacity 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.uiv-audio-wave .uiv-wave-bar:nth-child(2) {
+  transform: scaleY(0.55);
+}
+
+.uiv-audio-wave .uiv-wave-bar:nth-child(3) {
+  transform: scaleY(0.8);
+}
+
+.uiv-audio-wave .uiv-wave-bar:nth-child(4) {
+  transform: scaleY(0.45);
+}
+
+.uiv-audio-wave .uiv-wave-bar:nth-child(5) {
+  transform: scaleY(0.65);
+}
+
+.uiv-audio-wave.is-speaking .uiv-wave-bar,
+.uiv-audio-wave:hover .uiv-wave-bar {
+  opacity: 1;
+  box-shadow: 0 0 8px var(--primary-ring, rgba(99, 102, 241, 0.38));
+  animation: uivAudioWaveBar 0.72s ease-in-out infinite alternate;
+}
+
+.uiv-audio-wave.is-speaking .uiv-wave-bar:nth-child(1),
+.uiv-audio-wave:hover .uiv-wave-bar:nth-child(1) {
+  animation-delay: 0s;
+}
+
+.uiv-audio-wave.is-speaking .uiv-wave-bar:nth-child(2),
+.uiv-audio-wave:hover .uiv-wave-bar:nth-child(2) {
+  animation-delay: 0.12s;
+}
+
+.uiv-audio-wave.is-speaking .uiv-wave-bar:nth-child(3),
+.uiv-audio-wave:hover .uiv-wave-bar:nth-child(3) {
+  animation-delay: 0.24s;
+}
+
+.uiv-audio-wave.is-speaking .uiv-wave-bar:nth-child(4),
+.uiv-audio-wave:hover .uiv-wave-bar:nth-child(4) {
+  animation-delay: 0.36s;
+}
+
+.uiv-audio-wave.is-speaking .uiv-wave-bar:nth-child(5),
+.uiv-audio-wave:hover .uiv-wave-bar:nth-child(5) {
+  animation-delay: 0.48s;
+}
+
+@keyframes uivAudioWaveBar {
+  0% {
+    transform: scaleY(0.25);
+  }
+  100% {
+    transform: scaleY(1);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   7. UIverse #21: Celebration Particle Burst Badge (.uiv-burst-wrap)
+   Adapted from catraco/plastic-moth-91
+   -------------------------------------------------------------------------- */
+.uiv-burst-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.uiv-celebrate-svg {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 58px;
+  height: 58px;
+  transform: translate(-50%, -50%) scale(0);
+  opacity: 0;
+  pointer-events: none;
+  stroke: var(--primary, #6366f1);
+  fill: var(--accent-2, #8b5cf6);
+  stroke-width: 3px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  z-index: 10;
+}
+
+.uiv-burst-wrap.is-bursting .uiv-celebrate-svg {
+  animation: uivCelebrateBurst 0.55s ease-out forwards;
+}
+
+.uiv-burst-wrap.is-bursting > :not(.uiv-celebrate-svg) {
+  animation: uivFilledPop 0.5s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
+}
+
+@keyframes uivCelebrateBurst {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.3);
+  }
+  30% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.35);
+  }
+}
+
+@keyframes uivFilledPop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.18);
+  }
+  70% {
+    transform: scale(0.95);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* --------------------------------------------------------------------------
+   8. UIverse #23: Three-Body Orbiting Calm Loader (.uiv-three-body)
+   Adapted from dovatgabriel/tidy-walrus-92
+   -------------------------------------------------------------------------- */
+.uiv-three-body {
+  --uiv-three-size: 36px;
+  --uiv-three-speed: 0.9s;
+  --uiv-three-color: var(--primary, #6366f1);
+  --uiv-three-color-alt: var(--accent-2, #a855f7);
+  position: relative;
+  display: inline-block;
+  width: var(--uiv-three-size);
+  height: var(--uiv-three-size);
+  flex-shrink: 0;
+  animation: uivThreeSpin calc(var(--uiv-three-speed) * 2.5) infinite linear;
+  will-change: transform;
+}
+
+.uiv-three-body__dot {
+  position: absolute;
+  height: 100%;
+  width: 30%;
+}
+
+.uiv-three-body__dot::after {
+  content: "";
+  position: absolute;
+  height: 0%;
+  width: 100%;
+  padding-bottom: 100%;
+  border-radius: 50%;
+  background: var(--uiv-three-color);
+  box-shadow: 0 2px 8px rgba(var(--primary-rgb, 99, 102, 241), 0.32);
+  will-change: transform, opacity;
+}
+
+.uiv-three-body__dot:nth-child(1) {
+  bottom: 5%;
+  left: 0;
+  transform: rotate(60deg);
+  transform-origin: 50% 85%;
+}
+
+.uiv-three-body__dot:nth-child(1)::after {
+  bottom: 0;
+  left: 0;
+  background: var(--uiv-three-color);
+  animation: uivThreeWobble1 var(--uiv-three-speed) infinite ease-in-out;
+  animation-delay: calc(var(--uiv-three-speed) * -0.3);
+}
+
+.uiv-three-body__dot:nth-child(2) {
+  bottom: 5%;
+  right: 0;
+  transform: rotate(-60deg);
+  transform-origin: 50% 85%;
+}
+
+.uiv-three-body__dot:nth-child(2)::after {
+  bottom: 0;
+  left: 0;
+  background: var(--uiv-three-color-alt);
+  animation: uivThreeWobble1 var(--uiv-three-speed) infinite calc(var(--uiv-three-speed) * -0.15) ease-in-out;
+}
+
+.uiv-three-body__dot:nth-child(3) {
+  bottom: -5%;
+  left: 0;
+  transform: translateX(116.666%);
+}
+
+.uiv-three-body__dot:nth-child(3)::after {
+  top: 0;
+  left: 0;
+  background: linear-gradient(135deg, var(--uiv-three-color), var(--uiv-three-color-alt));
+  animation: uivThreeWobble2 var(--uiv-three-speed) infinite ease-in-out;
+}
+
+html.dark .uiv-three-body__dot::after {
+  box-shadow: 0 0 12px rgba(var(--primary-rgb, 99, 102, 241), 0.45);
+}
+
+@keyframes uivThreeSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes uivThreeWobble1 {
+  0%,
+  100% {
+    transform: translateY(0%) scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: translateY(-66%) scale(0.65);
+    opacity: 0.78;
+  }
+}
+
+@keyframes uivThreeWobble2 {
+  0%,
+  100% {
+    transform: translateY(0%) scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: translateY(66%) scale(0.65);
+    opacity: 0.78;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   9. UIverse #24: SVG Stroke-Draw Checkmark (.uiv-stroke-check / .uiv-stroke-path)
+   Adapted from SelfMadeSystem/green-bobcat-29 (pathLength="575.0541381835938")
+   -------------------------------------------------------------------------- */
+.uiv-stroke-check {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  cursor: pointer;
+  user-select: none;
+  color: var(--primary, #6366f1);
+}
+
+.uiv-stroke-check input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.uiv-stroke-check svg,
+svg.uiv-stroke-check {
+  overflow: visible;
+  width: 1.15rem;
+  height: 1.15rem;
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.uiv-stroke-check input:focus-visible + svg,
+.uiv-stroke-check input:focus-visible ~ svg {
+  outline: 2px solid var(--primary, #6366f1);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+
+.uiv-stroke-path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 241 9999999;
+  stroke-dashoffset: 0;
+  transition:
+    stroke-dasharray 0.45s ease,
+    stroke-dashoffset 0.45s ease,
+    stroke 0.25s ease;
+}
+
+.uiv-stroke-check.is-checked .uiv-stroke-path,
+.uiv-stroke-check input:checked + svg .uiv-stroke-path,
+.uiv-stroke-check input:checked ~ svg .uiv-stroke-path,
+#thesaurus-saved-badge.is-checked .uiv-stroke-path,
+#thesaurus-saved-badge[data-saved="true"] .uiv-stroke-path {
+  stroke-dasharray: 70.5096664428711 9999999;
+  stroke-dashoffset: -262.2723388671875;
+}
+
+.uiv-stroke-check input:checked + svg .uiv-stroke-path,
+.uiv-stroke-check input:checked ~ svg .uiv-stroke-path,
+.uiv-stroke-check.is-checked .uiv-stroke-path {
+  stroke: var(--primary, #6366f1);
+}
+
+#thesaurus-saved-badge .uiv-stroke-check,
+#thesaurus-saved-badge svg.uiv-stroke-check {
+  width: 0.95rem;
+  height: 0.95rem;
+  color: inherit;
+  cursor: default;
+}
+
+#thesaurus-saved-badge.is-checked .uiv-stroke-path,
+#thesaurus-saved-badge[data-saved="true"] .uiv-stroke-path,
+#thesaurus-saved-badge .uiv-stroke-check.is-checked .uiv-stroke-path {
+  stroke: #059669;
+}
+
+html.dark #thesaurus-saved-badge.is-checked .uiv-stroke-path,
+html.dark #thesaurus-saved-badge[data-saved="true"] .uiv-stroke-path,
+html.dark #thesaurus-saved-badge .uiv-stroke-check.is-checked .uiv-stroke-path {
+  stroke: #34d399;
+}
+
+/* --------------------------------------------------------------------------
+   10. Reduced Motion Support
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .uiv-bounce-loader .uiv-dot,
+  .uiv-bounce-loader .uiv-dot-shadow,
+  #srs-leech-badge:not(.hidden),
+  .uiv-cube-3d,
+  .uiv-audio-wave.is-speaking .uiv-wave-bar,
+  .uiv-audio-wave:hover .uiv-wave-bar,
+  .uiv-burst-wrap.is-bursting .uiv-celebrate-svg,
+  .uiv-burst-wrap.is-bursting > :not(.uiv-celebrate-svg),
+  .uiv-three-body,
+  .uiv-three-body__dot::after {
+    animation: none;
+  }
+
+  .uiv-bounce-loader .uiv-dot {
+    top: 18px;
+  }
+
+  .uiv-cube-scene {
+    transition: none;
+  }
+
+  .uiv-cube-scene:hover {
+    transform: none;
+  }
+
+  .uiv-cube-3d {
+    transform: rotate(45deg) rotateX(-25deg) rotateY(25deg);
+    transition: none;
+  }
+
+  .uiv-audio-wave.is-speaking .uiv-wave-bar {
+    opacity: 1;
+  }
+
+  .uiv-stroke-path {
+    transition: none;
+  }
+
+  .uiv-tooltip-wrap .uiv-tooltip,
+  #toast.uiv-toast-card {
+    transition: opacity 0.15s ease;
+  }
+}

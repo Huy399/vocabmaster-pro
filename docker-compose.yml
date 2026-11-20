@@ -5,10 +5,13 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - vocab_data:/app
+      - vocab_data:/app/data
     restart: unless-stopped
     environment:
       - PYTHONUNBUFFERED=1
+      - VOCAB_DATA_DIR=/app/data
+      # - ADMIN_API_KEY=your-secret-admin-key
+      # - CORS_ORIGINS=http://localhost:8000,http://127.0.0.1:8000
 
 volumes:
   vocab_data:

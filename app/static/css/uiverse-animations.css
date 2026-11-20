@@ -1,0 +1,719 @@
+/* ==========================================================================
+   VocabMaster Pro — Cohesive Motion & Animation Choreography Layer
+   Scope: Tab pane transitions, staggered card entrances, 3D flashcard motion,
+          quiz/fill/SRS/match interactive feedback, tactile click ripples,
+          ambient header/badge polish, stat counter pop, and reduced-motion.
+   Constraints: GPU-friendly properties (transform, opacity, filter) only,
+                zero layout thrashing, zero single-line comments, overflow-safe.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Smooth Tab Pane Transitions
+   -------------------------------------------------------------------------- */
+@keyframes uivPaneEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.tab-pane:not(.hidden),
+.tab-pane.uiv-pane-reenter:not(.hidden) {
+  animation: uivPaneEnter 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* --------------------------------------------------------------------------
+   2. Staggered Entrance Choreography
+   -------------------------------------------------------------------------- */
+@keyframes uivStaggerUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Uses animation-fill-mode: backwards so hover transforms & opacity states
+   (e.g., .match-card.matched opacity or card hover lift) remain unlocked
+   immediately after the entrance finishes. */
+.uiv-stagger-item {
+  animation: uivStaggerUp 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(min(var(--stagger-i, 0), 10) * 22ms);
+}
+
+#vocab-table-body tr.uiv-stagger-item {
+  animation-duration: 200ms;
+  animation-delay: calc(min(var(--stagger-i, 0), 10) * 18ms);
+}
+
+/* --------------------------------------------------------------------------
+   3. 3D Flashcard Choreography, Nav Arrows & Audio Pulse
+   -------------------------------------------------------------------------- */
+.perspective-1000 {
+  perspective: 1400px;
+  -webkit-perspective: 1400px;
+}
+
+.flashcard-inner {
+  transition: transform 0.58s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-style: preserve-3d;
+}
+
+@keyframes uivFlashcardShellPulse {
+  0%, 100% {
+    opacity: 0.32;
+    transform: scale(0.992);
+  }
+  50% {
+    opacity: 0.48;
+    transform: scale(1.008);
+  }
+}
+
+.uiv-flashcard-shell:hover::after {
+  animation: uivFlashcardShellPulse 2.6s ease-in-out infinite;
+}
+
+@keyframes uivFlipBackGlow {
+  0% {
+    box-shadow:
+      0 22px 52px -14px rgba(15, 23, 42, 0.55),
+      0 0 0 1px rgba(var(--primary-rgb, 99, 102, 241), 0.25);
+  }
+  55% {
+    box-shadow:
+      0 26px 64px -12px rgba(var(--primary-rgb, 99, 102, 241), 0.48),
+      0 0 28px -4px rgba(var(--primary-rgb, 99, 102, 241), 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  }
+  100% {
+    box-shadow:
+      0 24px 56px -14px rgba(15, 23, 42, 0.65),
+      0 0 18px -4px rgba(var(--primary-rgb, 99, 102, 241), 0.26),
+      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  }
+}
+
+.flashcard-inner.is-flipped .flashcard-back {
+  animation: uivFlipBackGlow 0.72s var(--uiv-ease-smooth, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
+}
+
+/* Flashcard Navigation Arrow Micro-Interactions */
+button[onclick*="prevCard"],
+button[onclick*="nextCard"] {
+  transition:
+    transform 0.26s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    box-shadow 0.26s ease,
+    border-color 0.22s ease,
+    background-color 0.22s ease;
+}
+
+button[onclick*="prevCard"] svg,
+button[onclick*="prevCard"] i,
+button[onclick*="nextCard"] svg,
+button[onclick*="nextCard"] i {
+  transition: transform 0.24s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
+}
+
+button[onclick*="prevCard"]:hover {
+  transform: translate3d(-3px, 0, 0) scale(1.06);
+  box-shadow: 0 8px 20px -6px var(--primary-ring, rgba(99, 102, 241, 0.35));
+}
+
+button[onclick*="prevCard"]:hover svg,
+button[onclick*="prevCard"]:hover i {
+  transform: translate3d(-2px, 0, 0);
+}
+
+button[onclick*="nextCard"]:hover {
+  transform: translate3d(3px, 0, 0) scale(1.06);
+  box-shadow: 0 8px 20px -6px var(--primary-ring, rgba(99, 102, 241, 0.35));
+}
+
+button[onclick*="nextCard"]:hover svg,
+button[onclick*="nextCard"]:hover i {
+  transform: translate3d(2px, 0, 0);
+}
+
+button[onclick*="prevCard"]:active,
+button[onclick*="nextCard"]:active {
+  transform: scale(0.94);
+}
+
+/* Audio Button Micro-Animations & Speaking Pulse */
+@keyframes uivSpeakingPulse {
+  0% {
+    transform: scale(0.96);
+    box-shadow: 0 0 0 0 rgba(var(--primary-rgb, 99, 102, 241), 0.45);
+    opacity: 0.92;
+  }
+  65% {
+    transform: scale(1.1);
+    box-shadow: 0 0 0 12px rgba(var(--primary-rgb, 99, 102, 241), 0);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(0.96);
+    box-shadow: 0 0 0 0 rgba(var(--primary-rgb, 99, 102, 241), 0);
+    opacity: 0.92;
+  }
+}
+
+.speaking-pulse {
+  animation: uivSpeakingPulse 1.35s var(--uiv-ease-smooth, cubic-bezier(0.16, 1, 0.3, 1)) infinite;
+}
+
+button[onclick*="speakWord"],
+button[onclick*="speakQuizWord"],
+button[onclick*="speakSrsWord"] {
+  transition:
+    transform 0.24s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)),
+    box-shadow 0.24s ease,
+    background-color 0.2s ease;
+}
+
+button[onclick*="speakWord"]:hover,
+button[onclick*="speakQuizWord"]:hover,
+button[onclick*="speakSrsWord"]:hover {
+  transform: scale(1.08);
+  box-shadow: 0 6px 16px -4px var(--primary-ring, rgba(99, 102, 241, 0.35));
+}
+
+button[onclick*="speakWord"]:active,
+button[onclick*="speakQuizWord"]:active,
+button[onclick*="speakSrsWord"]:active {
+  transform: scale(0.93);
+}
+
+/* --------------------------------------------------------------------------
+   4. Interactive Quiz, Fill-Blank, SRS & Match Feedback Animations
+   -------------------------------------------------------------------------- */
+@keyframes uivCorrectPop {
+  0% {
+    transform: scale(0.96);
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.48);
+  }
+  48% {
+    transform: scale(1.028);
+    box-shadow: 0 0 0 10px rgba(16, 185, 129, 0);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+  }
+}
+
+@keyframes uivShake {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(-4px, 0, 0);
+  }
+  40% {
+    transform: translate3d(4px, 0, 0);
+  }
+  60% {
+    transform: translate3d(-3px, 0, 0);
+  }
+  80% {
+    transform: translate3d(2px, 0, 0);
+  }
+}
+
+@keyframes uivRevealDown {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes uivWinPop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.9);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, -3px, 0) scale(1.025);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.quiz-opt-btn.border-emerald-500,
+.match-card.matched,
+#fill-result-box.bg-emerald-50:not(.hidden) {
+  animation: uivCorrectPop 0.48s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) backwards;
+}
+
+.quiz-opt-btn.border-rose-500,
+.match-card.wrong,
+#fill-result-box.bg-rose-50:not(.hidden) {
+  animation: uivShake 0.44s cubic-bezier(0.36, 0.07, 0.19, 0.97) backwards;
+}
+
+#srs-answer-box:not(.hidden),
+#quiz-feedback:not(.hidden),
+#fill-result-box:not(.hidden) {
+  animation: uivRevealDown 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+#fill-result-box.bg-emerald-50:not(.hidden) {
+  animation: uivCorrectPop 0.44s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) backwards;
+}
+
+#fill-result-box.bg-rose-50:not(.hidden) {
+  animation: uivShake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97) backwards;
+}
+
+#match-win-banner:not(.hidden) {
+  animation: uivWinPop 0.46s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) backwards;
+}
+
+#quiz-next-btn:not(.hidden),
+#fill-next-btn:not(.hidden) {
+  animation: uivStaggerUp 200ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* --------------------------------------------------------------------------
+   5. Tactile Button Ripple Micro-Effect
+   -------------------------------------------------------------------------- */
+.uiv-cta-btn,
+.uiv-pill-btn,
+.quiz-opt-btn,
+.btn-rate-forgot,
+.btn-rate-vhard,
+.btn-rate-hard,
+.btn-rate-good,
+.btn-rate-easy {
+  position: relative;
+  overflow: hidden;
+}
+
+.uiv-ai-glow-btn {
+  position: relative;
+}
+
+@keyframes uivRipple {
+  0% {
+    transform: scale(0);
+    opacity: 0.72;
+  }
+  65% {
+    opacity: 0.28;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+.uiv-ripple-wave {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 2;
+  background: radial-gradient(
+    circle,
+    rgba(255, 255, 255, 0.52) 0%,
+    rgba(var(--primary-rgb, 99, 102, 241), 0.22) 55%,
+    transparent 75%
+  );
+  transform: scale(0);
+  transform-origin: center center;
+  animation: uivRipple 0.62s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+html:not(.dark) .quiz-opt-btn .uiv-ripple-wave,
+html:not(.dark) .uiv-pill-btn .uiv-ripple-wave,
+html:not(.dark) .btn-rate-forgot .uiv-ripple-wave,
+html:not(.dark) .btn-rate-vhard .uiv-ripple-wave,
+html:not(.dark) .btn-rate-hard .uiv-ripple-wave,
+html:not(.dark) .btn-rate-good .uiv-ripple-wave,
+html:not(.dark) .btn-rate-easy .uiv-ripple-wave {
+  background: radial-gradient(
+    circle,
+    rgba(var(--primary-rgb, 99, 102, 241), 0.24) 0%,
+    rgba(var(--primary-rgb, 99, 102, 241), 0.08) 60%,
+    transparent 78%
+  );
+}
+
+/* --------------------------------------------------------------------------
+   6. Ambient Header Logo, Badge & Stat Counter Polish
+   -------------------------------------------------------------------------- */
+@keyframes uivBadgeShimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes uivBadgeSweep {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+    opacity: 0;
+  }
+  28% {
+    opacity: 0.72;
+  }
+  100% {
+    transform: translateX(220%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+.pro-badge {
+  position: relative;
+  overflow: hidden;
+  background-size: 200% 200%;
+  background-position: 0% 50%;
+  animation: uivBadgeShimmer 7s ease-in-out infinite paused;
+}
+
+.pro-badge:hover {
+  animation-play-state: running;
+}
+
+.pro-badge::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 55%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.52) 50%,
+    transparent 100%
+  );
+  pointer-events: none;
+  transform: translateX(-140%) skewX(-22deg);
+  opacity: 0;
+}
+
+.pro-badge:hover::after {
+  animation: uivBadgeSweep 0.75s ease 1;
+}
+
+@keyframes uivBrandGlow {
+  0%, 100% {
+    box-shadow:
+      0 6px 16px -4px rgba(var(--primary-rgb, 99, 102, 241), 0.42),
+      0 0 0 0 rgba(var(--primary-rgb, 99, 102, 241), 0.28);
+  }
+  50% {
+    box-shadow:
+      0 10px 24px -4px rgba(var(--primary-rgb, 99, 102, 241), 0.62),
+      0 0 0 6px rgba(var(--primary-rgb, 99, 102, 241), 0);
+  }
+}
+
+header [onclick*="switchTab"] > div:first-child,
+.uiv-brand-icon {
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.28s ease;
+}
+
+header [onclick*="switchTab"]:hover > div:first-child,
+.uiv-brand-icon:hover {
+  transform: scale(1.05);
+  animation: uivBrandGlow 2.4s ease-in-out infinite;
+}
+
+@keyframes uivStatPop {
+  0% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  40% {
+    transform: scale(1.12);
+    filter: brightness(1.16);
+  }
+  100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+}
+
+.uiv-stat-pop {
+  display: inline-block;
+  transform-origin: left center;
+  animation: uivStatPop 0.44s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) backwards;
+}
+
+/* --------------------------------------------------------------------------
+   7. Wave 3 Lively UIverse Keyframes & Motion Choreography (#13-#22)
+   -------------------------------------------------------------------------- */
+@keyframes uivCubeSpin3D {
+  0% {
+    transform: rotate(45deg) rotateX(-25deg) rotateY(25deg);
+  }
+  50% {
+    transform: rotate(45deg) rotateX(-385deg) rotateY(25deg);
+  }
+  100% {
+    transform: rotate(45deg) rotateX(-385deg) rotateY(385deg);
+  }
+}
+
+@keyframes uivAudioWaveBar {
+  0% {
+    transform: scaleY(0.28);
+    filter: hue-rotate(0deg) brightness(0.95);
+  }
+  50% {
+    transform: scaleY(1.15);
+    filter: hue-rotate(18deg) brightness(1.15);
+  }
+  100% {
+    transform: scaleY(0.45);
+    filter: hue-rotate(36deg) brightness(1);
+  }
+}
+
+@keyframes uivBorderBeamRotate {
+  0% {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@keyframes uivFloatingOrb {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(6px, -10px, 0) scale(1.08);
+  }
+}
+
+@keyframes uivCelebrateBurst {
+  0% {
+    transform: translate(-50%, -50%) scale(0.2);
+    opacity: 0;
+  }
+  45% {
+    transform: translate(-50%, -50%) scale(1.05);
+    opacity: 1;
+    filter: brightness(1.3);
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.45);
+    opacity: 0;
+  }
+}
+
+@keyframes uivFilledPop {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.22);
+  }
+  65% {
+    transform: scale(0.95);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes uivCtaShine {
+  0% {
+    left: -120%;
+  }
+  100% {
+    left: 130%;
+  }
+}
+
+@keyframes uivChevronWave {
+  0% {
+    opacity: 0.45;
+    transform: translate3d(-2px, 0, 0);
+  }
+  50% {
+    opacity: 1;
+    transform: translate3d(2px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes uivThreeSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes uivThreeWobble1 {
+  0%, 100% {
+    transform: translateY(0%) scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: translateY(-66%) scale(0.65);
+    opacity: 0.8;
+  }
+}
+
+@keyframes uivThreeWobble2 {
+  0%, 100% {
+    transform: translateY(0%) scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: translateY(66%) scale(0.65);
+    opacity: 0.8;
+  }
+}
+
+@keyframes uivSparkleTwinkle {
+  0%, 100% {
+    transform: scale(1.18) rotate(14deg);
+    filter: brightness(1);
+  }
+  50% {
+    transform: scale(1.3) rotate(24deg);
+    filter: brightness(1.22);
+  }
+}
+
+.uiv-sparkle-chip:hover .uiv-sparkle-svg {
+  animation: uivSparkleTwinkle 1.6s ease-in-out infinite;
+}
+
+.uiv-cube-3d,
+.uiv-wave-bar,
+.uiv-beam-card::before,
+.uiv-orb,
+.uiv-three-body,
+.uiv-three-body__dot::after {
+  will-change: transform;
+}
+
+.uiv-celebrate-svg {
+  will-change: transform, opacity;
+}
+
+/* --------------------------------------------------------------------------
+   8. Accessibility: Reduced Motion Support
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .tab-pane:not(.hidden),
+  .tab-pane.uiv-pane-reenter:not(.hidden),
+  .uiv-stagger-item,
+  #vocab-table-body tr.uiv-stagger-item,
+  .uiv-flashcard-shell:hover::after,
+  .flashcard-inner.is-flipped .flashcard-back,
+  .speaking-pulse,
+  .quiz-opt-btn.border-emerald-500,
+  .quiz-opt-btn.border-rose-500,
+  .match-card.matched,
+  .match-card.wrong,
+  #srs-answer-box:not(.hidden),
+  #quiz-feedback:not(.hidden),
+  #fill-result-box:not(.hidden),
+  #fill-result-box.bg-emerald-50:not(.hidden),
+  #fill-result-box.bg-rose-50:not(.hidden),
+  #match-win-banner:not(.hidden),
+  #quiz-next-btn:not(.hidden),
+  #fill-next-btn:not(.hidden),
+  .uiv-ripple-wave,
+  .pro-badge,
+  .pro-badge:hover,
+  .pro-badge::after,
+  .pro-badge:hover::after,
+  .uiv-cta-btn:hover::before,
+  .uiv-learn-btn:hover .uiv-chev-one,
+  .uiv-learn-btn:hover .uiv-chev-two,
+  .uiv-learn-btn:hover .uiv-chev-three,
+  .uiv-three-body,
+  .uiv-three-body__dot::after,
+  header [onclick*="switchTab"]:hover > div:first-child,
+  .uiv-brand-icon:hover,
+  .uiv-stat-pop,
+  .uiv-cube-3d,
+  .uiv-wave-bar,
+  .uiv-beam-card::before,
+  .uiv-orb,
+  .uiv-celebrate-svg,
+  .uiv-burst-wrap.is-bursting .uiv-celebrate-svg,
+  .uiv-burst-wrap.is-bursting > :not(.uiv-celebrate-svg),
+  .uiv-sparkle-chip:hover .uiv-sparkle-svg,
+  .uiv-focus-highlight {
+    animation: none !important;
+    animation-play-state: paused !important;
+    animation-delay: 0ms !important;
+  }
+
+  .perspective-1000,
+  .flashcard-inner,
+  button[onclick*="prevCard"],
+  button[onclick*="nextCard"],
+  button[onclick*="prevCard"] svg,
+  button[onclick*="prevCard"] i,
+  button[onclick*="nextCard"] svg,
+  button[onclick*="nextCard"] i,
+  button[onclick*="speakWord"],
+  button[onclick*="speakQuizWord"],
+  button[onclick*="speakSrsWord"],
+  header [onclick*="switchTab"] > div:first-child,
+  .uiv-brand-icon,
+  .uiv-cta-btn,
+  .uiv-cta-icon,
+  .uiv-learn-btn,
+  .uiv-chev-one,
+  .uiv-chev-two,
+  .uiv-chev-three,
+  .uiv-stroke-check .uiv-stroke-path,
+  .uiv-sparkle-chip,
+  .uiv-sparkle-svg,
+  .uiv-focus-bar,
+  .uiv-ring {
+    transition-duration: 0.01ms !important;
+  }
+
+  .uiv-flashcard-shell:hover,
+  button[onclick*="prevCard"]:hover,
+  button[onclick*="nextCard"]:hover,
+  button[onclick*="speakWord"]:hover,
+  button[onclick*="speakQuizWord"]:hover,
+  button[onclick*="speakSrsWord"]:hover,
+  header [onclick*="switchTab"]:hover > div:first-child,
+  .uiv-brand-icon:hover {
+    transform: none !important;
+  }
+
+  .uiv-ripple-wave {
+    display: none !important;
+  }
+}
