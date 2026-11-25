@@ -1698,7 +1698,7 @@ def extract_with_gemini(text: str, api_key: str, model: Optional[str] = DEFAULT_
 def process_document_vocabulary(
     text: str,
     gemini_api_key: Optional[str] = None,
-    gemini_model: Optional[str] = "gemini-2.5-flash",
+    gemini_model: Optional[str] = DEFAULT_GEMINI_MODEL,
     max_words: Optional[int] = 0,
     ai_provider: Optional[str] = None,
     ai_model: Optional[str] = None,
@@ -3973,7 +3973,7 @@ def filter_by_semantic_tfidf(
 def fetch_thesaurus(
     word: str,
     gemini_api_key: Optional[str] = None,
-    gemini_model: Optional[str] = "gemini-2.5-flash",
+    gemini_model: Optional[str] = DEFAULT_GEMINI_MODEL,
     context: Optional[str] = None,
     ai_provider: Optional[str] = None,
     ai_model: Optional[str] = None,

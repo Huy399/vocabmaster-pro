@@ -15,14 +15,14 @@
   <!-- Canvas Confetti for Celebration Effects -->
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
   <!-- Core & Modular UIverse Stylesheets (Cache-Busted) -->
-  <link rel="stylesheet" href="/static/style.css?v=20261125_ai1">
-  <link rel="stylesheet" href="/static/css/uiverse-tokens-bg.css?v=20261125_ai1">
-  <link rel="stylesheet" href="/static/css/uiverse-buttons-toggles.css?v=20261125_ai1">
-  <link rel="stylesheet" href="/static/css/uiverse-cards.css?v=20261125_ai1">
-  <link rel="stylesheet" href="/static/css/uiverse-inputs-nav.css?v=20261125_ai1">
-  <link rel="stylesheet" href="/static/css/uiverse-feedback.css?v=20261125_ai1">
-  <link rel="stylesheet" href="/static/css/uiverse-tables-modals.css?v=20261125_ai1">
-  <link rel="stylesheet" href="/static/css/uiverse-animations.css?v=20261125_ai1">
+  <link rel="stylesheet" href="/static/style.css?v=20261125_ai3">
+  <link rel="stylesheet" href="/static/css/uiverse-tokens-bg.css?v=20261125_ai3">
+  <link rel="stylesheet" href="/static/css/uiverse-buttons-toggles.css?v=20261125_ai3">
+  <link rel="stylesheet" href="/static/css/uiverse-cards.css?v=20261125_ai3">
+  <link rel="stylesheet" href="/static/css/uiverse-inputs-nav.css?v=20261125_ai3">
+  <link rel="stylesheet" href="/static/css/uiverse-feedback.css?v=20261125_ai3">
+  <link rel="stylesheet" href="/static/css/uiverse-tables-modals.css?v=20261125_ai3">
+  <link rel="stylesheet" href="/static/css/uiverse-animations.css?v=20261125_ai3">
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -1524,9 +1524,14 @@
             </div>
             <div>
               <label for="settings-ai-model" class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Model AI</label>
-              <select id="settings-ai-model" onchange="onAiModelChange()" class="w-full px-3 py-2 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs font-semibold bg-white dark:bg-zinc-800 text-slate-800 dark:text-zinc-100 focus:outline-none">
-                <option value="gemini-2.5-flash">gemini-2.5-flash</option>
-              </select>
+              <div class="flex items-center space-x-1.5">
+                <select id="settings-ai-model" onchange="onAiModelChange()" class="flex-1 min-w-0 px-3 py-2 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs font-semibold bg-white dark:bg-zinc-800 text-slate-800 dark:text-zinc-100 focus:outline-none">
+                  <option value="gemini-3.8-flash">gemini-3.8-flash</option>
+                </select>
+                <button type="button" id="btn-refresh-ai-models" onclick="refreshAiModels()" class="shrink-0 p-2 border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-slate-500 hover:text-indigo-600 dark:text-zinc-400 dark:hover:text-indigo-300 rounded-xl transition cursor-pointer" title="Tải danh sách model mới nhất từ API" aria-label="Làm mới danh sách model AI">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -1914,8 +1919,8 @@
   <audio id="global-tts-audio" preload="auto" class="hidden"></audio>
 
   <!-- Application Logic & UI Motion Runtime (Cache-Busted) -->
-  <script src="/static/app.js?v=20261125_ai1"></script>
-  <script src="/static/js/ui-motion.js?v=20261125_ai1"></script>
+  <script src="/static/app.js?v=20261125_ai3"></script>
+  <script src="/static/js/ui-motion.js?v=20261125_ai3"></script>
   <script>lucide.createIcons();</script>
 </body>
 </html>

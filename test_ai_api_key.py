@@ -184,16 +184,20 @@ class TestKeySanitizationAndSSRF:
         assert normalize_provider("OPENAI") == "openai"
         assert normalize_provider("unknown-provider") == "gemini"
 
-        assert normalize_model("gemini", "gemini-1.5-flash") == "gemini-2.5-flash"
-        assert normalize_model("gemini", "gemini-3.6-flash") == "gemini-2.5-flash"
-        assert normalize_model("gemini", "gemini-1.5-pro") == "gemini-2.5-pro"
+        assert normalize_model("gemini", "gemini-1.5-flash") == "gemini-3.8-flash"
+        assert normalize_model("gemini", "gemini-2.0-flash") == "gemini-3.8-flash"
+        assert normalize_model("gemini", "gemini-2.5-flash") == "gemini-3.8-flash"
+        assert normalize_model("gemini", "gemini-2.5-flash-lite") == "gemini-3.5-flash-lite"
+        assert normalize_model("gemini", "gemini-2.5-pro") == "gemini-4-argon"
+        assert normalize_model("gemini", "gemini-1.5-pro") == "gemini-4-argon"
+        assert normalize_model("gemini", "gemini-4-neon") == "gemini-4-neon"
         assert normalize_model("gemini", "") == DEFAULT_GEMINI_MODEL
-        assert normalize_model("openai", "gpt-4o-mini") == "gpt-4o-mini"
+        assert normalize_model("openai", "gpt-6-luna") == "gpt-6-luna"
         assert normalize_model("custom", "llama3.2:latest") == "llama3.2:latest"
         assert normalize_model("custom", "../bad model") == "llama3.2"
 
-        models = resolve_gemini_fallback_models("gemini-2.5-pro", max_models=3)
-        assert models[0] == "gemini-2.5-pro"
+        models = resolve_gemini_fallback_models("gemini-4-argon", max_models=3)
+        assert models[0] == "gemini-4-argon"
         assert len(models) <= 3
 
     @pytest.mark.parametrize("bad_url", [
@@ -317,7 +321,7 @@ class TestProvidersAndKeyTestingEndpoints:
         session = patch_http_session(FakeHTTPSession(handler))
         res = client.post(
             "/api/test-gemini-key",
-            json={"model": "gemini-2.5-flash"},
+            json={"model": "gemini-3.8-flash"},
             headers={"X-Gemini-API-Key": fake_key},
         )
         assert res.status_code == 200
@@ -361,7 +365,7 @@ class TestProvidersAndKeyTestingEndpoints:
         # OpenAI
         r_oai = client.post(
             "/api/test-ai-key",
-            json={"provider": "openai", "model": "gpt-4o-mini"},
+            json={"provider": "openai", "model": "gpt-6-luna"},
             headers={"X-AI-API-Key": "sk-openai-valid-mock-12345"},
         )
         assert r_oai.status_code == 200
@@ -372,7 +376,7 @@ class TestProvidersAndKeyTestingEndpoints:
         # Groq
         r_groq = client.post(
             "/api/test-ai-key",
-            json={"provider": "groq", "model": "llama-3.3-70b-versatile"},
+            json={"provider": "groq", "model": "openai/gpt-oss-20b"},
             headers={"X-AI-API-Key": "gsk_groq_valid_mock_12345"},
         )
         assert r_groq.status_code == 200
@@ -600,7 +604,7 @@ class TestUploadAIHeadersAndEarlyAuthAbort:
             data={"max_words": "10"},
             headers={
                 "X-AI-Provider": "deepseek",
-                "X-AI-Model": "deepseek-chat",
+                "X-AI-Model": "deepseek-flash",
                 "X-AI-API-Key": "sk-deepseek-upload-valid-12345",
             },
         )
@@ -609,7 +613,7 @@ class TestUploadAIHeadersAndEarlyAuthAbort:
         assert data["success"] is True
         assert data["extraction_mode"] == "ai"
         assert data["ai_provider"] == "deepseek"
-        assert data["ai_model"] == "deepseek-chat"
+        assert data["ai_model"] == "deepseek-flash"
         assert data["extracted_count"] >= 2
 
     def test_upload_aborts_early_on_auth_failure_and_falls_back_to_offline(self, client, patch_http_session):
@@ -646,3 +650,123 @@ class TestUploadAIHeadersAndEarlyAuthAbort:
         # Multi-chunk document (3 chunks) should abort AI calls early on auth error (<= 4 Gemini calls even with concurrent workers)
         ai_calls = [c for c in session.calls if "generativelanguage.googleapis.com" in c["url"]]
         assert len(ai_calls) <= 4, f"Expected early auth abort across chunks, got {len(ai_calls)} AI calls"
+
+
+# ==============================================================================
+# 7. LIVE MODEL DISCOVERY (/api/ai/models) & SELF-HEALING CONNECTION TEST
+# ==============================================================================
+
+class TestLiveModelDiscoveryAndSelfHealing:
+    def test_list_gemini_models_filters_non_chat_and_legacy_and_redacts_key(self, client, patch_http_session):
+        secret_key = "AIzaSyLiveModelsSecretGeminiKey1234"
+
+        def handler(method, url, kwargs):
+            if "/v1beta/models" in url and method == "GET":
+                return FakeHTTPResponse(
+                    200,
+                    {
+                        "models": [
+                            {"name": "models/gemini-2.0-flash", "supportedGenerationMethods": ["generateContent"]},
+                            {"name": "models/gemini-1.5-pro", "supportedGenerationMethods": ["generateContent"]},
+                            {"name": "models/text-embedding-004", "supportedGenerationMethods": ["embedContent"]},
+                            {"name": "models/gemini-3.8-flash-tts", "supportedGenerationMethods": ["generateContent"]},
+                            {"name": "models/gemini-4-neon", "supportedGenerationMethods": ["generateContent"]},
+                            {"name": "models/gemini-3.8-flash", "supportedGenerationMethods": ["generateContent"]},
+                            {"name": "models/gemini-3.5-flash-lite", "supportedGenerationMethods": ["generateContent"]},
+                        ]
+                    },
+                )
+            return FakeHTTPResponse(404, {})
+
+        patch_http_session(FakeHTTPSession(handler))
+        res = client.post(
+            "/api/ai/models",
+            json={"provider": "gemini"},
+            headers={"X-AI-API-Key": secret_key},
+        )
+        assert res.status_code == 200
+        data = res.json()
+        assert data["success"] is True
+        assert data["source"] == "live"
+        models = data["models"]
+        assert "gemini-3.8-flash" in models
+        assert "gemini-3.5-flash-lite" in models
+        assert "gemini-4-neon" in models
+        assert "gemini-2.0-flash" not in models
+        assert "gemini-1.5-pro" not in models
+        assert "text-embedding-004" not in models
+        assert "gemini-3.8-flash-tts" not in models
+        assert secret_key not in res.text
+
+    def test_list_openai_compat_models_filters_and_blocks_ssrf(self, client, patch_http_session):
+        secret_key = "sk-openai-models-list-secret-99999"
+
+        def handler(method, url, kwargs):
+            if url.endswith("/models") and method == "GET":
+                return FakeHTTPResponse(
+                    200,
+                    {
+                        "data": [
+                            {"id": "whisper-1"},
+                            {"id": "text-embedding-3-large"},
+                            {"id": "gpt-image-2.6"},
+                            {"id": "gpt-6.2-sol"},
+                            {"id": "gpt-6-luna"},
+                        ]
+                    },
+                )
+            return FakeHTTPResponse(404, {})
+
+        patch_http_session(FakeHTTPSession(handler))
+        res = client.post(
+            "/api/ai/models",
+            json={"provider": "openai"},
+            headers={"X-AI-API-Key": secret_key},
+        )
+        assert res.status_code == 200
+        data = res.json()
+        assert data["success"] is True
+        assert data["source"] == "live"
+        assert data["models"] == ["gpt-6-luna", "gpt-6.2-sol"]
+        assert secret_key not in res.text
+
+        # SSRF blocked for custom metadata URL
+        res_ssrf = client.post(
+            "/api/ai/models",
+            json={"provider": "custom", "base_url": "http://169.254.169.254/latest"},
+        )
+        assert res_ssrf.status_code == 200
+        d_ssrf = res_ssrf.json()
+        assert d_ssrf["success"] is False
+        assert d_ssrf["source"] == "default"
+
+    def test_gemini_test_connection_self_heals_from_404_via_live_models(self, client, patch_http_session):
+        fake_key = "AIzaSySelfHealGeminiKey1234567890"
+
+        def handler(method, url, kwargs):
+            if method == "GET" and "/v1beta/models" in url:
+                return FakeHTTPResponse(
+                    200,
+                    {
+                        "models": [
+                            {"name": "models/gemini-4.5-flash", "supportedGenerationMethods": ["generateContent"]},
+                        ]
+                    },
+                )
+            if method == "POST" and "gemini-4.5-flash:generateContent" in url:
+                return FakeHTTPResponse(200, {"candidates": [{"content": {"parts": [{"text": "OK"}]}}]})
+            if method == "POST":
+                return FakeHTTPResponse(404, {"error": {"status": "NOT_FOUND", "message": "Model not found"}})
+            return FakeHTTPResponse(404, {})
+
+        patch_http_session(FakeHTTPSession(handler))
+        res = client.post(
+            "/api/test-ai-key",
+            json={"provider": "gemini", "model": "gemini-3.8-flash"},
+            headers={"X-AI-API-Key": fake_key},
+        )
+        assert res.status_code == 200
+        data = res.json()
+        assert data["valid"] is True
+        assert data["model"] == "gemini-4.5-flash"
+        assert fake_key not in res.text

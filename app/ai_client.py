@@ -17,39 +17,52 @@ import requests
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
 
 ALLOWED_GEMINI_MODELS = {
-    "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
-    "gemini-2.5-pro",
-    "gemini-2.0-flash",
+    "gemini-3.8-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.6-flash",
+    "gemini-3.5-flash",
+    "gemini-4-hydrogen",
+    "gemini-4-neon",
+    "gemini-4-argon",
+    "gemini-4-carbon",
 }
 
 FALLBACK_GEMINI_MODELS: Tuple[str, ...] = (
-    "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
-    "gemini-2.0-flash",
+    "gemini-3.8-flash",
+    "gemini-3.6-flash",
+    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-4-hydrogen",
+    "gemini-4-neon",
 )
 
 LEGACY_GEMINI_MODEL_ALIASES: Dict[str, str] = {
-    "gemini-1.5-flash": "gemini-2.5-flash",
-    "gemini-3.6-flash": "gemini-2.5-flash",
-    "gemini-3.7-flash": "gemini-2.5-flash",
-    "gemini-3.8-flash": "gemini-2.5-flash",
-    "gemini-1.5-pro": "gemini-2.5-pro",
+    "gemini-1.5-flash": "gemini-3.8-flash",
+    "gemini-1.5-pro": "gemini-4-argon",
+    "gemini-2.0-flash": "gemini-3.8-flash",
+    "gemini-2.0-flash-lite": "gemini-3.5-flash-lite",
+    "gemini-2.5-flash": "gemini-3.8-flash",
+    "gemini-2.5-flash-lite": "gemini-3.5-flash-lite",
+    "gemini-2.5-pro": "gemini-4-argon",
 }
 
 AI_PROVIDERS: Dict[str, Dict[str, Any]] = {
     "gemini": {
         "id": "gemini",
         "name": "Google Gemini",
-        "default_model": "gemini-2.5-flash",
+        "default_model": "gemini-3.8-flash",
         "models": [
-            "gemini-2.5-flash",
-            "gemini-2.5-flash-lite",
-            "gemini-2.5-pro",
-            "gemini-2.0-flash",
+            "gemini-3.8-flash",
+            "gemini-3.6-flash",
+            "gemini-3.5-flash",
+            "gemini-3.5-flash-lite",
+            "gemini-4-hydrogen",
+            "gemini-4-neon",
+            "gemini-4-argon",
+            "gemini-4-carbon",
         ],
         "base_url": "",
         "env_var": "GEMINI_API_KEY",
@@ -60,12 +73,12 @@ AI_PROVIDERS: Dict[str, Dict[str, Any]] = {
     "openai": {
         "id": "openai",
         "name": "OpenAI",
-        "default_model": "gpt-4o-mini",
+        "default_model": "gpt-6-luna",
         "models": [
-            "gpt-4o-mini",
-            "gpt-4.1-mini",
-            "gpt-4.1-nano",
-            "gpt-4o",
+            "gpt-6-luna",
+            "gpt-6.1-terra",
+            "gpt-6.2-sol",
+            "gpt-6.2-astra",
         ],
         "base_url": "https://api.openai.com/v1",
         "env_var": "OPENAI_API_KEY",
@@ -76,11 +89,12 @@ AI_PROVIDERS: Dict[str, Dict[str, Any]] = {
     "groq": {
         "id": "groq",
         "name": "Groq",
-        "default_model": "llama-3.3-70b-versatile",
+        "default_model": "openai/gpt-oss-20b",
         "models": [
-            "llama-3.3-70b-versatile",
-            "llama-3.1-8b-instant",
-            "meta-llama/llama-4-scout-17b-16e-instruct",
+            "openai/gpt-oss-20b",
+            "openai/gpt-oss-120b",
+            "qwen/qwen3.8-27b",
+            "qwen/qwen3-32b",
         ],
         "base_url": "https://api.groq.com/openai/v1",
         "env_var": "GROQ_API_KEY",
@@ -91,12 +105,12 @@ AI_PROVIDERS: Dict[str, Dict[str, Any]] = {
     "openrouter": {
         "id": "openrouter",
         "name": "OpenRouter",
-        "default_model": "google/gemini-2.5-flash",
+        "default_model": "openrouter/free",
         "models": [
-            "google/gemini-2.5-flash",
-            "openai/gpt-4o-mini",
-            "anthropic/claude-3.5-haiku",
-            "meta-llama/llama-3.3-70b-instruct:free",
+            "openrouter/free",
+            "google/gemini-3.8-flash",
+            "openai/gpt-6.2-sol",
+            "deepseek/deepseek-flash",
         ],
         "base_url": "https://openrouter.ai/api/v1",
         "env_var": "OPENROUTER_API_KEY",
@@ -107,10 +121,10 @@ AI_PROVIDERS: Dict[str, Dict[str, Any]] = {
     "deepseek": {
         "id": "deepseek",
         "name": "DeepSeek",
-        "default_model": "deepseek-chat",
+        "default_model": "deepseek-flash",
         "models": [
-            "deepseek-chat",
-            "deepseek-reasoner",
+            "deepseek-flash",
+            "deepseek-v4-pro",
         ],
         "base_url": "https://api.deepseek.com/v1",
         "env_var": "DEEPSEEK_API_KEY",
@@ -218,8 +232,12 @@ def normalize_model(provider: str, model: Optional[str]) -> str:
         m_lower = m.lower()
         if m_lower in LEGACY_GEMINI_MODEL_ALIASES:
             return LEGACY_GEMINI_MODEL_ALIASES[m_lower]
-        if re.match(r"^gemini-(?:1\.5|3\.)", m_lower):
-            return "gemini-2.5-pro" if "pro" in m_lower else "gemini-2.5-flash"
+        if re.match(r"^gemini-(?:1\.[05]|2\.[05])", m_lower):
+            if "lite" in m_lower:
+                return "gemini-3.5-flash-lite"
+            if "pro" in m_lower:
+                return "gemini-4-argon"
+            return DEFAULT_GEMINI_MODEL
         if m in ALLOWED_GEMINI_MODELS:
             return m
 
@@ -501,7 +519,7 @@ def call_ai_json(
     http = session or _get_default_session()
 
     if eff_provider == "gemini":
-        models_to_try = resolve_gemini_fallback_models(eff_model, max_models=3)
+        models_to_try = resolve_gemini_fallback_models(eff_model, max_models=5)
         payload: Dict[str, Any] = {
             "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {
@@ -616,6 +634,258 @@ def call_ai_json(
         return None, None, redact_secret(f"Lỗi kết nối {provider_name}: {str(e)}", eff_key)
 
 
+_GEMINI_MODEL_EXCLUDES = (
+    "embedding",
+    "aqa",
+    "imagen",
+    "veo",
+    "tts",
+    "transcribe",
+    "live",
+    "nano-banana",
+    "robotics",
+    "computer-use",
+    "deep-research",
+    "-image",
+    "lyria",
+    "antigravity",
+    "customtools",
+    "gemini-1.0",
+    "gemini-1.5",
+    "gemini-2.0",
+)
+_OPENAI_COMPAT_MODEL_EXCLUDES = (
+    "whisper",
+    "tts",
+    "embedding",
+    "moderation",
+    "dall-e",
+    "gpt-image",
+    "prompt-guard",
+    "safeguard",
+    "audio",
+    "realtime",
+    "transcribe",
+    "babbage",
+    "davinci",
+)
+
+
+def _gemini_model_sort_key(model_id: str, curated_order: Dict[str, int]) -> Tuple[int, int, str]:
+    """Sort Gemini models so active Gemini 3.x / Gemini 4 models rank ahead of older tiers."""
+    if model_id in curated_order:
+        return (0, curated_order[model_id], model_id)
+    ml = model_id.lower()
+    if ml.startswith("gemini-4"):
+        return (1, 0, ml)
+    if ml.startswith("gemini-3.8"):
+        return (1, 1, ml)
+    if ml.startswith("gemini-3.6") or ml.startswith("gemini-3.5"):
+        return (1, 2, ml)
+    if ml.startswith("gemini-3"):
+        return (1, 3, ml)
+    if ml.startswith("gemini-2.5"):
+        return (2, 0, ml)
+    return (3, 0, ml)
+
+
+def list_provider_models(
+    provider: Optional[str] = "gemini",
+    api_key: Optional[str] = None,
+    base_url: Optional[str] = None,
+    session: Optional[requests.Session] = None,
+) -> Dict[str, Any]:
+    """Fetch currently available chat/text models live from the provider's /models endpoint."""
+    cfg = resolve_effective_ai_config(provider=provider, api_key=api_key, base_url=base_url)
+    eff_provider = cfg["provider"]
+    eff_key = cfg["api_key"]
+    eff_base_url = cfg["base_url"]
+    provider_cfg = AI_PROVIDERS[eff_provider]
+    provider_name = provider_cfg["name"]
+    default_models = list(provider_cfg["models"])
+
+    if cfg["config_error"]:
+        return {
+            "success": False,
+            "provider": eff_provider,
+            "models": default_models,
+            "source": "default",
+            "message": redact_secret(cfg["config_error"], api_key),
+        }
+
+    if not cfg["is_configured"]:
+        msg = (
+            "Vui lòng nhập Base URL để tải danh sách model."
+            if eff_provider == "custom"
+            else "Vui lòng nhập API Key để tải danh sách model trực tiếp từ nhà cung cấp."
+        )
+        return {
+            "success": False,
+            "provider": eff_provider,
+            "models": default_models,
+            "source": "default",
+            "message": msg,
+        }
+
+    http = session or _get_default_session()
+
+    if eff_provider == "gemini":
+        url = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=100"
+        headers = {"x-goog-api-key": eff_key}
+        try:
+            resp = http.get(url, headers=headers, timeout=10)
+            if resp.status_code == 200:
+                payload = resp.json() if hasattr(resp, "json") else {}
+                raw_models = payload.get("models") if isinstance(payload, dict) else []
+                discovered: List[str] = []
+                seen = set()
+                for item in (raw_models or []):
+                    if not isinstance(item, dict):
+                        continue
+                    methods = item.get("supportedGenerationMethods") or []
+                    if isinstance(methods, list) and methods and "generateContent" not in methods:
+                        continue
+                    name = str(item.get("name") or "").strip()
+                    if name.startswith("models/"):
+                        name = name[len("models/"):]
+                    if not name or name in seen:
+                        continue
+                    nl = name.lower()
+                    if any(excl in nl for excl in _GEMINI_MODEL_EXCLUDES):
+                        continue
+                    seen.add(name)
+                    discovered.append(name)
+
+                curated_order = {m: idx for idx, m in enumerate(default_models)}
+                discovered.sort(key=lambda m: _gemini_model_sort_key(m, curated_order))
+                discovered = discovered[:80]
+                if not discovered:
+                    return {
+                        "success": True,
+                        "provider": "gemini",
+                        "models": default_models,
+                        "source": "default",
+                        "message": "Không tìm thấy model phù hợp từ API, sử dụng danh sách mặc định.",
+                    }
+                return {
+                    "success": True,
+                    "provider": "gemini",
+                    "models": discovered,
+                    "source": "live",
+                    "message": f"Đã tải {len(discovered)} model mới nhất từ Google Gemini.",
+                }
+
+            if _is_gemini_auth_error(resp):
+                err_msg = "API Key Gemini không hợp lệ hoặc bị từ chối khi tải danh sách model."
+            else:
+                _, g_msg, _ = _extract_google_error_info(resp)
+                err_msg = f"Không thể tải danh sách model Gemini (HTTP {resp.status_code})" + (
+                    f": {g_msg[:140]}" if g_msg else ""
+                )
+            return {
+                "success": False,
+                "provider": "gemini",
+                "models": default_models,
+                "source": "default",
+                "message": redact_secret(err_msg, eff_key),
+            }
+        except Exception as e:
+            return {
+                "success": False,
+                "provider": "gemini",
+                "models": default_models,
+                "source": "default",
+                "message": redact_secret(f"Lỗi kết nối khi tải danh sách model Gemini: {str(e)}", eff_key),
+            }
+
+    # OpenAI-compatible /models discovery
+    if not eff_base_url:
+        return {
+            "success": False,
+            "provider": eff_provider,
+            "models": default_models,
+            "source": "default",
+            "message": f"Thiếu Base URL cho {provider_name}.",
+        }
+
+    clean_base = eff_base_url.rstrip("/")
+    if clean_base.endswith("/chat/completions"):
+        clean_base = clean_base[:-len("/chat/completions")].rstrip("/")
+    url = f"{clean_base}/models"
+
+    headers: Dict[str, str] = {}
+    if eff_key:
+        headers["Authorization"] = f"Bearer {eff_key}"
+    if eff_provider == "openrouter":
+        headers["HTTP-Referer"] = "https://vocabmaster.local"
+        headers["X-Title"] = "VocabMaster Pro"
+
+    try:
+        resp = http.get(url, headers=headers, timeout=10)
+        if resp.status_code == 200:
+            payload = resp.json() if hasattr(resp, "json") else {}
+            raw_items = None
+            if isinstance(payload, dict):
+                raw_items = payload.get("data")
+                if not isinstance(raw_items, list):
+                    raw_items = payload.get("models")
+            elif isinstance(payload, list):
+                raw_items = payload
+
+            discovered = []
+            seen = set()
+            for item in (raw_items or []):
+                if isinstance(item, dict):
+                    mid = str(item.get("id") or item.get("name") or "").strip()
+                elif isinstance(item, str):
+                    mid = item.strip()
+                else:
+                    mid = ""
+                if not mid or mid in seen:
+                    continue
+                ml = mid.lower()
+                if any(excl in ml for excl in _OPENAI_COMPAT_MODEL_EXCLUDES):
+                    continue
+                seen.add(mid)
+                discovered.append(mid)
+
+            curated_order = {m: idx for idx, m in enumerate(default_models)}
+            discovered.sort(key=lambda m: (0 if m in curated_order else 1, curated_order.get(m, 0), m.lower()))
+            discovered = discovered[:80]
+            if not discovered:
+                return {
+                    "success": True,
+                    "provider": eff_provider,
+                    "models": default_models,
+                    "source": "default",
+                    "message": f"Không tìm thấy model phù hợp từ {provider_name}, dùng danh sách mặc định.",
+                }
+            return {
+                "success": True,
+                "provider": eff_provider,
+                "models": discovered,
+                "source": "live",
+                "message": f"Đã tải {len(discovered)} model mới nhất từ {provider_name}.",
+            }
+
+        err_msg = _map_openai_compat_error(resp.status_code, resp.text or "", provider_name, eff_provider)
+        return {
+            "success": False,
+            "provider": eff_provider,
+            "models": default_models,
+            "source": "default",
+            "message": redact_secret(err_msg, eff_key),
+        }
+    except Exception as e:
+        return {
+            "success": False,
+            "provider": eff_provider,
+            "models": default_models,
+            "source": "default",
+            "message": redact_secret(f"Lỗi kết nối khi tải model từ {provider_name}: {str(e)}", eff_key),
+        }
+
+
 def test_ai_connection(
     provider: Optional[str] = "gemini",
     api_key: Optional[str] = None,
@@ -676,7 +946,7 @@ def test_ai_connection(
     start = time.perf_counter()
 
     if eff_provider == "gemini":
-        models = resolve_gemini_fallback_models(eff_model, max_models=3)
+        models = resolve_gemini_fallback_models(eff_model, max_models=5)
         body = {
             "contents": [{"parts": [{"text": "Reply with OK"}]}],
             "generationConfig": {"maxOutputTokens": 64},
@@ -687,11 +957,14 @@ def test_ai_connection(
         }
         last_error = ""
         saw_quota = False
+        saw_404 = False
+        tried = set()
 
         for cand_model in models:
+            tried.add(cand_model)
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{cand_model}:generateContent"
             try:
-                resp = http.post(url, headers=headers, json=body, timeout=10)
+                resp = http.post(url, headers=headers, json=body, timeout=8)
                 latency_ms = int((time.perf_counter() - start) * 1000)
 
                 if resp.status_code == 200:
@@ -725,6 +998,7 @@ def test_ai_connection(
                     continue
 
                 if resp.status_code == 404:
+                    saw_404 = True
                     last_error = f"Model {cand_model} không khả dụng (404)."
                     continue
 
@@ -732,6 +1006,35 @@ def test_ai_connection(
                 last_error = f"Mã lỗi {resp.status_code}" + (f": {err_msg[:140]}" if err_msg else "")
             except Exception as e:
                 last_error = f"Lỗi kết nối mạng: {str(e)}"
+
+        # Self-healing: if static fallback models returned 404, discover live models from Gemini API
+        if saw_404:
+            live_res = list_provider_models("gemini", clean_key, session=http)
+            if live_res.get("success"):
+                extra_candidates = [m for m in live_res.get("models", []) if m not in tried][:2]
+                for disc_model in extra_candidates:
+                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{disc_model}:generateContent"
+                    try:
+                        resp = http.post(url, headers=headers, json=body, timeout=10)
+                        latency_ms = int((time.perf_counter() - start) * 1000)
+                        if resp.status_code == 200:
+                            return {
+                                "valid": True,
+                                "provider": "gemini",
+                                "model": disc_model,
+                                "latency_ms": latency_ms,
+                                "message": f"Gemini API Key hợp lệ (tự động chọn model khả dụng: {disc_model})!",
+                            }
+                        if _is_gemini_auth_error(resp):
+                            return {
+                                "valid": False,
+                                "provider": "gemini",
+                                "model": disc_model,
+                                "latency_ms": latency_ms,
+                                "message": "API Key không hợp lệ hoặc bị từ chối.",
+                            }
+                    except Exception:
+                        pass
 
         latency_ms = int((time.perf_counter() - start) * 1000)
         if saw_quota and not last_error:

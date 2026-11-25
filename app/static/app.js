@@ -14,40 +14,40 @@ const BG_PRESETS = {
 const AI_PROVIDERS_CONFIG = {
   gemini: {
     label: 'Google Gemini',
-    defaultModel: 'gemini-2.5-flash',
-    models: ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro', 'gemini-2.0-flash'],
+    defaultModel: 'gemini-3.8-flash',
+    models: ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-4-hydrogen', 'gemini-4-neon', 'gemini-4-argon', 'gemini-4-carbon'],
     docsUrl: 'https://aistudio.google.com/apikey',
     placeholder: 'AIzaSy...',
     requiresKey: true
   },
   openai: {
     label: 'OpenAI',
-    defaultModel: 'gpt-4o-mini',
-    models: ['gpt-4o-mini', 'gpt-4.1-mini', 'gpt-4.1-nano', 'gpt-4o'],
+    defaultModel: 'gpt-6-luna',
+    models: ['gpt-6-luna', 'gpt-6.1-terra', 'gpt-6.2-sol', 'gpt-6.2-astra'],
     docsUrl: 'https://platform.openai.com/api-keys',
     placeholder: 'sk-...',
     requiresKey: true
   },
   groq: {
     label: 'Groq',
-    defaultModel: 'llama-3.3-70b-versatile',
-    models: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'meta-llama/llama-4-scout-17b-16e-instruct'],
+    defaultModel: 'openai/gpt-oss-20b',
+    models: ['openai/gpt-oss-20b', 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'qwen/qwen3-32b'],
     docsUrl: 'https://console.groq.com/keys',
     placeholder: 'gsk_...',
     requiresKey: true
   },
   openrouter: {
     label: 'OpenRouter',
-    defaultModel: 'google/gemini-2.5-flash',
-    models: ['google/gemini-2.5-flash', 'openai/gpt-4o-mini', 'anthropic/claude-3.5-haiku', 'meta-llama/llama-3.3-70b-instruct:free'],
+    defaultModel: 'openrouter/free',
+    models: ['openrouter/free', 'google/gemini-3.8-flash', 'openai/gpt-6.2-sol', 'deepseek/deepseek-flash'],
     docsUrl: 'https://openrouter.ai/keys',
     placeholder: 'sk-or-...',
     requiresKey: true
   },
   deepseek: {
     label: 'DeepSeek',
-    defaultModel: 'deepseek-chat',
-    models: ['deepseek-chat', 'deepseek-reasoner'],
+    defaultModel: 'deepseek-flash',
+    models: ['deepseek-flash', 'deepseek-v4-pro'],
     docsUrl: 'https://platform.deepseek.com/api_keys',
     placeholder: 'sk-...',
     requiresKey: true
@@ -59,6 +59,37 @@ const AI_PROVIDERS_CONFIG = {
     docsUrl: '',
     placeholder: 'Tùy chọn (để trống nếu dùng Ollama local)',
     requiresKey: false
+  }
+};
+
+const LEGACY_MODEL_MIGRATIONS = {
+  gemini: {
+    'gemini-1.5-flash': 'gemini-3.8-flash',
+    'gemini-1.5-pro': 'gemini-4-argon',
+    'gemini-2.0-flash': 'gemini-3.8-flash',
+    'gemini-2.0-flash-lite': 'gemini-3.5-flash-lite',
+    'gemini-2.5-flash': 'gemini-3.8-flash',
+    'gemini-2.5-flash-lite': 'gemini-3.5-flash-lite',
+    'gemini-2.5-pro': 'gemini-4-argon'
+  },
+  openai: {
+    'gpt-4o-mini': 'gpt-6-luna',
+    'gpt-4.1-nano': 'gpt-6-luna',
+    'gpt-4.1-mini': 'gpt-6.1-terra',
+    'gpt-4o': 'gpt-6.2-sol'
+  },
+  groq: {
+    'llama-3.3-70b-versatile': 'openai/gpt-oss-20b',
+    'llama-3.1-8b-instant': 'openai/gpt-oss-20b'
+  },
+  openrouter: {
+    'google/gemini-2.5-flash': 'google/gemini-3.8-flash',
+    'openai/gpt-4o-mini': 'openai/gpt-6.2-sol',
+    'meta-llama/llama-3.3-70b-instruct:free': 'openrouter/free'
+  },
+  deepseek: {
+    'deepseek-chat': 'deepseek-flash',
+    'deepseek-reasoner': 'deepseek-v4-pro'
   }
 };
 
@@ -90,18 +121,43 @@ function normalizeClientModel(provider, rawModel) {
   const cfg = AI_PROVIDERS_CONFIG[normProvider];
   const m = String(rawModel || '').trim();
   if (!m) return cfg.defaultModel;
+  const providerMigrations = LEGACY_MODEL_MIGRATIONS[normProvider];
+  if (providerMigrations && providerMigrations[m]) {
+    return providerMigrations[m];
+  }
+  const ml = m.toLowerCase();
   if (normProvider === 'gemini') {
-    const legacyMap = {
-      'gemini-1.5-flash': 'gemini-2.5-flash',
-      'gemini-1.5-pro': 'gemini-2.5-pro',
-      'gemini-3.6-flash': 'gemini-2.5-flash',
-      'gemini-3.7-flash': 'gemini-2.5-flash',
-      'gemini-3.8-flash': 'gemini-2.5-flash'
-    };
-    if (legacyMap[m]) return legacyMap[m];
-    if (/^gemini-3\./i.test(m)) return 'gemini-2.5-flash';
+    if (providerMigrations && providerMigrations[ml]) {
+      return providerMigrations[ml];
+    }
+    if (/^gemini-(?:1\.[05]|2\.[05])/i.test(ml)) {
+      if (ml.includes('lite')) return 'gemini-3.5-flash-lite';
+      if (ml.includes('pro')) return 'gemini-4-argon';
+      return cfg.defaultModel;
+    }
   }
   return m;
+}
+
+function loadStoredLiveModels() {
+  const cleaned = {};
+  try {
+    const raw = localStorage.getItem('vocab_ai_live_models');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        Object.keys(AI_PROVIDERS_CONFIG).forEach((pid) => {
+          if (Array.isArray(parsed[pid])) {
+            cleaned[pid] = parsed[pid]
+              .map(m => String(m || '').trim())
+              .filter(Boolean)
+              .slice(0, 80);
+          }
+        });
+      }
+    }
+  } catch (_) {}
+  return cleaned;
 }
 
 function loadStoredAiKeys() {
@@ -178,10 +234,11 @@ const state = {
   aiModel: initialAiModel,
   aiBaseUrl: (localStorage.getItem('vocab_ai_base_url') || '').trim(),
   aiKeys: initialAiKeys,
+  aiLiveModels: loadStoredLiveModels(),
   geminiApiKey: initialAiKeys.gemini || '',
   geminiModel: initialAiProvider === 'gemini'
     ? initialAiModel
-    : normalizeClientModel('gemini', localStorage.getItem('vocab_gemini_model') || 'gemini-2.5-flash'),
+    : normalizeClientModel('gemini', localStorage.getItem('vocab_gemini_model') || AI_PROVIDERS_CONFIG.gemini.defaultModel),
   ttsVoice: localStorage.getItem('vocab_tts_voice') || 'en-US',
   themeMode: localStorage.getItem('vocabmaster_theme_mode') || 'system',
   themeColor: localStorage.getItem('vocabmaster_theme_color') || 'indigo',
@@ -202,10 +259,27 @@ function syncLegacyGeminiStorage() {
   state.geminiApiKey = sanitizeClientApiKey(state.aiKeys.gemini || '');
   state.geminiModel = state.aiProvider === 'gemini'
     ? normalizeClientModel('gemini', state.aiModel)
-    : normalizeClientModel('gemini', localStorage.getItem('vocab_gemini_model') || state.geminiModel || 'gemini-2.5-flash');
+    : normalizeClientModel('gemini', localStorage.getItem('vocab_gemini_model') || state.geminiModel || AI_PROVIDERS_CONFIG.gemini.defaultModel);
   localStorage.setItem('vocab_gemini_key', state.geminiApiKey);
   localStorage.setItem('vocab_gemini_model', state.geminiModel);
 }
+
+// Auto-migrate stale legacy models stored in localStorage on startup
+(() => {
+  try {
+    const rawSavedModel = (localStorage.getItem('vocab_ai_model') || '').trim();
+    if (rawSavedModel && rawSavedModel !== initialAiModel) {
+      localStorage.setItem('vocab_ai_model', initialAiModel);
+    }
+    const rawLegacyGemModel = (localStorage.getItem('vocab_gemini_model') || '').trim();
+    if (rawLegacyGemModel) {
+      const migratedGem = normalizeClientModel('gemini', rawLegacyGemModel);
+      if (migratedGem !== rawLegacyGemModel) {
+        localStorage.setItem('vocab_gemini_model', migratedGem);
+      }
+    }
+  } catch (_) {}
+})();
 
 function getActiveAiKey(providerOverride) {
   const provider = normalizeAiProvider(providerOverride || state.aiProvider);
@@ -3813,6 +3887,24 @@ function setBadgeLabel(badgeEl, text) {
   }
 }
 
+function getMergedProviderModels(provider) {
+  const normProvider = normalizeAiProvider(provider);
+  const cfg = AI_PROVIDERS_CONFIG[normProvider];
+  const liveList = (state.aiLiveModels && Array.isArray(state.aiLiveModels[normProvider]))
+    ? state.aiLiveModels[normProvider]
+    : [];
+  const merged = [];
+  const seen = new Set();
+  liveList.concat(cfg.models || []).forEach((m) => {
+    const clean = String(m || '').trim();
+    if (clean && !seen.has(clean)) {
+      seen.add(clean);
+      merged.push(clean);
+    }
+  });
+  return merged;
+}
+
 function populateAiModelSelect(provider, preferredModel) {
   const normProvider = normalizeAiProvider(provider);
   const cfg = AI_PROVIDERS_CONFIG[normProvider];
@@ -3822,9 +3914,10 @@ function populateAiModelSelect(provider, preferredModel) {
   if (!modelSelect) return;
 
   const targetModel = normalizeClientModel(normProvider, preferredModel || cfg.defaultModel);
+  const availableModels = getMergedProviderModels(normProvider);
   modelSelect.innerHTML = '';
 
-  cfg.models.forEach((m) => {
+  availableModels.forEach((m) => {
     const opt = document.createElement('option');
     opt.value = m;
     opt.textContent = m;
@@ -3833,10 +3926,10 @@ function populateAiModelSelect(provider, preferredModel) {
 
   const customOpt = document.createElement('option');
   customOpt.value = '__custom__';
-  customOpt.textContent = cfg.models.length > 0 ? 'Khác (Nhập tên model...)' : 'Nhập tên model...';
+  customOpt.textContent = availableModels.length > 0 ? 'Khác (Nhập tên model...)' : 'Nhập tên model...';
   modelSelect.appendChild(customOpt);
 
-  if (cfg.models.includes(targetModel)) {
+  if (availableModels.includes(targetModel)) {
     modelSelect.value = targetModel;
     if (customWrap) customWrap.classList.add('hidden');
     if (customInput) customInput.value = '';
@@ -3846,6 +3939,94 @@ function populateAiModelSelect(provider, preferredModel) {
     if (customInput) {
       customInput.placeholder = cfg.defaultModel;
       customInput.value = targetModel || cfg.defaultModel;
+    }
+  }
+}
+
+async function refreshAiModels(silent = false) {
+  const { provider, cfg, model, baseUrl, rawKey, key } = getPendingAiFormValues();
+  const statusEl = document.getElementById('settings-key-status');
+  const refreshBtn = document.getElementById('btn-refresh-ai-models');
+
+  if (rawKey && !isValidHeaderAscii(key)) {
+    if (!silent && statusEl) {
+      statusEl.textContent = '✗ API Key chứa ký tự không hợp lệ (chỉ hỗ trợ ASCII).';
+      statusEl.className = 'text-xs mt-1.5 text-rose-500 font-medium';
+    }
+    return;
+  }
+
+  if (provider === 'custom') {
+    if (!/^https?:\/\/.+/i.test(baseUrl) || !isValidHeaderAscii(baseUrl)) {
+      if (!silent && statusEl) {
+        statusEl.textContent = '✗ Vui lòng nhập Base URL hợp lệ trước khi tải danh sách model.';
+        statusEl.className = 'text-xs mt-1.5 text-rose-500 font-medium';
+      }
+      return;
+    }
+  } else if (!key) {
+    if (!silent && statusEl) {
+      statusEl.textContent = 'Vui lòng nhập API Key để tải danh sách model mới nhất.';
+      statusEl.className = 'text-xs mt-1.5 text-rose-500';
+    }
+    return;
+  }
+
+  if (refreshBtn) {
+    refreshBtn.disabled = true;
+    const icon = refreshBtn.querySelector('svg, i');
+    if (icon) icon.classList.add('animate-spin');
+  }
+  if (!silent && statusEl) {
+    statusEl.textContent = `Đang tải danh sách model mới nhất từ ${cfg.label}...`;
+    statusEl.className = 'text-xs mt-1.5 text-indigo-500';
+  }
+
+  try {
+    const headers = {
+      'Content-Type': 'application/json',
+      ...buildAiHeaders({ provider, model, baseUrl, key })
+    };
+    const res = await fetch('/api/ai/models', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        provider,
+        api_key: key,
+        base_url: provider === 'custom' ? baseUrl : ''
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+
+    if (res.ok && data && data.success && Array.isArray(data.models) && data.models.length > 0) {
+      if (!state.aiLiveModels || typeof state.aiLiveModels !== 'object') {
+        state.aiLiveModels = {};
+      }
+      state.aiLiveModels[provider] = data.models;
+      localStorage.setItem('vocab_ai_live_models', JSON.stringify(state.aiLiveModels));
+
+      const nextSelected = data.models.includes(model) ? model : data.models[0];
+      populateAiModelSelect(provider, nextSelected);
+
+      if (!silent && statusEl) {
+        statusEl.textContent = `✓ ${data.message || `Đã tải ${data.models.length} model từ ${cfg.label}.`}`;
+        statusEl.className = 'text-xs mt-1.5 text-emerald-600 dark:text-emerald-400 font-medium';
+      }
+    } else if (!silent && statusEl) {
+      const errMsg = (data && (data.message || data.detail)) || `Không thể tải danh sách model (HTTP ${res.status}).`;
+      statusEl.textContent = `✗ ${errMsg}`;
+      statusEl.className = 'text-xs mt-1.5 text-rose-500 font-medium';
+    }
+  } catch (err) {
+    if (!silent && statusEl) {
+      statusEl.textContent = `✗ Lỗi tải danh sách model: ${err.message || 'Không thể kết nối máy chủ'}`;
+      statusEl.className = 'text-xs mt-1.5 text-rose-500';
+    }
+  } finally {
+    if (refreshBtn) {
+      refreshBtn.disabled = false;
+      const icon = refreshBtn.querySelector('svg, i');
+      if (icon) icon.classList.remove('animate-spin');
     }
   }
 }
@@ -4160,6 +4341,7 @@ async function testGeminiKey() {
       thesaurusCache.clear();
       translateCache.clear();
       updateAiStatusBadges();
+      refreshAiModels(true).catch(() => {});
     } else {
       const errMsg = (data && (data.message || data.detail)) || `Lỗi HTTP ${res.status}`;
       statusEl.textContent = `✗ ${errMsg}`;

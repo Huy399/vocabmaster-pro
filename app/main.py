@@ -42,6 +42,7 @@ from app.vocab_engine import (
 from app.ai_client import (
     AI_PROVIDERS,
     ALLOWED_GEMINI_MODELS,
+    DEFAULT_GEMINI_MODEL,
     LEGACY_GEMINI_MODEL_ALIASES,
     normalize_provider,
     normalize_model,
@@ -49,6 +50,7 @@ from app.ai_client import (
     validate_base_url,
     resolve_effective_ai_config,
     test_ai_connection,
+    list_provider_models,
     get_providers_metadata,
     redact_secret,
 )
@@ -268,7 +270,7 @@ class ManualWordPayload(BaseModel):
 
 class GeminiKeyPayload(BaseModel):
     api_key: Optional[str] = ""
-    model: Optional[str] = "gemini-2.5-flash"
+    model: Optional[str] = DEFAULT_GEMINI_MODEL
     provider: Optional[str] = "gemini"
     base_url: Optional[str] = None
 
@@ -277,6 +279,12 @@ class AIKeyTestPayload(BaseModel):
     provider: str = "gemini"
     api_key: Optional[str] = ""
     model: Optional[str] = None
+    base_url: Optional[str] = None
+
+
+class AIModelsListPayload(BaseModel):
+    provider: Optional[str] = "gemini"
+    api_key: Optional[str] = ""
     base_url: Optional[str] = None
 
 
@@ -294,6 +302,34 @@ def api_get_ai_providers():
     """Trả về metadata các nhà cung cấp AI và trạng thái server key (chỉ boolean)."""
     return get_providers_metadata()
 
+
+@app.post("/api/ai/models")
+def api_list_ai_models(
+    payload: Optional[AIModelsListPayload] = None,
+    x_gemini_api_key: Optional[str] = Header(None, alias="X-Gemini-API-Key"),
+    x_ai_api_key: Optional[str] = Header(None, alias="X-AI-API-Key"),
+    x_ai_provider: Optional[str] = Header(None, alias="X-AI-Provider"),
+    x_ai_base_url: Optional[str] = Header(None, alias="X-AI-Base-URL"),
+):
+    """Tải danh sách model khả dụng trực tiếp từ nhà cung cấp AI."""
+    eff_provider, raw_key, _, eff_base_url = _extract_ai_request_config(
+        x_ai_api_key=x_ai_api_key,
+        x_gemini_api_key=x_gemini_api_key,
+        x_ai_provider=x_ai_provider,
+        x_ai_base_url=x_ai_base_url,
+        param_provider=payload.provider if payload else None,
+        param_api_key=payload.api_key if payload else None,
+        param_base_url=payload.base_url if payload else None,
+    )
+    result = list_provider_models(
+        provider=eff_provider,
+        api_key=raw_key,
+        base_url=eff_base_url,
+        session=get_http_session(),
+    )
+    result["message"] = redact_secret(result.get("message", ""), raw_key)
+    return result
+
 @app.get("/api/health")
 def api_health():
     return {"status": "ok", "service": "VocabMaster API", "version": "2.0.0"}
@@ -309,7 +345,7 @@ def read_root():
 async def upload_document(
     file: UploadFile = File(...),
     gemini_api_key: Optional[str] = Form(None),
-    gemini_model: Optional[str] = Form("gemini-2.5-flash"),
+    gemini_model: Optional[str] = Form(DEFAULT_GEMINI_MODEL),
     ai_provider: Optional[str] = Form(None),
     ai_model: Optional[str] = Form(None),
     ai_base_url: Optional[str] = Form(None),
@@ -1088,7 +1124,7 @@ def api_thesaurus(
     word: str,
     context: Optional[str] = None,
     gemini_api_key: Optional[str] = None,
-    gemini_model: Optional[str] = "gemini-2.5-flash",
+    gemini_model: Optional[str] = DEFAULT_GEMINI_MODEL,
     ai_provider: Optional[str] = None,
     ai_model: Optional[str] = None,
     ai_base_url: Optional[str] = None,
