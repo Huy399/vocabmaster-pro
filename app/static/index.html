@@ -15,14 +15,14 @@
   <!-- Canvas Confetti for Celebration Effects -->
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
   <!-- Core & Modular UIverse Stylesheets (Cache-Busted) -->
-  <link rel="stylesheet" href="/static/style.css?v=20261120_uiv4">
-  <link rel="stylesheet" href="/static/css/uiverse-tokens-bg.css?v=20261120_uiv4">
-  <link rel="stylesheet" href="/static/css/uiverse-buttons-toggles.css?v=20261120_uiv4">
-  <link rel="stylesheet" href="/static/css/uiverse-cards.css?v=20261120_uiv4">
-  <link rel="stylesheet" href="/static/css/uiverse-inputs-nav.css?v=20261120_uiv4">
-  <link rel="stylesheet" href="/static/css/uiverse-feedback.css?v=20261120_uiv4">
-  <link rel="stylesheet" href="/static/css/uiverse-tables-modals.css?v=20261120_uiv4">
-  <link rel="stylesheet" href="/static/css/uiverse-animations.css?v=20261120_uiv4">
+  <link rel="stylesheet" href="/static/style.css?v=20261125_ai1">
+  <link rel="stylesheet" href="/static/css/uiverse-tokens-bg.css?v=20261125_ai1">
+  <link rel="stylesheet" href="/static/css/uiverse-buttons-toggles.css?v=20261125_ai1">
+  <link rel="stylesheet" href="/static/css/uiverse-cards.css?v=20261125_ai1">
+  <link rel="stylesheet" href="/static/css/uiverse-inputs-nav.css?v=20261125_ai1">
+  <link rel="stylesheet" href="/static/css/uiverse-feedback.css?v=20261125_ai1">
+  <link rel="stylesheet" href="/static/css/uiverse-tables-modals.css?v=20261125_ai1">
+  <link rel="stylesheet" href="/static/css/uiverse-animations.css?v=20261125_ai1">
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -1030,7 +1030,7 @@
                   </div>
                 </div>
                 <div class="flex items-center space-x-2">
-                  <span class="px-3 py-1.5 text-xs font-bold rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-100 dark:border-purple-800/50 flex items-center space-x-1.5">
+                  <span id="translator-engine-badge" class="px-3 py-1.5 text-xs font-bold rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-100 dark:border-purple-800/50 flex items-center space-x-1.5">
                     <i data-lucide="sparkles" class="w-3.5 h-3.5 text-purple-500"></i>
                     <span>Smart Context + 108K Dict</span>
                   </span>
@@ -1459,8 +1459,14 @@
           </select>
         </div>
 
-        <div class="text-xs text-slate-500 dark:text-zinc-400 bg-slate-50 dark:bg-zinc-800/50 p-3 rounded-xl border border-slate-200 dark:border-zinc-700/60">
-          <span class="font-semibold text-indigo-600 dark:text-indigo-400">💡 Chế độ trích xuất:</span> Ứng dụng tự động dùng Gemini AI nếu bạn đã cài API Key trong mục Cài đặt. Nếu không, hệ thống sẽ dùng bộ phân tích thông minh Smart NLP có sẵn hoàn toàn offline.
+        <div id="upload-ai-mode-hint" class="text-xs text-slate-500 dark:text-zinc-400 bg-slate-50 dark:bg-zinc-800/50 p-3 rounded-xl border border-slate-200 dark:border-zinc-700/60 flex items-start justify-between gap-2">
+          <div>
+            <span class="font-semibold text-indigo-600 dark:text-indigo-400">💡 Chế độ trích xuất:</span>
+            <span id="upload-ai-mode-text">Đang dùng Smart NLP Offline (miễn phí, không cần API key).</span>
+          </div>
+          <button type="button" onclick="closeUploadModal(); openSettingsModal();" class="shrink-0 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900 text-indigo-700 dark:text-indigo-300 font-bold text-[11px] transition cursor-pointer">
+            Cài đặt AI
+          </button>
         </div>
       </div>
 
@@ -1497,15 +1503,73 @@
       </div>
 
       <form onsubmit="event.preventDefault(); return false;" class="space-y-4">
-        <div>
-          <label class="block text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider mb-1">Google Gemini API Key (Tùy chọn)</label>
-          <div class="flex space-x-2">
-            <input type="password" id="settings-gemini-key" autocomplete="off" placeholder="AIzaSy..." class="flex-1 px-3 py-2 border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-800 dark:text-zinc-100 rounded-xl text-sm focus:outline-none focus:border-indigo-600 font-mono">
-            <button type="button" onclick="testGeminiKey()" class="uiv-pill-btn px-3 py-2 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900 text-indigo-700 dark:text-indigo-300 text-xs font-bold rounded-xl cursor-pointer" aria-label="Kiểm tra">
-              Kiểm tra
-            </button>
+        <!-- AI Provider & API Key Configuration -->
+        <div class="p-3.5 rounded-2xl bg-slate-50/80 dark:bg-zinc-800/40 border border-slate-200/80 dark:border-zinc-700/60 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <label for="settings-ai-provider" class="block text-xs font-bold text-slate-600 dark:text-zinc-300 uppercase tracking-wider">Cấu hình AI (Tùy chọn)</label>
+            <span id="settings-ai-status-pill" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-200/80 dark:bg-zinc-700 text-slate-600 dark:text-zinc-300">Offline NLP</span>
           </div>
-          <p id="settings-key-status" class="text-xs mt-1 text-slate-400 dark:text-zinc-500">Nếu để trống, ứng dụng sẽ dùng bộ phân tích từ vựng NLP có sẵn.</p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label for="settings-ai-provider" class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Nhà cung cấp AI</label>
+              <select id="settings-ai-provider" onchange="onAiProviderChange()" class="w-full px-3 py-2 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs font-semibold bg-white dark:bg-zinc-800 text-slate-800 dark:text-zinc-100 focus:outline-none">
+                <option value="gemini">Google Gemini</option>
+                <option value="openai">OpenAI (GPT)</option>
+                <option value="groq">Groq (Llama Fast)</option>
+                <option value="openrouter">OpenRouter</option>
+                <option value="deepseek">DeepSeek</option>
+                <option value="custom">Custom / Local (Ollama, LM Studio)</option>
+              </select>
+            </div>
+            <div>
+              <label for="settings-ai-model" class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Model AI</label>
+              <select id="settings-ai-model" onchange="onAiModelChange()" class="w-full px-3 py-2 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs font-semibold bg-white dark:bg-zinc-800 text-slate-800 dark:text-zinc-100 focus:outline-none">
+                <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="settings-ai-custom-model-wrap" class="hidden">
+            <label for="settings-ai-custom-model" class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Tên Model tùy chỉnh</label>
+            <input type="text" id="settings-ai-custom-model" autocomplete="off" placeholder="llama3.2" class="w-full px-3 py-2 border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-800 dark:text-zinc-100 rounded-xl text-xs font-mono focus:outline-none">
+          </div>
+
+          <div id="settings-ai-base-url-wrap" class="hidden">
+            <label for="settings-ai-base-url" class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">OpenAI-Compatible Base URL</label>
+            <input type="url" id="settings-ai-base-url" autocomplete="off" placeholder="http://localhost:11434/v1" class="w-full px-3 py-2 border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-800 dark:text-zinc-100 rounded-xl text-xs font-mono focus:outline-none">
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="settings-gemini-key" class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400">API Key</label>
+              <a id="settings-ai-key-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1">
+                <span>Lấy API Key</span>
+                <i data-lucide="external-link" class="w-3 h-3"></i>
+              </a>
+            </div>
+            <div class="flex items-center space-x-1.5">
+              <div class="relative flex-1 flex items-center">
+                <input type="password" id="settings-gemini-key" autocomplete="off" placeholder="AIzaSy..." class="w-full pl-3 pr-16 py-2 border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-800 dark:text-zinc-100 rounded-xl text-sm focus:outline-none focus:border-indigo-600 font-mono">
+                <div class="absolute right-1.5 flex items-center space-x-0.5">
+                  <button type="button" id="btn-toggle-key-visibility" onclick="toggleApiKeyVisibility()" class="p-1.5 text-slate-400 hover:text-slate-600 dark:text-zinc-400 dark:hover:text-zinc-200 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-700/60 transition cursor-pointer" title="Hiện / Ẩn API Key" aria-label="Hiện hoặc ẩn API Key">
+                    <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button type="button" id="btn-clear-api-key" onclick="clearAiApiKey()" class="p-1.5 text-slate-400 hover:text-rose-500 dark:text-zinc-400 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer" title="Xóa API Key" aria-label="Xóa API Key">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+              <button type="button" id="btn-test-ai-key" onclick="testGeminiKey()" class="uiv-pill-btn shrink-0 px-3 py-2 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900 text-indigo-700 dark:text-indigo-300 text-xs font-bold rounded-xl cursor-pointer transition" aria-label="Kiểm tra">
+                Kiểm tra
+              </button>
+            </div>
+            <p id="settings-key-status" class="text-xs mt-1.5 text-slate-400 dark:text-zinc-500">Nếu để trống, ứng dụng sẽ dùng bộ phân tích từ vựng Smart NLP có sẵn.</p>
+            <p class="text-[11px] mt-1 text-slate-400 dark:text-zinc-500 flex items-center gap-1">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-500 shrink-0"></i>
+              <span>API key chỉ lưu cục bộ trong <code>localStorage</code> trên trình duyệt của bạn.</span>
+            </p>
+          </div>
         </div>
 
         <div>
@@ -1850,8 +1914,8 @@
   <audio id="global-tts-audio" preload="auto" class="hidden"></audio>
 
   <!-- Application Logic & UI Motion Runtime (Cache-Busted) -->
-  <script src="/static/app.js?v=20261120_uiv4"></script>
-  <script src="/static/js/ui-motion.js?v=20261120_uiv4"></script>
+  <script src="/static/app.js?v=20261125_ai1"></script>
+  <script src="/static/js/ui-motion.js?v=20261125_ai1"></script>
   <script>lucide.createIcons();</script>
 </body>
 </html>

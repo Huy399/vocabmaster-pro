@@ -28,6 +28,21 @@ logger = logging.getLogger(__name__)
 import time
 import threading
 from functools import lru_cache
+from app.ai_client import (
+    AI_PROVIDERS,
+    ALLOWED_GEMINI_MODELS,
+    DEFAULT_GEMINI_MODEL,
+    FALLBACK_GEMINI_MODELS,
+    resolve_gemini_fallback_models,
+    sanitize_api_key,
+    normalize_provider,
+    normalize_model,
+    resolve_effective_ai_config,
+    call_ai_json,
+    redact_secret,
+    extract_gemini_text,
+    parse_json_from_llm,
+)
 
 # ======================= BỘ TĂNG TỐC TRA CỨU =======================
 # Cache LRU cho kết quả Thesaurus — tra lại từ đã tra sẽ tức thời (~0ms)
@@ -1524,35 +1539,23 @@ def extract_with_builtin_engine(text: str, max_words: Optional[int] = 0) -> List
 
     return results
 
-ALLOWED_GEMINI_MODELS = {
-    "gemini-2.5-flash",
-    "gemini-2.5-pro",
-    "gemini-2.0-flash",
-    "gemini-1.5-flash",
-    "gemini-1.5-pro",
-}
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
-FALLBACK_GEMINI_MODELS = ("gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash")
 
 
 def _resolve_gemini_models(model: Optional[str] = None, max_models: int = 4) -> List[str]:
-    """Chuẩn hóa tên model Gemini, map các tên legacy gemini-3.x về gemini-2.5-flash và trả về danh sách fallback hợp lệ."""
-    pref_model = (model or DEFAULT_GEMINI_MODEL).strip()
-    if not pref_model or re.match(r"^gemini-3\.", pref_model, re.IGNORECASE):
-        pref_model = DEFAULT_GEMINI_MODEL
-    elif pref_model not in ALLOWED_GEMINI_MODELS:
-        pref_model = "gemini-2.5-pro" if "pro" in pref_model.lower() else DEFAULT_GEMINI_MODEL
-
-    models_to_try = [pref_model]
-    for m in FALLBACK_GEMINI_MODELS:
-        if m not in models_to_try:
-            models_to_try.append(m)
-    return models_to_try[:max(1, max_models)]
+    """Chuẩn hóa tên model Gemini và trả về danh sách fallback hợp lệ."""
+    return resolve_gemini_fallback_models(model, max_models=max_models)
 
 
-def process_single_gemini_chunk(chunk: str, words_per_chunk: int, clean_key: str, models_to_try: List[str]) -> List[Dict[str, Any]]:
-    """Phân tích một đoạn văn bản độc lập bằng Gemini AI."""
-    prompt = f"""
+def _is_auth_error_msg(err: Optional[str]) -> bool:
+    """Detect whether an AI error message indicates authentication/key rejection."""
+    if not err:
+        return False
+    u = err.upper()
+    return "AUTH_ERROR" in u or "(401)" in u or "(403)" in u
+
+
+def _build_vocab_extraction_prompt(chunk: str, words_per_chunk: int) -> str:
+    return f"""
     You are an expert English teacher. Analyze this document text and extract {words_per_chunk} valuable English vocabulary items (academic words, key technical concepts, or high-level verbs/adjectives around CEFR B1-C2 level).
     For each word, output:
     - word: clean English word or short phrasal verb in lowercase
@@ -1568,47 +1571,55 @@ def process_single_gemini_chunk(chunk: str, words_per_chunk: int, clean_key: str
 
     Return ONLY a JSON array containing the objects.
     """
-    payload = {
-        "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {
-            "temperature": 0.2,
-            "responseMimeType": "application/json"
-        }
-    }
-    headers = {
-        "Content-Type": "application/json",
-        "x-goog-api-key": clean_key
-    }
-    for model in models_to_try:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-        try:
-            response = get_http_session().post(url, json=payload, headers=headers, timeout=30)
-            if response.status_code == 200:
-                data = response.json()
-                candidates = data.get("candidates") or []
-                if not candidates:
-                    logger.warning(f"Gemini chunk extraction returned no candidates for model {model}")
-                    continue
-                raw_text = candidates[0]["content"]["parts"][0]["text"]
-                raw_text = re.sub(r"^```json\s*", "", raw_text.strip())
-                raw_text = re.sub(r"^```\s*", "", raw_text)
-                raw_text = re.sub(r"\s*```$", "", raw_text)
-                parsed = json.loads(raw_text)
-                if isinstance(parsed, list):
-                    return parsed
-            else:
-                logger.warning(f"Gemini chunk extraction HTTP {response.status_code} with model {model}")
-        except Exception as e:
-            logger.warning(f"Gemini chunk extraction failed with model {model}: {e}")
-            continue
+
+
+def _coerce_vocab_items_list(parsed: Any) -> List[Dict[str, Any]]:
+    """Normalize parsed JSON from LLM into a list of vocabulary item dicts."""
+    if isinstance(parsed, list):
+        return [it for it in parsed if isinstance(it, dict)]
+    if isinstance(parsed, dict):
+        for key in ("vocabulary", "words", "items", "data"):
+            val = parsed.get(key)
+            if isinstance(val, list):
+                return [it for it in val if isinstance(it, dict)]
     return []
 
-def extract_with_gemini(text: str, api_key: str, model: Optional[str] = DEFAULT_GEMINI_MODEL, max_words: int = 500) -> Optional[List[Dict[str, Any]]]:
-    """Sử dụng Gemini API trực tiếp trích xuất từ vựng sâu sắc theo ngữ cảnh với xử lý đa luồng song song."""
-    clean_key = (api_key or "").strip().strip("'\"")
-    if not clean_key:
-        return None
-    models_to_try = _resolve_gemini_models(model)
+
+def process_single_gemini_chunk(chunk: str, words_per_chunk: int, clean_key: str, models_to_try: List[str]) -> List[Dict[str, Any]]:
+    """Phân tích một đoạn văn bản độc lập bằng Gemini AI (tương thích ngược)."""
+    pref_model = models_to_try[0] if models_to_try else DEFAULT_GEMINI_MODEL
+    prompt = _build_vocab_extraction_prompt(chunk, words_per_chunk)
+    parsed, _, _ = call_ai_json(
+        prompt=prompt,
+        provider="gemini",
+        api_key=clean_key,
+        model=pref_model,
+        timeout=30.0,
+        temperature=0.2,
+        session=get_http_session(),
+    )
+    return _coerce_vocab_items_list(parsed)
+
+
+def extract_with_ai(
+    text: str,
+    provider: Optional[str] = "gemini",
+    api_key: Optional[str] = None,
+    model: Optional[str] = None,
+    base_url: Optional[str] = None,
+    max_words: int = 500,
+) -> Tuple[Optional[List[Dict[str, Any]]], Optional[str], Optional[str]]:
+    """Sử dụng AI đa nhà cung cấp để trích xuất từ vựng theo ngữ cảnh với xử lý song song và dừng sớm khi lỗi xác thực."""
+    cfg = resolve_effective_ai_config(provider, api_key, model, base_url)
+    if cfg["config_error"]:
+        return None, None, redact_secret(cfg["config_error"], api_key)
+    if not cfg["is_configured"]:
+        return None, None, "AI chưa được cấu hình."
+
+    eff_provider = cfg["provider"]
+    eff_key = cfg["api_key"]
+    eff_model = cfg["model"]
+    eff_base_url = cfg["base_url"]
 
     effective_max = max_words if (max_words and max_words > 0) else 500
     chunk_size = 12000
@@ -1617,15 +1628,41 @@ def extract_with_gemini(text: str, api_key: str, model: Optional[str] = DEFAULT_
         text_chunks = [text[:12000]]
 
     words_per_chunk = max(15, min(60, effective_max // len(text_chunks) + 5))
-    all_extracted = []
-    seen_words = set()
+    all_extracted: List[Dict[str, Any]] = []
+    seen_words: Set[str] = set()
+    auth_failed_event = threading.Event()
+    used_model_holder: Optional[str] = None
+    last_error: Optional[str] = None
+
+    def _run_chunk(chunk_text: str) -> Tuple[List[Dict[str, Any]], Optional[str], Optional[str]]:
+        if auth_failed_event.is_set():
+            return [], None, None
+        prompt = _build_vocab_extraction_prompt(chunk_text, words_per_chunk)
+        parsed, used_m, err = call_ai_json(
+            prompt=prompt,
+            provider=eff_provider,
+            api_key=eff_key,
+            model=eff_model,
+            base_url=eff_base_url,
+            timeout=30.0,
+            temperature=0.2,
+            session=get_http_session(),
+        )
+        if err and _is_auth_error_msg(err):
+            auth_failed_event.set()
+        items = _coerce_vocab_items_list(parsed)
+        return items, used_m, err
 
     workers = min(4, len(text_chunks))
     with ThreadPoolExecutor(max_workers=workers) as executor:
-        futures = [executor.submit(process_single_gemini_chunk, chunk, words_per_chunk, clean_key, models_to_try) for chunk in text_chunks]
+        futures = [executor.submit(_run_chunk, chunk) for chunk in text_chunks]
         for f in as_completed(futures):
             try:
-                items = f.result()
+                items, used_m, err = f.result()
+                if used_m and not used_model_holder:
+                    used_model_holder = used_m
+                if err and not last_error:
+                    last_error = err
                 if items:
                     for item in items:
                         if not isinstance(item, dict):
@@ -1633,36 +1670,82 @@ def extract_with_gemini(text: str, api_key: str, model: Optional[str] = DEFAULT_
                         w_clean = (item.get("word") or "").strip().lower()
                         if w_clean and is_valid_vocab_word(w_clean) and w_clean not in seen_words:
                             seen_words.add(w_clean)
+                            if item.get("meaning_vi"):
+                                item["meaning_vi"] = clean_vietnamese_text(str(item["meaning_vi"]))
                             all_extracted.append(item)
                             if len(all_extracted) >= effective_max:
-                                return all_extracted
+                                return all_extracted, used_model_holder or eff_model, None
             except Exception as e:
-                logger.warning(f"Gemini future retrieval failed: {e}")
+                logger.warning(f"AI chunk future retrieval failed: {e}")
 
-    return all_extracted if all_extracted else None
+    if all_extracted:
+        return all_extracted, used_model_holder or eff_model, None
+    return None, None, redact_secret(last_error or "AI không trích xuất được từ vựng.", eff_key)
+
+
+def extract_with_gemini(text: str, api_key: str, model: Optional[str] = DEFAULT_GEMINI_MODEL, max_words: int = 500) -> Optional[List[Dict[str, Any]]]:
+    """Sử dụng Gemini API trực tiếp trích xuất từ vựng sâu sắc theo ngữ cảnh (tương thích ngược)."""
+    items, _, _ = extract_with_ai(
+        text=text,
+        provider="gemini",
+        api_key=api_key,
+        model=model,
+        max_words=max_words,
+    )
+    return items
+
 
 def process_document_vocabulary(
     text: str,
     gemini_api_key: Optional[str] = None,
     gemini_model: Optional[str] = "gemini-2.5-flash",
-    max_words: Optional[int] = 0
+    max_words: Optional[int] = 0,
+    ai_provider: Optional[str] = None,
+    ai_model: Optional[str] = None,
+    ai_base_url: Optional[str] = None,
+    meta_out: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, Any]]:
     """
     Hàm tổng hợp trích xuất từ vựng:
     - Nếu max_words <= 0: Trích xuất TOÀN BỘ tất cả từ vựng có trong tài liệu.
-    - Nếu có Gemini API key: Tận dụng AI phân tích sâu sắc các từ học thuật, sau đó bổ sung toàn bộ từ còn lại.
+    - Nếu AI được cấu hình: Tận dụng AI phân tích sâu sắc các từ học thuật, sau đó bổ sung toàn bộ từ còn lại.
     """
     is_unlimited = (max_words is None or max_words <= 0)
     limit = 0 if is_unlimited else max(5, int(max_words))
-    api_key = gemini_api_key or os.environ.get("GEMINI_API_KEY", "")
-    
-    if api_key.strip():
+
+    eff_cfg = resolve_effective_ai_config(
+        provider=ai_provider or "gemini",
+        api_key=gemini_api_key,
+        model=ai_model or gemini_model,
+        base_url=ai_base_url,
+    )
+    if isinstance(meta_out, dict):
+        meta_out["extraction_mode"] = "offline"
+        meta_out["ai_provider"] = eff_cfg["provider"]
+        meta_out["ai_model"] = eff_cfg["model"]
+        if eff_cfg["config_error"]:
+            meta_out["ai_warning"] = redact_secret(eff_cfg["config_error"], gemini_api_key)
+
+    if eff_cfg["is_configured"]:
         ai_limit = 100 if is_unlimited else min(100, limit)
-        ai_words = extract_with_gemini(text, api_key.strip(), model=gemini_model, max_words=ai_limit)
+        ai_words, used_model, ai_err = extract_with_ai(
+            text=text,
+            provider=eff_cfg["provider"],
+            api_key=eff_cfg["api_key"],
+            model=eff_cfg["model"],
+            base_url=eff_cfg["base_url"],
+            max_words=ai_limit,
+        )
         if ai_words and len(ai_words) > 0:
+            if isinstance(meta_out, dict):
+                meta_out["extraction_mode"] = "ai"
+                meta_out["ai_provider"] = eff_cfg["provider"]
+                meta_out["ai_model"] = used_model or eff_cfg["model"]
+                meta_out.pop("ai_warning", None)
+
             if not is_unlimited and len(ai_words) >= limit:
                 return ai_words[:limit]
-            
+
             if is_unlimited:
                 builtin_all = extract_with_builtin_engine(text, max_words=0)
                 seen = set()
@@ -1679,9 +1762,128 @@ def process_document_vocabulary(
                         combined.append(w)
                 return combined
             return ai_words
-    
+
+        if isinstance(meta_out, dict) and ai_err:
+            meta_out["ai_warning"] = redact_secret(ai_err, eff_cfg["api_key"])
+
     # Mặc định dùng Builtin Engine
     return extract_with_builtin_engine(text, max_words=limit)
+
+
+def translate_smart_with_ai(
+    text: str,
+    source_lang: str,
+    target_lang: str,
+    provider: Optional[str],
+    api_key: Optional[str],
+    model: Optional[str],
+    base_url: Optional[str] = None,
+) -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str]]:
+    """
+    Dịch văn bản thông minh kèm ghi chú ngữ pháp/ngữ cảnh tiếng Việt và danh sách từ vựng trọng tâm bằng AI.
+    Trả về (result_dict, used_model, error_msg).
+    """
+    sl_label = "Vietnamese" if source_lang == "vi" else "English"
+    tl_label = "English" if target_lang == "en" else "Vietnamese"
+
+    prompt = f"""
+You are an expert bilingual English-Vietnamese translator and language teacher.
+Translate the following {sl_label} text into natural, accurate {tl_label}, provide brief learning notes in Vietnamese, and extract up to 15 key English vocabulary items from the text (or from the English translation if the input is Vietnamese).
+
+SOURCE TEXT:
+\"\"\"{text}\"\"\"
+
+Output MUST be a single valid JSON object with the exact schema:
+{{
+  "translated_text": "Accurate, natural translation in {tl_label}",
+  "notes": "1 to 3 concise sentences in Vietnamese explaining key grammar, tone, idioms, or usage nuances.",
+  "vocabulary": [
+    {{
+      "word": "english_word_or_phrase",
+      "ipa": "/.../",
+      "pos": "noun|verb|adjective|adverb|phrase|idiom",
+      "meaning_vi": "Clear Vietnamese meaning in this context",
+      "cefr_level": "A2|B1|B2|C1|C2"
+    }}
+  ]
+}}
+Return ONLY JSON without markdown commentary.
+"""
+    parsed, used_model, err = call_ai_json(
+        prompt=prompt,
+        provider=provider,
+        api_key=api_key,
+        model=model,
+        base_url=base_url,
+        timeout=20.0,
+        temperature=0.2,
+        session=get_http_session(),
+    )
+    if err or not isinstance(parsed, dict):
+        return None, used_model, err or "AI trả về dữ liệu dịch thuật không hợp lệ."
+
+    translated = str(parsed.get("translated_text") or "").strip()
+    if not translated:
+        return None, used_model, "AI trả về bản dịch rỗng."
+    if target_lang == "vi":
+        translated = clean_vietnamese_text(translated)
+
+    notes = clean_vietnamese_text(str(parsed.get("notes") or "").strip())
+
+    raw_vocab = parsed.get("vocabulary") if isinstance(parsed.get("vocabulary"), list) else []
+    enriched_vocab: List[Dict[str, Any]] = []
+    seen: Set[str] = set()
+
+    try:
+        from app.offline_full_dict import lookup_full_dict
+    except Exception:
+        lookup_full_dict = None
+
+    for item in raw_vocab:
+        if not isinstance(item, dict):
+            continue
+        w = str(item.get("word") or "").strip()
+        if not w:
+            continue
+        wl = w.lower()
+        if wl in seen:
+            continue
+        seen.add(wl)
+
+        ipa = str(item.get("ipa") or "").strip()
+        if not ipa or ipa == f"/{wl}/" or ipa == f"/{w}/":
+            b_entry = BUILTIN_VOCAB_DB.get(wl)
+            if b_entry and b_entry.get("ipa") and b_entry["ipa"] != f"/{wl}/":
+                ipa = b_entry["ipa"]
+            elif lookup_full_dict:
+                try:
+                    d_entry = lookup_full_dict(wl)
+                    if d_entry and d_entry.get("ipa") and d_entry["ipa"] != f"/{wl}/":
+                        ipa = d_entry["ipa"]
+                except Exception:
+                    pass
+
+        pos = normalize_pos(str(item.get("pos") or "")) or infer_pos(wl)
+        meaning_vi = clean_vietnamese_text(str(item.get("meaning_vi") or "").strip())
+        cefr = str(item.get("cefr_level") or "B1").strip().upper()
+        if cefr not in {"A1", "A2", "B1", "B2", "C1", "C2"}:
+            cefr = "B1" if len(wl) <= 5 else "B2"
+
+        enriched_vocab.append({
+            "word": w,
+            "ipa": ipa,
+            "pos": pos,
+            "meaning_vi": meaning_vi,
+            "cefr_level": cefr,
+        })
+        if len(enriched_vocab) >= 15:
+            break
+
+    return {
+        "translated_text": translated,
+        "notes": notes,
+        "vocabulary": enriched_vocab,
+    }, used_model, None
 
 
 # ====================================================================
@@ -3772,14 +3974,17 @@ def fetch_thesaurus(
     word: str,
     gemini_api_key: Optional[str] = None,
     gemini_model: Optional[str] = "gemini-2.5-flash",
-    context: Optional[str] = None
+    context: Optional[str] = None,
+    ai_provider: Optional[str] = None,
+    ai_model: Optional[str] = None,
+    ai_base_url: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Tra cứu Từ điển Đa chiều & Từ đồng nghĩa/Trái nghĩa (Smart Thesaurus):
     - Dịch nghĩa tiếng Việt, IPA, loại từ (POS), CEFR level, câu ví dụ ngữ cảnh song ngữ.
     - Cung cấp danh sách phong phú các Từ đồng nghĩa (Synonyms) kèm bản dịch tiếng Việt.
     - Cung cấp danh sách phong phú các Từ trái nghĩa (Antonyms) kèm bản dịch tiếng Việt.
-    - Tự động kết hợp Datamuse API, Google GTX translation, Builtin Vocab DB và Gemini AI.
+    - Tự động kết hợp Datamuse API, Google GTX translation, Builtin Vocab DB và AI đa nhà cung cấp.
     """
     clean_word = (word or "").strip().lower()
     if not clean_word:
@@ -3792,14 +3997,26 @@ def fetch_thesaurus(
             "example_sentence": "",
             "example_vi": "",
             "synonyms": [],
-            "antonyms": []
+            "antonyms": [],
+            "engine": "offline",
         }
 
-    # BỘ TĂNG TỐC: Kiểm tra cache trước — nếu đã tra từ này rồi thì trả về tức thời (~0ms)
-    cache_key = f"{clean_word}:{context or ''}"
+    eff_cfg = resolve_effective_ai_config(
+        provider=ai_provider or "gemini",
+        api_key=gemini_api_key,
+        model=ai_model or gemini_model,
+        base_url=ai_base_url,
+    )
+    eff_provider = eff_cfg["provider"]
+    eff_model = eff_cfg["model"]
+    eff_configured = eff_cfg["is_configured"]
+
+    # BỘ TĂNG TỐC: Kiểm tra cache trước — tách biệt cache AI theo provider:model với cache offline
+    cache_mode = f"ai:{eff_provider}:{eff_model}" if eff_configured else "offline"
+    cache_key = f"{clean_word}:{context or ''}:{cache_mode}"
     cached = _get_cached_thesaurus(cache_key)
     if cached:
-        logger.debug(f"Thesaurus cache HIT: {clean_word}")
+        logger.debug(f"Thesaurus cache HIT: {clean_word} ({cache_mode})")
         return cached
 
     # Kiểm tra thành ngữ trong IDIOMS_MAP
@@ -3813,7 +4030,8 @@ def fetch_thesaurus(
             "example_sentence": f"She used the expression '{clean_word}' during our meeting.",
             "example_vi": f"Cô ấy đã dùng thành ngữ '{clean_word}' ({IDIOMS_MAP[clean_word]}) trong cuộc họp.",
             "synonyms": [],
-            "antonyms": []
+            "antonyms": [],
+            "engine": "offline",
         }
         _set_cached_thesaurus(cache_key, res)
         return res
@@ -3852,18 +4070,19 @@ def fetch_thesaurus(
     if not default_pos:
         default_pos = infer_pos(clean_word)
 
-    # 1. Thử gọi Gemini AI nếu có API Key
-    clean_key = (gemini_api_key or os.environ.get("GEMINI_API_KEY", "")).strip().strip("'\"")
+    # 1. Thử gọi AI nếu được cấu hình (không bỏ qua AI khi client cung cấp API Key / custom URL)
     ai_result = None
+    ai_used_model: Optional[str] = None
 
     curated_syn_count = len(CURATED_SYNONYMS.get(clean_word, [])) + len(_REVERSE_SYNONYM_INDEX.get(clean_word, []))
     curated_ant_count = len(CURATED_ANTONYMS.get(clean_word, [])) + len(_REVERSE_ANTONYM_INDEX.get(clean_word, []))
-    skip_gemini = (not context) and (curated_syn_count >= 6 and curated_ant_count >= 4)
+    has_explicit_client_ai = bool(
+        eff_cfg["key_source"] == "client" or (eff_provider == "custom" and eff_configured)
+    )
+    skip_ai = (not has_explicit_client_ai) and (not context) and (curated_syn_count >= 6 and curated_ant_count >= 4)
 
-    if clean_key and not skip_gemini:
+    if eff_configured and not skip_ai:
         try:
-            models_to_try = _resolve_gemini_models(gemini_model, max_models=3)
-
             context_instruction = ""
             if context:
                 context_instruction = f"""\nIMPORTANT: The word \"{clean_word}\" is used in this specific context: \"{context}\"
@@ -3901,55 +4120,45 @@ Output MUST be valid JSON with the exact following schema:
 }}
 Return ONLY JSON without markdown commentary.
 """
-            payload = {
-                "contents": [{"parts": [{"text": prompt}]}],
-                "generationConfig": {
-                    "temperature": 0.2,
-                    "responseMimeType": "application/json"
-                }
-            }
-            headers = {
-                "Content-Type": "application/json",
-                "x-goog-api-key": clean_key
-            }
-            for model_name in models_to_try:
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
-                try:
-                    res = get_http_session().post(url, headers=headers, json=payload, timeout=2.5)
-                    if res.status_code == 200:
-                        data = res.json()
-                        raw_text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
-                        raw_text = re.sub(r"^```json\s*", "", raw_text)
-                        raw_text = re.sub(r"^```\s*", "", raw_text)
-                        raw_text = re.sub(r"\s*```$", "", raw_text)
-                        parsed = json.loads(raw_text)
-                        if isinstance(parsed, dict) and parsed.get("word"):
-                            parsed["meaning_vi"] = clean_vietnamese_text(parsed.get("meaning_vi") or "")
-                            parsed["example_vi"] = clean_vietnamese_text(parsed.get("example_vi") or "")
-                            syns = []
-                            for item in (parsed.get("synonyms") or []):
-                                if isinstance(item, dict) and item.get("word"):
-                                    item["meaning_vi"] = clean_vietnamese_text(item.get("meaning_vi") or "")
-                                    syns.append(item)
-                            ants = []
-                            for item in (parsed.get("antonyms") or []):
-                                if isinstance(item, dict) and item.get("word"):
-                                    item["meaning_vi"] = clean_vietnamese_text(item.get("meaning_vi") or "")
-                                    ants.append(item)
-                            parsed["synonyms"] = syns
-                            parsed["antonyms"] = ants
-                            
-                            # Nếu Gemini trả về đầy đủ (> 5 synonyms), trả về kết quả
-                            if len(syns) >= 6 and len(ants) >= 2 and parsed.get("meaning_vi"):
-                                _set_cached_thesaurus(cache_key, parsed)
-                                return parsed
-                            ai_result = parsed
-                            break
-                except Exception as e:
-                    logger.debug(f"Gemini model {model_name} failed: {e}")
-                    continue
+            parsed, used_model, ai_err = call_ai_json(
+                prompt=prompt,
+                provider=eff_provider,
+                api_key=eff_cfg["api_key"],
+                model=eff_model,
+                base_url=eff_cfg["base_url"],
+                timeout=10.0,
+                temperature=0.2,
+                session=get_http_session(),
+            )
+            if isinstance(parsed, dict) and parsed.get("word"):
+                parsed["meaning_vi"] = clean_vietnamese_text(parsed.get("meaning_vi") or "")
+                parsed["example_vi"] = clean_vietnamese_text(parsed.get("example_vi") or "")
+                syns = []
+                for item in (parsed.get("synonyms") or []):
+                    if isinstance(item, dict) and item.get("word"):
+                        item["meaning_vi"] = clean_vietnamese_text(item.get("meaning_vi") or "")
+                        syns.append(item)
+                ants = []
+                for item in (parsed.get("antonyms") or []):
+                    if isinstance(item, dict) and item.get("word"):
+                        item["meaning_vi"] = clean_vietnamese_text(item.get("meaning_vi") or "")
+                        ants.append(item)
+                parsed["synonyms"] = syns
+                parsed["antonyms"] = ants
+                ai_used_model = used_model or eff_model
+
+                # Nếu AI trả về đầy đủ (> 5 synonyms), trả về kết quả ngay kèm metadata engine
+                if len(syns) >= 6 and len(ants) >= 2 and parsed.get("meaning_vi"):
+                    parsed["engine"] = "ai"
+                    parsed["ai_provider"] = eff_provider
+                    parsed["ai_model"] = ai_used_model
+                    _set_cached_thesaurus(cache_key, parsed)
+                    return parsed
+                ai_result = parsed
+            elif ai_err:
+                logger.debug(f"AI thesaurus lookup ({eff_provider}) failed: {ai_err}")
         except Exception as e:
-            logger.debug(f"Gemini thesaurus lookup failed: {e}")
+            logger.debug(f"AI thesaurus lookup failed: {e}")
 
     # 2. Bộ máy Tra cứu Đa chiều Cực nhanh (Datamuse + Builtin DB + Curated Sets + Batch GTX)
     default_level = builtin_info.get("level", (ai_result or {}).get("cefr_level", ""))
@@ -4377,7 +4586,8 @@ Return ONLY JSON without markdown commentary.
             "example_sentence": "",
             "example_vi": "",
             "synonyms": [],
-            "antonyms": []
+            "antonyms": [],
+            "engine": "offline",
         }
         _set_cached_thesaurus(cache_key, not_found_res)
         return not_found_res
@@ -4576,8 +4786,12 @@ Return ONLY JSON without markdown commentary.
         "example_sentence": example_en,
         "example_vi": example_vi,
         "synonyms": formatted_synonyms,
-        "antonyms": formatted_antonyms
+        "antonyms": formatted_antonyms,
+        "engine": "ai" if ai_result else "offline",
     }
+    if ai_result:
+        final_result["ai_provider"] = eff_provider
+        final_result["ai_model"] = ai_used_model or eff_model
     # Lưu vào cache để lần tra sau tức thời
     _set_cached_thesaurus(cache_key, final_result)
     return final_result

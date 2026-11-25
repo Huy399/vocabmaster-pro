@@ -37,7 +37,20 @@ from app.parsers import (
 from fastapi.middleware.gzip import GZipMiddleware
 from app.vocab_engine import (
     process_document_vocabulary, clean_vietnamese_text, generate_smart_distractors,
-    fetch_thesaurus, get_http_session
+    fetch_thesaurus, get_http_session, translate_smart_with_ai
+)
+from app.ai_client import (
+    AI_PROVIDERS,
+    ALLOWED_GEMINI_MODELS,
+    LEGACY_GEMINI_MODEL_ALIASES,
+    normalize_provider,
+    normalize_model,
+    sanitize_api_key,
+    validate_base_url,
+    resolve_effective_ai_config,
+    test_ai_connection,
+    get_providers_metadata,
+    redact_secret,
 )
 
 # Bản đồ thành ngữ tiếng Anh phổ biến kèm bản dịch tiếng Việt chuẩn xác
@@ -142,25 +155,39 @@ async def smart_cache_middleware(request, call_next):
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
 os.makedirs(STATIC_DIR, exist_ok=True)
 
-ALLOWED_GEMINI_MODELS = {
-    "gemini-2.5-flash",
-    "gemini-2.5-pro",
-    "gemini-2.0-flash",
-    "gemini-1.5-flash",
-    "gemini-1.5-pro",
-}
-LEGACY_GEMINI_MODEL_ALIASES = {
-    "gemini-3.6-flash": "gemini-2.5-flash",
-    "gemini-3.7-flash": "gemini-2.5-flash",
-    "gemini-3.8-flash": "gemini-2.5-flash",
-}
-
-
 def _normalize_gemini_model(model: Optional[str]) -> str:
-    """Normalize Gemini model name, mapping legacy 3.x aliases to gemini-2.5-flash."""
-    m = (model or "").strip()
-    m = LEGACY_GEMINI_MODEL_ALIASES.get(m, m)
-    return m if m in ALLOWED_GEMINI_MODELS else "gemini-2.5-flash"
+    """Normalize Gemini model name, delegating to app.ai_client.normalize_model."""
+    return normalize_model("gemini", model)
+
+
+def _extract_ai_request_config(
+    x_ai_api_key: Optional[str] = None,
+    x_gemini_api_key: Optional[str] = None,
+    x_ai_provider: Optional[str] = None,
+    x_ai_model: Optional[str] = None,
+    x_ai_base_url: Optional[str] = None,
+    param_provider: Optional[str] = None,
+    param_api_key: Optional[str] = None,
+    param_model: Optional[str] = None,
+    param_base_url: Optional[str] = None,
+) -> tuple[str, Optional[str], str, Optional[str]]:
+    """
+    Resolve (provider, api_key, model, base_url) prioritizing AI HTTP headers
+    with fallback to form/query/body parameters.
+    """
+    eff_provider = normalize_provider(x_ai_provider or param_provider or "gemini")
+    if x_ai_api_key is not None and str(x_ai_api_key).strip() != "":
+        raw_key = x_ai_api_key
+    elif eff_provider == "gemini" and x_gemini_api_key is not None and str(x_gemini_api_key).strip() != "":
+        raw_key = x_gemini_api_key
+    elif param_api_key is not None and str(param_api_key).strip() != "":
+        raw_key = param_api_key
+    else:
+        raw_key = x_gemini_api_key
+
+    eff_model = normalize_model(eff_provider, x_ai_model or param_model)
+    raw_base_url = x_ai_base_url if (x_ai_base_url is not None and str(x_ai_base_url).strip() != "") else param_base_url
+    return eff_provider, raw_key, eff_model, raw_base_url
 
 
 def _require_admin_key(x_admin_key: Optional[str]) -> None:
@@ -240,13 +267,32 @@ class ManualWordPayload(BaseModel):
     cefr_level: Optional[str] = "B1"
 
 class GeminiKeyPayload(BaseModel):
-    api_key: str
+    api_key: Optional[str] = ""
     model: Optional[str] = "gemini-2.5-flash"
+    provider: Optional[str] = "gemini"
+    base_url: Optional[str] = None
+
+
+class AIKeyTestPayload(BaseModel):
+    provider: str = "gemini"
+    api_key: Optional[str] = ""
+    model: Optional[str] = None
+    base_url: Optional[str] = None
+
 
 class SmartTranslatePayload(BaseModel):
     text: str
     source_lang: Optional[str] = "en"
     target_lang: Optional[str] = "vi"
+    provider: Optional[str] = None
+    model: Optional[str] = None
+    base_url: Optional[str] = None
+
+
+@app.get("/api/ai/providers")
+def api_get_ai_providers():
+    """Trả về metadata các nhà cung cấp AI và trạng thái server key (chỉ boolean)."""
+    return get_providers_metadata()
 
 @app.get("/api/health")
 def api_health():
@@ -264,11 +310,27 @@ async def upload_document(
     file: UploadFile = File(...),
     gemini_api_key: Optional[str] = Form(None),
     gemini_model: Optional[str] = Form("gemini-2.5-flash"),
+    ai_provider: Optional[str] = Form(None),
+    ai_model: Optional[str] = Form(None),
+    ai_base_url: Optional[str] = Form(None),
     max_words: Optional[str] = Form("all"),
-    x_gemini_api_key: Optional[str] = Header(None, alias="X-Gemini-API-Key")
+    x_gemini_api_key: Optional[str] = Header(None, alias="X-Gemini-API-Key"),
+    x_ai_api_key: Optional[str] = Header(None, alias="X-AI-API-Key"),
+    x_ai_provider: Optional[str] = Header(None, alias="X-AI-Provider"),
+    x_ai_model: Optional[str] = Header(None, alias="X-AI-Model"),
+    x_ai_base_url: Optional[str] = Header(None, alias="X-AI-Base-URL"),
 ):
-    effective_key = x_gemini_api_key or gemini_api_key
-    effective_model = _normalize_gemini_model(gemini_model)
+    eff_provider, effective_key, effective_model, effective_base_url = _extract_ai_request_config(
+        x_ai_api_key=x_ai_api_key,
+        x_gemini_api_key=x_gemini_api_key,
+        x_ai_provider=x_ai_provider,
+        x_ai_model=x_ai_model,
+        x_ai_base_url=x_ai_base_url,
+        param_provider=ai_provider,
+        param_api_key=gemini_api_key,
+        param_model=ai_model or gemini_model,
+        param_base_url=ai_base_url,
+    )
     # Chống Path Traversal: chuẩn hóa tên tệp chỉ lấy phần tên cơ sở
     raw_filename = file.filename or "unknown"
     base_name = os.path.basename(raw_filename.replace("\\", "/")) or "unknown"
@@ -332,23 +394,34 @@ async def upload_document(
             except ValueError:
                 limit = 0
 
+        meta_out: Dict[str, Any] = {}
         extracted = process_document_vocabulary(
             text=cleaned,
             gemini_api_key=effective_key,
             gemini_model=effective_model,
-            max_words=limit
+            max_words=limit,
+            ai_provider=eff_provider,
+            ai_model=effective_model,
+            ai_base_url=effective_base_url,
+            meta_out=meta_out,
         )
 
         saved_words = save_words(doc_id, extracted)
 
-        return {
+        resp_payload: Dict[str, Any] = {
             "success": True,
             "document_id": doc_id,
             "filename": filename,
             "word_count": word_count,
             "extracted_count": len(saved_words),
-            "words": saved_words
+            "words": saved_words,
+            "extraction_mode": meta_out.get("extraction_mode", "offline"),
+            "ai_provider": meta_out.get("ai_provider", eff_provider),
+            "ai_model": meta_out.get("ai_model", effective_model),
         }
+        if meta_out.get("ai_warning"):
+            resp_payload["ai_warning"] = redact_secret(str(meta_out["ai_warning"]), effective_key)
+        return resp_payload
 
     return await run_in_threadpool(_sync_process_upload)
 
@@ -796,11 +869,19 @@ def api_translate_word(
     return result
 
 @app.post("/api/translate-smart")
-def api_translate_smart(payload: SmartTranslatePayload):
+def api_translate_smart(
+    payload: SmartTranslatePayload,
+    x_gemini_api_key: Optional[str] = Header(None, alias="X-Gemini-API-Key"),
+    x_ai_api_key: Optional[str] = Header(None, alias="X-AI-API-Key"),
+    x_ai_provider: Optional[str] = Header(None, alias="X-AI-Provider"),
+    x_ai_model: Optional[str] = Header(None, alias="X-AI-Model"),
+    x_ai_base_url: Optional[str] = Header(None, alias="X-AI-Base-URL"),
+):
     """
     Endpoint Dịch thuật Thông minh & Phân tích Đoạn văn AI:
-    - Nhận: { text, source_lang, target_lang }
-    - Trả về: Bản dịch hoàn chỉnh + Danh sách từ vựng trọng tâm kèm IPA, POS, nghĩa tiếng Việt từ 108K Dict.
+    - Nhận: { text, source_lang, target_lang, provider?, model?, base_url? } + AI headers.
+    - Nếu AI được cấu hình: dịch sâu kèm ghi chú ngữ pháp/ngữ cảnh và trích xuất từ vựng.
+    - Fallback: Bản dịch đa tầng GTX + Danh sách từ vựng từ 108K Dict.
     """
     raw_text = sanitize_input_text(payload.text or "", strip_tags=True)
     if not raw_text:
@@ -835,11 +916,77 @@ def api_translate_smart(payload: SmartTranslatePayload):
     # Kiểm tra thành ngữ tiếng Anh trước
     cleaned_lower = raw_text.strip().lower()
     matched_idiom = IDIOMS_MAP.get(cleaned_lower)
+    matched_idiom_key = cleaned_lower if matched_idiom else None
     if not matched_idiom:
         for idiom_phrase, vi_trans in IDIOMS_MAP.items():
             if idiom_phrase in cleaned_lower:
                 matched_idiom = vi_trans
+                matched_idiom_key = idiom_phrase
                 break
+
+    eff_provider, raw_key, eff_model, eff_base_url = _extract_ai_request_config(
+        x_ai_api_key=x_ai_api_key,
+        x_gemini_api_key=x_gemini_api_key,
+        x_ai_provider=x_ai_provider,
+        x_ai_model=x_ai_model,
+        x_ai_base_url=x_ai_base_url,
+        param_provider=payload.provider,
+        param_api_key=None,
+        param_model=payload.model,
+        param_base_url=payload.base_url,
+    )
+    eff_cfg = resolve_effective_ai_config(
+        provider=eff_provider,
+        api_key=raw_key,
+        model=eff_model,
+        base_url=eff_base_url,
+    )
+
+    ai_warning: Optional[str] = None
+    user_supplied_ai = bool(
+        (raw_key and str(raw_key).strip())
+        or (eff_provider == "custom" and eff_base_url and str(eff_base_url).strip())
+    )
+    if eff_cfg["config_error"] and user_supplied_ai:
+        ai_warning = redact_secret(eff_cfg["config_error"], raw_key)
+
+    if eff_cfg["is_configured"] and cleaned_lower not in IDIOMS_MAP:
+        ai_res, used_model, ai_err = translate_smart_with_ai(
+            text=raw_text,
+            source_lang=sl,
+            target_lang=tl,
+            provider=eff_cfg["provider"],
+            api_key=eff_cfg["api_key"],
+            model=eff_cfg["model"],
+            base_url=eff_cfg["base_url"],
+        )
+        if ai_res and ai_res.get("translated_text"):
+            vocab_items = list(ai_res.get("vocabulary") or [])
+            if matched_idiom and matched_idiom_key:
+                existing_words = {str(v.get("word") or "").strip().lower() for v in vocab_items}
+                if matched_idiom_key not in existing_words:
+                    vocab_items.insert(0, {
+                        "word": matched_idiom_key,
+                        "ipa": "",
+                        "pos": "idiom",
+                        "meaning_vi": matched_idiom,
+                        "cefr_level": "B2",
+                    })
+            return {
+                "success": True,
+                "original_text": raw_text,
+                "translated_text": ai_res["translated_text"],
+                "notes": ai_res.get("notes", ""),
+                "source_lang": sl,
+                "target_lang": tl,
+                "vocabulary": vocab_items,
+                "word_count": len(raw_text.split()),
+                "engine": "ai",
+                "ai_provider": eff_cfg["provider"],
+                "ai_model": used_model or eff_cfg["model"],
+            }
+        elif ai_err and user_supplied_ai:
+            ai_warning = redact_secret(ai_err, raw_key)
 
     if cleaned_lower in IDIOMS_MAP:
         translated_text = IDIOMS_MAP[cleaned_lower]
@@ -921,15 +1068,20 @@ def api_translate_smart(payload: SmartTranslatePayload):
                         "cefr_level": "B1" if len(w) <= 5 else "B2"
                     })
 
-    return {
+    resp_data: Dict[str, Any] = {
         "success": True,
         "original_text": raw_text,
         "translated_text": translated_text,
+        "notes": "",
         "source_lang": sl,
         "target_lang": tl,
         "vocabulary": vocab_list,
-        "word_count": len(raw_text.split())
+        "word_count": len(raw_text.split()),
+        "engine": "offline",
     }
+    if ai_warning:
+        resp_data["ai_warning"] = ai_warning
+    return resp_data
 
 @app.get("/api/thesaurus")
 def api_thesaurus(
@@ -937,7 +1089,14 @@ def api_thesaurus(
     context: Optional[str] = None,
     gemini_api_key: Optional[str] = None,
     gemini_model: Optional[str] = "gemini-2.5-flash",
-    x_gemini_api_key: Optional[str] = Header(None, alias="X-Gemini-API-Key")
+    ai_provider: Optional[str] = None,
+    ai_model: Optional[str] = None,
+    ai_base_url: Optional[str] = None,
+    x_gemini_api_key: Optional[str] = Header(None, alias="X-Gemini-API-Key"),
+    x_ai_api_key: Optional[str] = Header(None, alias="X-AI-API-Key"),
+    x_ai_provider: Optional[str] = Header(None, alias="X-AI-Provider"),
+    x_ai_model: Optional[str] = Header(None, alias="X-AI-Model"),
+    x_ai_base_url: Optional[str] = Header(None, alias="X-AI-Base-URL"),
 ):
     """API Tra cứu Từ điển Đa chiều, Từ đồng nghĩa & Trái nghĩa kèm nghĩa Tiếng Việt."""
     raw_input = (word or "").strip()
@@ -958,10 +1117,27 @@ def api_thesaurus(
     if not re.match(r"^[a-zA-Z\s\-']+$", clean_word):
         raise HTTPException(status_code=400, detail="Từ tra cứu chỉ được chứa chữ cái tiếng Anh, khoảng trắng, dấu gạch ngang hoặc dấu nháy đơn")
 
-    effective_key = x_gemini_api_key or gemini_api_key
-    effective_model = _normalize_gemini_model(gemini_model)
+    eff_provider, effective_key, effective_model, effective_base_url = _extract_ai_request_config(
+        x_ai_api_key=x_ai_api_key,
+        x_gemini_api_key=x_gemini_api_key,
+        x_ai_provider=x_ai_provider,
+        x_ai_model=x_ai_model,
+        x_ai_base_url=x_ai_base_url,
+        param_provider=ai_provider,
+        param_api_key=gemini_api_key,
+        param_model=ai_model or gemini_model,
+        param_base_url=ai_base_url,
+    )
     clean_context = (context or "").strip()[:300]  # Giới hạn ngữ cảnh tối đa 300 ký tự
-    result = fetch_thesaurus(clean_word, gemini_api_key=effective_key, gemini_model=effective_model, context=clean_context if clean_context else None)
+    result = fetch_thesaurus(
+        clean_word,
+        gemini_api_key=effective_key,
+        gemini_model=effective_model,
+        context=clean_context if clean_context else None,
+        ai_provider=eff_provider,
+        ai_model=effective_model,
+        ai_base_url=effective_base_url,
+    )
 
     # Kiểm tra trạng thái đã lưu với cơ chế try-except an toàn
     saved_status_map = {}
@@ -1081,64 +1257,66 @@ def api_text_to_speech(text: str, lang: str = "en"):
 
     raise HTTPException(status_code=502, detail="TTS service unavailable")
 
+@app.post("/api/test-ai-key")
+def test_ai_key(
+    payload: Optional[AIKeyTestPayload] = None,
+    x_gemini_api_key: Optional[str] = Header(None, alias="X-Gemini-API-Key"),
+    x_ai_api_key: Optional[str] = Header(None, alias="X-AI-API-Key"),
+    x_ai_provider: Optional[str] = Header(None, alias="X-AI-Provider"),
+    x_ai_model: Optional[str] = Header(None, alias="X-AI-Model"),
+    x_ai_base_url: Optional[str] = Header(None, alias="X-AI-Base-URL"),
+):
+    eff_provider, raw_key, eff_model, eff_base_url = _extract_ai_request_config(
+        x_ai_api_key=x_ai_api_key,
+        x_gemini_api_key=x_gemini_api_key,
+        x_ai_provider=x_ai_provider,
+        x_ai_model=x_ai_model,
+        x_ai_base_url=x_ai_base_url,
+        param_provider=payload.provider if payload else None,
+        param_api_key=payload.api_key if payload else None,
+        param_model=payload.model if payload else None,
+        param_base_url=payload.base_url if payload else None,
+    )
+    result = test_ai_connection(
+        provider=eff_provider,
+        api_key=raw_key,
+        model=eff_model,
+        base_url=eff_base_url,
+        session=get_http_session(),
+    )
+    result["message"] = redact_secret(result.get("message", ""), raw_key)
+    return result
+
+
 @app.post("/api/test-gemini-key")
 def test_gemini_key(
-    payload: GeminiKeyPayload,
-    x_gemini_api_key: Optional[str] = Header(None, alias="X-Gemini-API-Key")
+    payload: Optional[GeminiKeyPayload] = None,
+    x_gemini_api_key: Optional[str] = Header(None, alias="X-Gemini-API-Key"),
+    x_ai_api_key: Optional[str] = Header(None, alias="X-AI-API-Key"),
+    x_ai_provider: Optional[str] = Header(None, alias="X-AI-Provider"),
+    x_ai_model: Optional[str] = Header(None, alias="X-AI-Model"),
+    x_ai_base_url: Optional[str] = Header(None, alias="X-AI-Base-URL"),
 ):
-    clean_key = (x_gemini_api_key or payload.api_key).strip().strip("'\"")
-    if not clean_key:
-        return {"valid": False, "message": "Vui lòng nhập API Key để kiểm tra."}
-
-    pref_model = _normalize_gemini_model(payload.model)
-
-    models = [pref_model]
-    for m in ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]:
-        if m not in models:
-            models.append(m)
-
-    body = {
-        "contents": [{"parts": [{"text": "Reply with 'OK'"}]}]
-    }
-    headers = {
-        "Content-Type": "application/json",
-        "x-goog-api-key": clean_key
-    }
-
-    last_error = ""
-    for model in models:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-        try:
-            resp = get_http_session().post(url, headers=headers, json=body, timeout=10)
-            if resp.status_code == 200:
-                return {
-                    "valid": True,
-                    "model": model,
-                    "message": f"Gemini API Key hợp lệ và hoạt động tốt (Model: {model})!"
-                }
-
-            if resp.status_code == 400:
-                return {
-                    "valid": False,
-                    "message": "API Key không hợp lệ. Vui lòng kiểm tra lại mã khóa từ Google AI Studio (thường bắt đầu bằng AIzaSy...)."
-                }
-            elif resp.status_code == 403:
-                return {
-                    "valid": False,
-                    "message": "API Key bị từ chối (403). Hãy đảm bảo bạn đã bật Generative Language API trên dự án Google Cloud."
-                }
-            elif resp.status_code == 429:
-                return {
-                    "valid": False,
-                    "message": "API Key đã vượt hạn mức miễn phí (429 Quota Exceeded). Vui lòng thử lại sau hoặc dùng key khác."
-                }
-            last_error = f"Mã lỗi {resp.status_code}"
-        except Exception as e:
-            last_error = f"Lỗi kết nối mạng: {str(e)}"
-
-    if last_error and clean_key and clean_key in last_error:
-        last_error = last_error.replace(clean_key, "[REDACTED_API_KEY]")
-    return {"valid": False, "message": last_error or "Không thể kết nối đến Google Gemini"}
+    eff_provider, raw_key, eff_model, eff_base_url = _extract_ai_request_config(
+        x_ai_api_key=x_ai_api_key,
+        x_gemini_api_key=x_gemini_api_key,
+        x_ai_provider=x_ai_provider,
+        x_ai_model=x_ai_model,
+        x_ai_base_url=x_ai_base_url,
+        param_provider=(payload.provider if payload else None) or "gemini",
+        param_api_key=payload.api_key if payload else None,
+        param_model=payload.model if payload else None,
+        param_base_url=payload.base_url if payload else None,
+    )
+    result = test_ai_connection(
+        provider=eff_provider,
+        api_key=raw_key,
+        model=eff_model,
+        base_url=eff_base_url,
+        session=get_http_session(),
+    )
+    result["message"] = redact_secret(result.get("message", ""), raw_key)
+    return result
 
 @app.post("/api/upload-background")
 async def api_upload_background(file: UploadFile = File(...)):

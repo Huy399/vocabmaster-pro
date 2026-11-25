@@ -9,7 +9,7 @@ Hệ thống Web Application hoàn chỉnh giúp tự động hóa quá trình h
 ### 1. Cơ chế trích xuất từ vựng kép (Hybrid Extraction) & Nhập/Xuất dữ liệu
 * **Chế độ Offline Smart NLP (Mặc định)**: Tự động quét và trích xuất từ vựng từ file PDF, DOCX, TXT với từ điển Anh–Việt tích hợp (`app/dict_av.db`, `app/offline_dict.json`), tìm câu ngữ cảnh thực tế, lọc stop words và gắn phiên âm IPA + cấp độ CEFR. Hoạt động 100% không cần API key.
 * **Nhập CSV & Xuất Anki**: Hỗ trợ nhập danh sách từ vựng trực tiếp từ file `.csv` và xuất kho từ vựng ra file CSV tương thích Anki.
-* **Chế độ Gemini AI (Tùy chọn)**: Nhập `Gemini API Key` trong phần Cài đặt trên giao diện web (mặc định dùng `gemini-2.5-flash`) để AI phân tích ngữ cảnh chuyên sâu và bóc tách từ vựng học thuật.
+* **Chế độ AI Đa Nhà Cung Cấp (Tùy chọn)**: Hỗ trợ **Google Gemini**, **OpenAI**, **Groq**, **OpenRouter**, **DeepSeek** và **Custom / Local (Ollama, LM Studio)** trong mục **Cài đặt** trên giao diện web (chọn nhà cung cấp, chọn/nhập model, nhập API Key hoặc Base URL, kiểm tra kết nối trực tiếp; khóa API chỉ lưu cục bộ trong `localStorage` của trình duyệt) để phân tích ngữ cảnh chuyên sâu và bóc tách từ vựng học thuật.
 
 ### 2. Chín (9) tab học tập & công cụ tích hợp
 1. 📇 **1. Flashcards 3D**:
@@ -27,7 +27,7 @@ Hệ thống Web Application hoàn chỉnh giúp tự động hóa quá trình h
 6. 🔀 **6. Đồng & Trái nghĩa (Thesaurus)**:
    * Tra cứu từ đồng nghĩa, trái nghĩa, phân tích sắc thái và dịch đa chiều.
 7. 🌐 **7. Dịch thuật & Phân tích AI (Smart AI Translator)**:
-   * Dịch câu/đoạn văn Anh–Việt thông minh kèm bóc tách từ vựng quan trọng để lưu thẳng vào kho học (hỗ trợ cả Offline & Gemini AI).
+   * Dịch câu/đoạn văn Anh–Việt thông minh kèm bóc tách từ vựng quan trọng để lưu thẳng vào kho học (hỗ trợ cả Offline & AI đa nhà cung cấp).
 8. 📖 **8. Đọc tương tác (Interactive Document Reader)**:
    * Hiển thị nội dung tài liệu đã tải lên; click vào bất kỳ từ nào để tra nghĩa, nghe phát âm và bấm thêm vào danh sách học.
 9. 📚 **9. Kho từ vựng & Quản lý (Manage & Anki)**:
