@@ -4877,3 +4877,270 @@ Return ONLY JSON without markdown commentary.
     _set_cached_thesaurus(cache_key, final_result)
     return final_result
 
+
+# ======================= TÌM KIẾM TỪ VỰNG THEO CHỦ ĐỀ (HYBRID FTS5 + DATAMUSE) =======================
+_TOPIC_SEARCH_CACHE: OrderedDict = OrderedDict()
+_TOPIC_CACHE_LOCK = threading.Lock()
+_TOPIC_CACHE_MAX = 300
+_TOPIC_CACHE_TTL = 3600
+
+
+def _translate_vi_to_en_topic(vi_text: str) -> str:
+    """Dịch nhanh chủ đề tiếng Việt sang từ khóa tiếng Anh để mở rộng ngữ nghĩa."""
+    try:
+        r = get_http_session().get(
+            "https://translate.googleapis.com/translate_a/single",
+            params={"client": "gtx", "sl": "vi", "tl": "en", "dt": "t", "q": vi_text},
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=1.5,
+        )
+        if r.status_code == 200:
+            data = r.json()
+            en = "".join(item[0] for item in (data[0] or []) if item and item[0]).strip().lower()
+            en = re.sub(r"[^a-zA-Z\s\-]", "", en).strip()
+            if en and len(en) >= 2:
+                return en
+    except Exception as e:
+        logger.debug(f"Topic vi->en translate failed: {e}")
+    return ""
+
+
+def search_topic_vocabulary(
+    query: str,
+    pos: str = "",
+    cefr_only: bool = False,
+    limit: int = 40,
+) -> Dict[str, Any]:
+    """
+    Tìm kiếm từ vựng theo chủ đề tự do (Anh/Việt) từ kho 208.867 từ SQLite FTS5
+    kết hợp mở rộng ngữ nghĩa miễn phí từ Datamuse và ưu tiên từ thông dụng CEFR.
+    """
+    from app.offline_full_dict import (
+        TOPIC_DOMAIN_MAP,
+        VN_CHAR_REGEX,
+        lookup_full_dict,
+        lookup_full_dict_bulk,
+        lookup_va_to_en,
+        search_av_fts_by_terms,
+    )
+
+    q = " ".join((query or "").strip().split())[:100]
+    pos_filter = normalize_pos(pos) if (pos or "").strip() else ""
+    if pos_filter == "vocabulary":
+        pos_filter = ""
+    safe_limit = max(1, min(int(limit or 40), 60))
+
+    if not q:
+        return {"query": "", "resolved_en": "", "mode": "offline", "total": 0, "items": []}
+
+    cache_key = f"{q.lower()}|{pos_filter}|{bool(cefr_only)}|{safe_limit}"
+    with _TOPIC_CACHE_LOCK:
+        cached = _TOPIC_SEARCH_CACHE.get(cache_key)
+        if cached and (time.time() - cached["ts"]) < _TOPIC_CACHE_TTL:
+            _TOPIC_SEARCH_CACHE.move_to_end(cache_key)
+            return cached["data"]
+
+    q_lower = q.lower()
+    vi_terms: List[str] = []
+    en_terms: List[str] = []
+    domain_tags: List[str] = []
+
+    if q_lower in TOPIC_DOMAIN_MAP:
+        v_list, e_list, d_list = TOPIC_DOMAIN_MAP[q_lower]
+        vi_terms.extend(v_list)
+        en_terms.extend(e_list)
+        domain_tags.extend(d_list)
+    else:
+        for alias, (v_list, e_list, d_list) in TOPIC_DOMAIN_MAP.items():
+            if len(alias) >= 4 and (alias in q_lower or q_lower in alias):
+                vi_terms.extend(v_list)
+                en_terms.extend(e_list)
+                domain_tags.extend(d_list)
+                break
+
+    if VN_CHAR_REGEX.search(q):
+        if q not in vi_terms:
+            vi_terms.insert(0, q)
+        if not en_terms:
+            en_terms.extend(lookup_va_to_en(q))
+        if not en_terms:
+            translated_en = _translate_vi_to_en_topic(q)
+            if translated_en:
+                en_terms.append(translated_en)
+    else:
+        if q_lower not in en_terms:
+            en_terms.insert(0, q_lower)
+        dict_head = lookup_full_dict(q_lower)
+        if dict_head and dict_head.get("meaning_vi") and VN_CHAR_REGEX.search(dict_head["meaning_vi"]):
+            short_vi = re.split(r"[;,—]+", dict_head["meaning_vi"])[0].strip()
+            if 2 <= len(short_vi) <= 35 and short_vi not in vi_terms:
+                vi_terms.append(short_vi)
+
+    # 1. Offline FTS5 trên kho 208.867 từ
+    fts_terms = list(dict.fromkeys(domain_tags + vi_terms + en_terms))
+    fts_items = search_av_fts_by_terms(fts_terms, limit=150)
+
+    # 2. Online mở rộng ngữ nghĩa Datamuse (miễn phí, timeout ngắn)
+    dm_used = False
+    dm_order: Dict[str, int] = {}
+    dm_pos_hints: Dict[str, str] = {}
+    dm_dict_map: Dict[str, Dict[str, Any]] = {}
+
+    if en_terms:
+        en_primary = en_terms[0]
+        dm_raw: List[Dict[str, Any]] = []
+        try:
+            sess = get_http_session()
+            r1 = sess.get(
+                "https://api.datamuse.com/words",
+                params={"ml": en_primary, "md": "p", "max": 60},
+                timeout=1.5,
+            )
+            if r1.status_code == 200:
+                dm_raw.extend(r1.json() or [])
+                dm_used = True
+            if " " not in en_primary:
+                r2 = sess.get(
+                    "https://api.datamuse.com/words",
+                    params={"rel_trg": en_primary, "md": "p", "max": 30},
+                    timeout=1.5,
+                )
+                if r2.status_code == 200:
+                    dm_raw.extend(r2.json() or [])
+                    dm_used = True
+        except Exception as e:
+            logger.debug(f"Datamuse topic lookup failed: {e}")
+
+        dm_words: List[str] = []
+        for idx, it in enumerate(dm_raw):
+            w = (it.get("word") or "").strip().lower()
+            tags = it.get("tags") or []
+            if (
+                not w
+                or "prop" in tags
+                or w in ACADEMIC_BLACKLIST
+                or not re.match(r"^[a-z][a-z\- ]{1,28}$", w)
+                or len(w.split()) > 2
+            ):
+                continue
+            if w not in dm_order:
+                dm_order[w] = idx
+                dm_words.append(w)
+                for tg in tags:
+                    if tg in ("n", "v", "adj", "adv"):
+                        dm_pos_hints[w] = normalize_pos(tg)
+                        break
+
+        if dm_words:
+            dm_dict_map = lookup_full_dict_bulk(dm_words[:80])
+
+    # 3. Hợp nhất & chấm điểm ưu tiên từ thông dụng
+    merged: Dict[str, Dict[str, Any]] = {}
+
+    def _upsert(entry: Dict[str, Any], from_fts: bool, from_dm: bool):
+        w = (entry.get("word") or "").strip()
+        wl = w.lower()
+        if not wl:
+            return
+        if wl not in merged:
+            merged[wl] = {
+                "entry": entry,
+                "from_fts": from_fts,
+                "from_dm": from_dm,
+            }
+        else:
+            merged[wl]["from_fts"] = merged[wl]["from_fts"] or from_fts
+            merged[wl]["from_dm"] = merged[wl]["from_dm"] or from_dm
+
+    for it in fts_items:
+        _upsert(it, from_fts=True, from_dm=False)
+
+    for w in dm_order:
+        d_entry = dm_dict_map.get(w)
+        if not d_entry and w not in BUILTIN_VOCAB_DB:
+            continue
+        if not d_entry:
+            b = BUILTIN_VOCAB_DB[w]
+            d_entry = {
+                "word": w,
+                "ipa": b.get("ipa", ""),
+                "pos": b.get("pos", dm_pos_hints.get(w, "vocabulary")),
+                "meaning_vi": b.get("vi", ""),
+                "example_sentence": b.get("example", ""),
+            }
+        _upsert(d_entry, from_fts=False, from_dm=True)
+
+    scored: List[Tuple[float, int, Dict[str, Any]]] = []
+    lower_tags = [t.lower() for t in domain_tags if t]
+
+    for wl, meta in merged.items():
+        entry = meta["entry"]
+        word_display = entry.get("word") or wl
+        b_info = BUILTIN_VOCAB_DB.get(wl) or {}
+        cefr_level = b_info.get("level", "")
+
+        item_pos = normalize_pos(entry.get("pos") or b_info.get("pos") or dm_pos_hints.get(wl) or "vocabulary")
+        if pos_filter and item_pos != pos_filter:
+            continue
+        if cefr_only and not cefr_level:
+            continue
+
+        meaning_vi = clean_vietnamese_text(b_info.get("vi") or entry.get("meaning_vi") or "")
+        if not meaning_vi or meaning_vi.lower() == wl:
+            continue
+
+        raw_ipa = (entry.get("ipa") or b_info.get("ipa") or "").strip()
+        if raw_ipa in (f"/{wl}/", f"/{word_display.lower()}/"):
+            raw_ipa = ""
+
+        score = 0.0
+        if wl in BUILTIN_VOCAB_DB:
+            score += 45.0
+        if meta["from_fts"] and meta["from_dm"]:
+            score += 25.0
+        elif meta["from_dm"]:
+            score += max(8.0, 22.0 - dm_order.get(wl, 30) * 0.25)
+        if VN_CHAR_REGEX.search(meaning_vi):
+            score += 15.0
+        raw_desc_l = (entry.get("_raw_desc") or "").lower()
+        if any(f"({tg})" in raw_desc_l for tg in lower_tags):
+            score += 12.0
+        if wl in en_terms or any(wl == vt.lower() for vt in en_terms):
+            score += 10.0
+        if len(wl) > 18 or (" " in wl and len(wl.split()) > 2):
+            score -= 15.0
+
+        scored.append((
+            score,
+            -len(wl),
+            {
+                "word": word_display,
+                "ipa": raw_ipa,
+                "pos": item_pos,
+                "meaning_vi": meaning_vi,
+                "cefr_level": cefr_level,
+                "example_sentence": entry.get("example_sentence") or b_info.get("example", ""),
+                "source": "datamuse+dict" if meta["from_dm"] else "fts_dict",
+            },
+        ))
+
+    scored.sort(key=lambda x: (x[0], x[1]), reverse=True)
+    final_items = [row[2] for row in scored[:safe_limit]]
+
+    payload = {
+        "query": q,
+        "resolved_en": en_terms[0] if en_terms else "",
+        "mode": "hybrid" if dm_used else "offline",
+        "total": len(final_items),
+        "items": final_items,
+    }
+
+    if dm_used or not en_terms:
+        with _TOPIC_CACHE_LOCK:
+            _TOPIC_SEARCH_CACHE[cache_key] = {"data": payload, "ts": time.time()}
+            if len(_TOPIC_SEARCH_CACHE) > _TOPIC_CACHE_MAX:
+                _TOPIC_SEARCH_CACHE.popitem(last=False)
+
+    return payload
+
+

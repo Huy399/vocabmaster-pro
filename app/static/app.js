@@ -706,6 +706,9 @@ function switchTab(tabName) {
     initThesaurus();
   } else if (tabName === 'translator') {
     initTranslator();
+  } else if (tabName === 'topics') {
+    const inp = document.getElementById('topic-search-input');
+    if (inp) inp.focus();
   } else if (tabName === 'manage') {
     renderVocabTable();
   }
@@ -5348,4 +5351,258 @@ async function saveAllTranslatorWordsToDeck() {
   // Cập nhật lại giao diện lưới thẻ để đánh dấu đã lưu
   renderTranslatorVocabGrid(words, translatorState.lastText);
   if (window.lucide) lucide.createIcons();
+}
+
+// ==========================================
+// TOPIC VOCABULARY SEARCH CONTROLLER
+// ==========================================
+
+const topicSearchState = {
+  items: [],
+  selected: new Set(),
+  isLoading: false,
+};
+
+function toggleTopicClearBtn(val) {
+  const btn = document.getElementById('topic-btn-clear');
+  if (btn) btn.classList.toggle('hidden', !(val && val.trim().length > 0));
+}
+
+function clearTopicInput() {
+  const input = document.getElementById('topic-search-input');
+  if (input) {
+    input.value = '';
+    input.focus();
+  }
+  toggleTopicClearBtn('');
+}
+
+function quickTopicSearch(topic) {
+  const input = document.getElementById('topic-search-input');
+  if (input) {
+    input.value = topic;
+    toggleTopicClearBtn(topic);
+  }
+  executeTopicSearch();
+}
+
+async function executeTopicSearch() {
+  const input = document.getElementById('topic-search-input');
+  const q = (input?.value || '').trim();
+  if (!q) {
+    showToast('Vui lòng nhập chủ đề tiếng Anh hoặc tiếng Việt.');
+    if (input) input.focus();
+    return;
+  }
+
+  const pos = document.getElementById('topic-pos-filter')?.value || '';
+  const cefrOnly = !!document.getElementById('topic-cefr-only')?.checked;
+
+  const emptyEl = document.getElementById('topic-empty-state');
+  const loadingEl = document.getElementById('topic-loading-state');
+  const noResEl = document.getElementById('topic-no-results');
+  const wrapEl = document.getElementById('topic-results-wrap');
+  const metaEl = document.getElementById('topic-result-meta');
+
+  if (emptyEl) emptyEl.classList.add('hidden');
+  if (noResEl) noResEl.classList.add('hidden');
+  if (wrapEl) wrapEl.classList.add('hidden');
+  if (loadingEl) loadingEl.classList.remove('hidden');
+  if (metaEl) metaEl.textContent = '';
+
+  topicSearchState.isLoading = true;
+  topicSearchState.selected.clear();
+  updateTopicBatchBtn();
+
+  try {
+    const params = new URLSearchParams({
+      q,
+      pos,
+      cefr_only: cefrOnly ? 'true' : 'false',
+      limit: '40',
+    });
+    const res = await fetch(`/api/topics/search?${params.toString()}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    topicSearchState.items = Array.isArray(data.items) ? data.items : [];
+
+    if (loadingEl) loadingEl.classList.add('hidden');
+    if (topicSearchState.items.length === 0) {
+      if (noResEl) noResEl.classList.remove('hidden');
+      if (metaEl) metaEl.textContent = '0 kết quả';
+      return;
+    }
+
+    const modeLabel = data.mode === 'hybrid' ? 'Kho 208k + Ngữ nghĩa' : 'Kho 208k Offline';
+    const resolvedNote = data.resolved_en && data.resolved_en.toLowerCase() !== q.toLowerCase()
+      ? ` · "${data.resolved_en}"`
+      : '';
+    if (metaEl) metaEl.textContent = `${topicSearchState.items.length} từ (${modeLabel}${resolvedNote})`;
+
+    renderTopicResults();
+    if (wrapEl) wrapEl.classList.remove('hidden');
+  } catch (err) {
+    if (loadingEl) loadingEl.classList.add('hidden');
+    if (noResEl) noResEl.classList.remove('hidden');
+    showToast('Không thể tìm kiếm chủ đề lúc này.');
+  } finally {
+    topicSearchState.isLoading = false;
+  }
+}
+
+function renderTopicResults() {
+  const listEl = document.getElementById('topic-results-list');
+  const selectAllEl = document.getElementById('topic-select-all');
+  if (!listEl) return;
+  if (selectAllEl) selectAllEl.checked = false;
+
+  listEl.innerHTML = topicSearchState.items.map((item, idx) => {
+    const wordSafe = escapeHtml(item.word || '');
+    const ipaSafe = item.ipa ? escapeHtml(item.ipa) : '';
+    const posSafe = escapeHtml(item.pos || 'vocabulary');
+    const cefrSafe = item.cefr_level ? escapeHtml(item.cefr_level) : '';
+    const meaningSafe = escapeHtml(item.meaning_vi || '');
+    const isSaved = !!item.is_saved;
+    const isChecked = topicSearchState.selected.has(idx);
+
+    return `
+      <div class="px-5 py-3.5 flex items-start sm:items-center justify-between gap-4 hover:bg-slate-50/70 dark:hover:bg-zinc-900/50 transition-colors">
+        <div class="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
+          <input type="checkbox" ${isSaved ? 'disabled' : ''} ${isChecked ? 'checked' : ''} onchange="toggleTopicWordSelect(${idx}, this.checked)" class="mt-1 sm:mt-0 rounded border-slate-300 dark:border-zinc-700 text-indigo-600 focus:ring-indigo-500 disabled:opacity-30 cursor-pointer" aria-label="Chọn từ ${wordSafe}">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center flex-wrap gap-x-2.5 gap-y-1">
+              <button type="button" onclick="openTopicWordInThesaurus(${idx})" class="text-base font-bold text-slate-900 dark:text-zinc-100 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer text-left">${wordSafe}</button>
+              <button type="button" onclick="speakTopicWord(${idx})" class="p-1 text-slate-400 hover:text-indigo-600 dark:text-zinc-500 dark:hover:text-indigo-400 rounded-lg transition-colors cursor-pointer" title="Nghe phát âm" aria-label="Nghe phát âm ${wordSafe}">
+                <i data-lucide="volume-2" class="w-4 h-4"></i>
+              </button>
+              ${ipaSafe ? `<span class="text-xs font-mono text-slate-500 dark:text-indigo-300/80">${ipaSafe}</span>` : ''}
+              <span class="text-xs font-medium text-slate-500 dark:text-zinc-400">${posSafe}${cefrSafe ? ` · ${cefrSafe}` : ''}</span>
+            </div>
+            <p class="text-sm text-slate-700 dark:text-zinc-300 mt-0.5 leading-snug">${meaningSafe}</p>
+          </div>
+        </div>
+        <button type="button" onclick="saveSingleTopicWord(${idx})" ${isSaved ? 'disabled' : ''} class="flex-shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${isSaved ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 cursor-default' : 'bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white dark:bg-indigo-950/60 dark:hover:bg-indigo-600 dark:text-indigo-300 dark:hover:text-white'}">
+          ${isSaved ? 'Đã lưu' : '+ Lưu'}
+        </button>
+      </div>
+    `;
+  }).join('');
+
+  if (window.lucide) lucide.createIcons();
+  updateTopicBatchBtn();
+}
+
+function toggleTopicWordSelect(idx, checked) {
+  if (checked) {
+    topicSearchState.selected.add(idx);
+  } else {
+    topicSearchState.selected.delete(idx);
+  }
+  updateTopicBatchBtn();
+}
+
+function toggleSelectAllTopicWords(checked) {
+  topicSearchState.selected.clear();
+  if (checked) {
+    topicSearchState.items.forEach((it, idx) => {
+      if (!it.is_saved) topicSearchState.selected.add(idx);
+    });
+  }
+  renderTopicResults();
+  const selectAllEl = document.getElementById('topic-select-all');
+  if (selectAllEl) selectAllEl.checked = checked;
+}
+
+function updateTopicBatchBtn() {
+  const btn = document.getElementById('topic-save-selected-btn');
+  if (!btn) return;
+  const n = topicSearchState.selected.size;
+  btn.disabled = n === 0;
+  btn.textContent = `Lưu đã chọn (${n})`;
+}
+
+function speakTopicWord(idx) {
+  const item = topicSearchState.items[idx];
+  if (item && item.word) speakText(item.word);
+}
+
+function openTopicWordInThesaurus(idx) {
+  const item = topicSearchState.items[idx];
+  if (!item || !item.word) return;
+  switchTab('thesaurus');
+  quickThesaurusLookup(item.word);
+}
+
+async function saveSingleTopicWord(idx) {
+  const item = topicSearchState.items[idx];
+  if (!item || item.is_saved) return;
+  try {
+    const res = await fetch('/api/words/manual', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        word: item.word,
+        meaning_vi: item.meaning_vi,
+        ipa: item.ipa || '',
+        pos: item.pos || 'vocabulary',
+        example_sentence: item.example_sentence || '',
+        cefr_level: item.cefr_level || 'B1',
+      }),
+    });
+    if (res.ok) {
+      item.is_saved = true;
+      topicSearchState.selected.delete(idx);
+      renderTopicResults();
+      showToast(`Đã lưu "${item.word}" vào Flashcards!`);
+      await loadWords();
+      await loadStats();
+    } else {
+      showToast('Không thể lưu từ vựng này.');
+    }
+  } catch (e) {
+    showToast('Lỗi kết nối khi lưu từ.');
+  }
+}
+
+async function saveSelectedTopicWords() {
+  const indices = Array.from(topicSearchState.selected);
+  const toSave = indices
+    .map(i => topicSearchState.items[i])
+    .filter(it => it && !it.is_saved)
+    .slice(0, 50);
+
+  if (toSave.length === 0) return;
+
+  try {
+    const res = await fetch('/api/words/batch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        words: toSave.map(it => ({
+          word: it.word,
+          meaning_vi: it.meaning_vi,
+          ipa: it.ipa || '',
+          pos: it.pos || 'vocabulary',
+          example_sentence: it.example_sentence || '',
+          cefr_level: it.cefr_level || 'B1',
+        })),
+      }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      indices.forEach(i => {
+        if (topicSearchState.items[i]) topicSearchState.items[i].is_saved = true;
+      });
+      topicSearchState.selected.clear();
+      renderTopicResults();
+      const count = data.saved_count || toSave.length;
+      showToast(`🎉 Đã lưu ${count} từ vựng vào Flashcards!`);
+      await loadWords();
+      await loadStats();
+    } else {
+      showToast('Lỗi khi lưu danh sách từ.');
+    }
+  } catch (e) {
+    showToast('Lỗi kết nối khi lưu danh sách từ.');
+  }
 }

@@ -40,7 +40,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from app.offline_full_dict import VN_CHAR_REGEX
 from app.vocab_engine import (
     process_document_vocabulary, clean_vietnamese_text, generate_smart_distractors,
-    fetch_thesaurus, get_http_session, translate_smart_with_ai, IDIOMS_MAP
+    fetch_thesaurus, get_http_session, translate_smart_with_ai, search_topic_vocabulary, IDIOMS_MAP
 )
 from app.ai_client import (
     AI_PROVIDERS,
@@ -1263,6 +1263,35 @@ def api_thesaurus(
             a["saved_status"] = None
 
     return result
+
+@app.get("/api/topics/search")
+async def api_search_topics(
+    q: str = Query(..., min_length=1, max_length=100),
+    pos: Optional[str] = "",
+    cefr_only: bool = False,
+    limit: int = Query(40, ge=1, le=60),
+):
+    """Tìm kiếm từ vựng theo chủ đề tự do (Anh/Việt) từ kho 208.867 từ + Datamuse."""
+    clean_q = (q or "").strip()
+    if not clean_q:
+        raise HTTPException(status_code=400, detail="Vui lòng nhập chủ đề cần tìm")
+
+    res = await run_in_threadpool(search_topic_vocabulary, clean_q, pos or "", cefr_only, limit)
+    items = res.get("items") or []
+    words = [it["word"] for it in items if it.get("word")]
+    saved_map = {}
+    if words:
+        try:
+            saved_map = check_words_saved_status(words)
+        except Exception:
+            saved_map = {}
+
+    for it in items:
+        wl = (it.get("word") or "").lower()
+        it["is_saved"] = wl in saved_map
+
+    return res
+
 
 _TTS_CACHE = LRUCache(maxsize=2000)
 

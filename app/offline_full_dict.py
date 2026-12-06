@@ -1704,12 +1704,186 @@ def lookup_full_dict_bulk(words: List[str], target_pos: Optional[str] = None) ->
 
     return results
 
+TOPIC_DOMAIN_MAP: Dict[str, Tuple[List[str], List[str], List[str]]] = {
+    "economy": (["kinh tế", "tài chính"], ["economy", "finance"], ["econ", "kinh tế", "tài chính"]),
+    "finance": (["tài chính", "kinh tế"], ["finance", "economy"], ["econ", "tài chính", "kinh tế"]),
+    "kinh tế": (["kinh tế", "tài chính"], ["economy", "finance"], ["econ", "kinh tế", "tài chính"]),
+    "tài chính": (["tài chính", "kinh tế"], ["finance", "economy"], ["econ", "tài chính", "kinh tế"]),
+    "technology": (["công nghệ", "kỹ thuật", "tin học"], ["technology", "computing"], ["tech", "công nghệ", "tin học", "kỹ thuật"]),
+    "tech": (["công nghệ", "kỹ thuật", "tin học"], ["technology", "computing"], ["tech", "công nghệ", "tin học"]),
+    "công nghệ": (["công nghệ", "kỹ thuật", "tin học"], ["technology", "computing"], ["tech", "công nghệ", "tin học", "kỹ thuật"]),
+    "tin học": (["tin học", "công nghệ"], ["computing", "software"], ["tech", "tin học"]),
+    "medicine": (["y học", "sức khỏe", "giải phẫu"], ["medicine", "health"], ["y học", "giải phẫu"]),
+    "health": (["sức khỏe", "y học"], ["health", "medicine"], ["y học", "sức khỏe"]),
+    "y học": (["y học", "giải phẫu", "sức khỏe"], ["medicine", "medical"], ["y học", "giải phẫu"]),
+    "sức khỏe": (["sức khỏe", "y học"], ["health", "medicine"], ["y học", "sức khỏe"]),
+    "environment": (["môi trường", "sinh thái"], ["environment", "ecology"], ["môi trường", "sinh vật học"]),
+    "môi trường": (["môi trường", "sinh thái"], ["environment", "ecology"], ["môi trường", "sinh vật học"]),
+    "travel": (["du lịch", "hàng hải"], ["travel", "tourism"], ["du lịch", "hàng hải"]),
+    "du lịch": (["du lịch", "khách sạn"], ["travel", "tourism"], ["du lịch"]),
+    "education": (["giáo dục", "học tập"], ["education", "academic"], ["giáo dục"]),
+    "giáo dục": (["giáo dục", "học tập"], ["education", "school"], ["giáo dục"]),
+    "sport": (["thể thao"], ["sport", "athletics"], ["thể thao"]),
+    "sports": (["thể thao"], ["sports", "athletics"], ["thể thao"]),
+    "thể thao": (["thể thao"], ["sports", "athletics"], ["thể thao"]),
+    "music": (["âm nhạc"], ["music", "musical"], ["âm nhạc"]),
+    "âm nhạc": (["âm nhạc"], ["music", "musical"], ["âm nhạc"]),
+    "law": (["pháp lý", "luật"], ["law", "legal"], ["pháp lý"]),
+    "legal": (["pháp lý", "luật"], ["legal", "law"], ["pháp lý"]),
+    "pháp lý": (["pháp lý", "luật"], ["law", "legal"], ["pháp lý"]),
+    "food": (["ẩm thực", "nấu ăn", "thức ăn"], ["food", "cooking"], ["ẩm thực", "nấu ăn"]),
+    "cooking": (["nấu ăn", "ẩm thực"], ["cooking", "cuisine"], ["nấu ăn", "ẩm thực"]),
+    "nấu ăn": (["nấu ăn", "ẩm thực"], ["cooking", "cuisine"], ["nấu ăn", "ẩm thực"]),
+    "ẩm thực": (["ẩm thực", "nấu ăn"], ["cuisine", "food"], ["ẩm thực", "nấu ăn"]),
+    "science": (["khoa học", "vật lý", "hoá học"], ["science", "research"], ["khoa học", "vật lý", "hoá học"]),
+    "khoa học": (["khoa học", "nghiên cứu"], ["science", "research"], ["khoa học"]),
+    "business": (["kinh doanh", "thương mại"], ["business", "commerce"], ["econ", "kinh doanh", "thương mại"]),
+    "kinh doanh": (["kinh doanh", "thương mại"], ["business", "commerce"], ["econ", "kinh doanh"]),
+    "psychology": (["tâm lý"], ["psychology", "mental"], ["tâm lý"]),
+    "tâm lý": (["tâm lý"], ["psychology", "mental"], ["tâm lý"]),
+    "architecture": (["kiến trúc", "xây dựng"], ["architecture", "building"], ["kiến trúc"]),
+    "kiến trúc": (["kiến trúc", "xây dựng"], ["architecture", "building"], ["kiến trúc"]),
+    "biology": (["sinh vật học", "sinh học"], ["biology", "organism"], ["sinh vật học", "sinh học"]),
+    "sinh học": (["sinh học", "sinh vật học"], ["biology", "organism"], ["sinh vật học", "sinh học"]),
+    "chemistry": (["hoá học", "hóa học"], ["chemistry", "chemical"], ["hoá học"]),
+    "hóa học": (["hoá học", "hóa học"], ["chemistry", "chemical"], ["hoá học"]),
+    "physics": (["vật lý"], ["physics", "physical"], ["vật lý"]),
+    "vật lý": (["vật lý"], ["physics", "physical"], ["vật lý"]),
+    "military": (["quân sự"], ["military", "army"], ["quân sự"]),
+    "quân sự": (["quân sự"], ["military", "army"], ["quân sự"]),
+    "job": (["việc làm", "nghề nghiệp", "phỏng vấn"], ["job", "career", "interview"], ["việc làm", "nghề nghiệp"]),
+    "career": (["nghề nghiệp", "việc làm"], ["career", "employment"], ["nghề nghiệp", "việc làm"]),
+    "việc làm": (["việc làm", "nghề nghiệp"], ["job", "employment"], ["việc làm", "nghề nghiệp"]),
+    "phỏng vấn": (["phỏng vấn", "tuyển dụng"], ["interview", "recruitment"], ["phỏng vấn"]),
+}
+
+
+def ensure_fts_index(conn: Optional[sqlite3.Connection] = None) -> bool:
+    """Đảm bảo bảng FTS5 external-content `av_fts` và index `va` đã tồn tại."""
+    own_conn = conn is None
+    if own_conn:
+        if not os.path.exists(DICT_DB_PATH):
+            return False
+        conn = sqlite3.connect(DICT_DB_PATH, timeout=10.0)
+    try:
+        conn.execute(
+            "CREATE VIRTUAL TABLE IF NOT EXISTS av_fts "
+            "USING fts5(word, description, content='av', content_rowid='id', tokenize='unicode61')"
+        )
+        doc_cnt = conn.execute("SELECT COUNT(*) FROM av_fts_docsize").fetchone()[0]
+        if doc_cnt == 0:
+            conn.execute("INSERT INTO av_fts(av_fts) VALUES('rebuild')")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_va_word_lower ON va(word COLLATE NOCASE)")
+        conn.commit()
+        return True
+    except Exception as e:
+        logger.warning(f"ensure_fts_index failed: {e}")
+        return False
+    finally:
+        if own_conn:
+            conn.close()
+
+
+def lookup_va_to_en(vi_query: str) -> List[str]:
+    """Tra cứu nhanh bảng Việt-Anh (`va`) để đổi chủ đề tiếng Việt sang từ khóa tiếng Anh."""
+    conn = get_db_connection()
+    if not conn:
+        return []
+    q = " ".join((vi_query or "").strip().lower().split())
+    if not q:
+        return []
+    out: List[str] = []
+    seen = set()
+    try:
+        rows = conn.execute(
+            "SELECT description FROM va WHERE word = ? COLLATE NOCASE LIMIT 3",
+            (q,),
+        ).fetchall()
+        for (desc,) in rows:
+            if not desc:
+                continue
+            body = desc.split(":", 1)[1] if ":" in desc else desc
+            for part in re.split(r"[;,/]+", body):
+                cand = re.sub(r"\([^)]*\)", "", part).strip()
+                cand = re.sub(r"^(?:to\s+|the\s+|a\s+|an\s+)", "", cand, flags=re.IGNORECASE).strip()
+                if 2 <= len(cand) <= 32 and re.match(r"^[a-zA-Z][a-zA-Z\s\-]+$", cand):
+                    cl = cand.lower()
+                    if cl not in seen and lookup_full_dict(cl) is not None:
+                        seen.add(cl)
+                        out.append(cl)
+                        if len(out) >= 4:
+                            return out
+    except Exception as e:
+        logger.debug(f"lookup_va_to_en failed for {q!r}: {e}")
+    return out
+
+
+def search_av_fts_by_terms(terms: List[str], limit: int = 120) -> List[Dict[str, Any]]:
+    """Tìm kiếm toàn văn FTS5 an toàn trên bảng `av` theo danh sách từ khóa Anh/Việt."""
+    conn = get_db_connection()
+    if not conn or not terms:
+        return []
+
+    clauses: List[str] = []
+    seen_c = set()
+    for raw_t in terms:
+        toks = re.findall(r"[^\W_]+", str(raw_t or "").strip(), flags=re.UNICODE)
+        toks = [t for t in toks if len(t) >= 2]
+        if not toks:
+            continue
+        phrase = " ".join(toks[:4])
+        if phrase.lower() not in seen_c:
+            seen_c.add(phrase.lower())
+            clauses.append(f'"{phrase}"')
+        if len(clauses) >= 12:
+            break
+
+    if not clauses:
+        return []
+
+    fts_query = " OR ".join(clauses)
+    results: List[Dict[str, Any]] = []
+    seen_w = set()
+    try:
+        rows = conn.execute(
+            "SELECT a.word, a.pronounce, a.description, a.html "
+            "FROM av_fts f JOIN av a ON a.id = f.rowid "
+            "WHERE av_fts MATCH ? ORDER BY bm25(av_fts) LIMIT ?",
+            (fts_query, max(1, min(int(limit), 300))),
+        ).fetchall()
+        for word, pron, desc, html_text in rows:
+            w = (word or "").lstrip("\ufeff").strip()
+            wl = w.lower()
+            if (
+                not w
+                or len(w) < 2
+                or len(w.split()) > 3
+                or not re.match(r"^[a-zA-Z][a-zA-Z\s\-']+$", w)
+                or wl in seen_w
+            ):
+                continue
+            seen_w.add(wl)
+            parsed = _parse_row(w, pron, desc, html_text, query_word=wl)
+            parsed["_raw_desc"] = desc or ""
+            parsed["_from_fts"] = True
+            results.append(parsed)
+    except sqlite3.OperationalError as e:
+        logger.debug(f"FTS5 search error for {fts_query!r}: {e}")
+    except Exception as e:
+        logger.warning(f"search_av_fts_by_terms failed: {e}")
+    return results
+
+
 __all__ = [
     "get_db_connection",
     "clean_vietnamese_meaning",
     "generate_lemmatized_candidates",
     "lookup_full_dict",
     "lookup_full_dict_bulk",
+    "ensure_fts_index",
+    "lookup_va_to_en",
+    "search_av_fts_by_terms",
+    "TOPIC_DOMAIN_MAP",
     "COMMON_WORD_OVERRIDES",
     "INFLECTED_FORMS_MAP",
     "COMPOUND_WORDS_MAP",
