@@ -8,6 +8,7 @@ graphify-out/
 *.db
 *.db-wal
 *.db-shm
+!app/dict_av.db
 *.log
 *.tmp
 temp_test*
