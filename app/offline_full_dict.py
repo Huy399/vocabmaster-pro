@@ -1030,7 +1030,11 @@ def clean_vietnamese_meaning(
             h2_clean = re.sub(r'^[\s\:\;\,\.\-\*\/\\]+', '', h2_clean)
             h2_clean = re.sub(r'[\s\:\;\,\.\-\*\/\\]+$', '', h2_clean)
             h2_clean = re.sub(r'\s+', ' ', h2_clean).strip()
-            if h2_clean and VN_CHAR_REGEX.search(h2_clean) and not h2_clean.startswith('xem '):
+            h2_lower = h2_clean.lower()
+            is_pos_header = h2_lower in ('mạo từ', 'số từ', 'từ vựng') or any(
+                h2_lower == k or h2_lower.startswith(k + ',') for k in POS_MAP
+            )
+            if h2_clean and not is_pos_header and VN_CHAR_REGEX.search(h2_clean) and not h2_clean.startswith('xem '):
                 return h2_clean
 
     # 3. Nếu candidate có ký tự có nghĩa (dù không có dấu tiếng Việt, ví dụ danh từ vay mượn)
@@ -1426,6 +1430,7 @@ def _cached_lookup(clean_word: str) -> Optional[Tuple[str, str, str, str, str]]:
     candidates = generate_lemmatized_candidates(clean_word)
 
     cursor = conn.cursor()
+    fallback_row = None
     for cand in candidates:
         cursor.execute(
             "SELECT word, pronounce, description, html FROM av WHERE word = ? COLLATE NOCASE ORDER BY length(html) DESC LIMIT 1",
@@ -1433,9 +1438,15 @@ def _cached_lookup(clean_word: str) -> Optional[Tuple[str, str, str, str, str]]:
         )
         row = cursor.fetchone()
         if row:
-            return (row[0], row[1] or "", row[2] or "", row[3] or "", cand)
+            desc = row[2] or ""
+            part = desc.split(":", 1)[1] if ":" in desc else desc
+            candidate_tuple = (row[0], row[1] or "", desc, row[3] or "", cand)
+            if VN_CHAR_REGEX.search(part):
+                return candidate_tuple
+            if fallback_row is None:
+                fallback_row = candidate_tuple
 
-    return None
+    return fallback_row
 
 def lookup_full_dict(word: str, target_pos: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """
@@ -1647,42 +1658,49 @@ def lookup_full_dict_bulk(words: List[str], target_pos: Optional[str] = None) ->
             if row_word not in found_db:
                 found_db[row_word] = _parse_row(row[0], row[1], row[2], row[3], query_word=row_word, target_pos=target_pos)
 
-    # Ghép kết quả cho từng từ đầu vào ban đầu theo đúng thứ tự ưu tiên của ứng viên
+    # Ghép kết quả cho từng từ đầu vào ban đầu theo đúng thứ tự ưu tiên của ứng viên (ưu tiên bản có nghĩa tiếng Việt)
     for original_w, cands in word_to_cands.items():
         if original_w in results:
             continue
+        chosen_c = None
         for c in cands:
             if c in found_db:
-                item = dict(found_db[c])
-                item["query_word"] = original_w
-                item["matched_candidate"] = c
-                
-                # Tinh chỉnh nghĩa cho biến thể phái sinh nếu cần
-                orig_lower = original_w.strip().lower()
-                if c != orig_lower:
-                    if orig_lower.endswith("ly") and item["pos"] != "adverb":
-                        item["pos"] = "adverb"
-                        if not item["meaning_vi"].startswith("một cách ") and not item["meaning_vi"].startswith("theo cách "):
-                            item["meaning_vi"] = f"một cách {item['meaning_vi']} (từ {c})"
-                    elif (orig_lower.endswith("er") or orig_lower.endswith("est")) and item["pos"] == "adjective":
-                        deg = "nhất" if orig_lower.endswith("est") else "hơn"
-                        item["pos"] = "adjective"
-                        item["meaning_vi"] = f"{item['meaning_vi']} {deg} (từ {c})"
-                    elif orig_lower.endswith("ed") and len(orig_lower) > 3:
-                        item["pos"] = "verb"
-                        if item.get("html"):
-                            v_m = _extract_pos_meaning_from_html(item["html"], "verb")
-                            if v_m:
-                                item["meaning_vi"] = clean_vietnamese_meaning(v_m, item["html"], orig_lower)
-                    elif orig_lower.endswith("ing") and len(orig_lower) > 4:
-                        item["pos"] = "verb"
-                        if item.get("html"):
-                            v_m = _extract_pos_meaning_from_html(item["html"], "verb")
-                            if v_m:
-                                item["meaning_vi"] = clean_vietnamese_meaning(v_m, item["html"], orig_lower)
+                if chosen_c is None:
+                    chosen_c = c
+                if VN_CHAR_REGEX.search(found_db[c].get("meaning_vi", "")):
+                    chosen_c = c
+                    break
+        if chosen_c is not None:
+            c = chosen_c
+            item = dict(found_db[c])
+            item["query_word"] = original_w
+            item["matched_candidate"] = c
 
-                results[original_w] = item
-                break
+            # Tinh chỉnh nghĩa cho biến thể phái sinh nếu cần
+            orig_lower = original_w.strip().lower()
+            if c != orig_lower:
+                if orig_lower.endswith("ly") and item["pos"] != "adverb":
+                    item["pos"] = "adverb"
+                    if not item["meaning_vi"].startswith("một cách ") and not item["meaning_vi"].startswith("theo cách "):
+                        item["meaning_vi"] = f"một cách {item['meaning_vi']} (từ {c})"
+                elif (orig_lower.endswith("er") or orig_lower.endswith("est")) and item["pos"] == "adjective":
+                    deg = "nhất" if orig_lower.endswith("est") else "hơn"
+                    item["pos"] = "adjective"
+                    item["meaning_vi"] = f"{item['meaning_vi']} {deg} (từ {c})"
+                elif orig_lower.endswith("ed") and len(orig_lower) > 3:
+                    item["pos"] = "verb"
+                    if item.get("html"):
+                        v_m = _extract_pos_meaning_from_html(item["html"], "verb")
+                        if v_m:
+                            item["meaning_vi"] = clean_vietnamese_meaning(v_m, item["html"], orig_lower)
+                elif orig_lower.endswith("ing") and len(orig_lower) > 4:
+                    item["pos"] = "verb"
+                    if item.get("html"):
+                        v_m = _extract_pos_meaning_from_html(item["html"], "verb")
+                        if v_m:
+                            item["meaning_vi"] = clean_vietnamese_meaning(v_m, item["html"], orig_lower)
+
+            results[original_w] = item
 
     return results
 

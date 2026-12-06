@@ -37,6 +37,7 @@ from app.parsers import (
     extract_text_from_csv, clean_text
 )
 from fastapi.middleware.gzip import GZipMiddleware
+from app.offline_full_dict import VN_CHAR_REGEX
 from app.vocab_engine import (
     process_document_vocabulary, clean_vietnamese_text, generate_smart_distractors,
     fetch_thesaurus, get_http_session, translate_smart_with_ai, IDIOMS_MAP
@@ -858,21 +859,25 @@ def api_translate_word(
                 "source": "builtin_dict"
             }
         else:
-            # Tra cứu siêu tốc từ điển 108.000 từ Offline (O(1) SQLite: ~0.03ms)
+            # Tra cứu siêu tốc từ điển Offline (O(1) SQLite): dùng ngay nếu có tiếng Việt,
+            # ngược lại giữ làm fallback offline để vẫn dịch tiếng Việt qua bước 4 khi online.
             entry = lookup_full_dict(lookup_word) or lookup_full_dict(clean_word)
             if entry and entry.get("meaning_vi") and entry["meaning_vi"].strip().lower() != lookup_word:
-                result = {
-                    "word": lookup_word,
-                    "ipa": entry.get("ipa", f"/{lookup_word}/"),
-                    "meaning_vi": clean_vietnamese_text(entry["meaning_vi"]),
-                    "pos": entry.get("pos", infer_pos(lookup_word)),
-                    "example_sentence": entry.get("example_sentence", ""),
-                    "example_vi": entry.get("example_vi", ""),
-                    "cefr_level": "B1" if len(lookup_word) <= 5 else "B2",
-                    "source": "offline_dict_108k"
-                }
+                if VN_CHAR_REGEX.search(entry["meaning_vi"]):
+                    result = {
+                        "word": lookup_word,
+                        "ipa": entry.get("ipa", f"/{lookup_word}/"),
+                        "meaning_vi": clean_vietnamese_text(entry["meaning_vi"]),
+                        "pos": entry.get("pos", infer_pos(lookup_word)),
+                        "example_sentence": entry.get("example_sentence", ""),
+                        "example_vi": entry.get("example_vi", ""),
+                        "cefr_level": "B1" if len(lookup_word) <= 5 else "B2",
+                        "source": "offline_dict_108k"
+                    }
+                else:
+                    en_dict_fallback = entry
 
-    # 4. Nếu là câu dài, cụm từ chưa có trong DB hoặc từ mới chưa thấy trong 108K: Dùng Google Translate đa tầng
+    # 4. Nếu là câu dài, cụm từ chưa có trong DB hoặc từ mới chưa thấy bản tiếng Việt: Dùng Google Translate đa tầng
     if not result:
         meaning = translate_text_gtx_single(raw_input)
         if not meaning or meaning.lower() == raw_input.lower():
@@ -891,8 +896,16 @@ def api_translate_word(
         # Kiểm tra xem có bản dịch hợp lệ không
         if meaning and meaning.lower() != raw_input.lower() and meaning.lower() != lookup_word.lower():
             pos_val = "sentence" if is_sentence else ("phrase" if is_phrase else infer_pos(lookup_word))
+            if not is_sentence and not is_phrase and 'en_dict_fallback' in locals() and en_dict_fallback:
+                fb_pos = en_dict_fallback.get("pos", "")
+                if fb_pos and fb_pos != "vocabulary":
+                    pos_val = fb_pos
             cefr_val = "C1" if (is_sentence and len(word_tokens) > 10) else ("B2" if (is_sentence or is_phrase) else ("B1" if len(lookup_word) <= 5 else "B2"))
             ipa_val = f"/{lookup_word}/" if len(lookup_word) <= 40 and not is_sentence else ""
+            if not is_sentence and 'en_dict_fallback' in locals() and en_dict_fallback:
+                fb_ipa = en_dict_fallback.get("ipa", "")
+                if fb_ipa and fb_ipa != f"/{lookup_word}/":
+                    ipa_val = fb_ipa
 
             result = {
                 "word": lookup_word if not is_sentence else raw_input,
@@ -903,6 +916,21 @@ def api_translate_word(
                 "source": "translator_engine"
             }
             # Cache chỉ khi có bản dịch hợp lệ
+            _TRANSLATE_CACHE[clean_word] = result
+            if lookup_word != clean_word:
+                _TRANSLATE_CACHE[lookup_word] = result
+            return result
+        elif 'en_dict_fallback' in locals() and en_dict_fallback:
+            result = {
+                "word": lookup_word,
+                "ipa": en_dict_fallback.get("ipa", f"/{lookup_word}/"),
+                "meaning_vi": clean_vietnamese_text(en_dict_fallback["meaning_vi"]),
+                "pos": en_dict_fallback.get("pos", infer_pos(lookup_word)),
+                "example_sentence": en_dict_fallback.get("example_sentence", ""),
+                "example_vi": en_dict_fallback.get("example_vi", ""),
+                "cefr_level": "B1" if len(lookup_word) <= 5 else "B2",
+                "source": "offline_dict_108k"
+            }
             _TRANSLATE_CACHE[clean_word] = result
             if lookup_word != clean_word:
                 _TRANSLATE_CACHE[lookup_word] = result

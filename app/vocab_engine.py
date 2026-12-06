@@ -531,12 +531,15 @@ def translate_single_word_robust(word: str) -> Optional[str]:
         if wl_base in BUILTIN_VOCAB_DB and BUILTIN_VOCAB_DB[wl_base].get("vi"):
             return BUILTIN_VOCAB_DB[wl_base]["vi"]
 
-    # 0. Tra cứu siêu tốc từ điển 108.000 từ Offline (O(1) SQLite: ~0.03ms)
+    # 0. Tra cứu siêu tốc từ điển Offline (ưu tiên mục có tiếng Việt; giữ bản gloss tiếng Anh làm fallback)
+    offline_en_fallback = None
     try:
-        from app.offline_full_dict import lookup_full_dict
+        from app.offline_full_dict import lookup_full_dict, VN_CHAR_REGEX
         entry_108k = lookup_full_dict(wl) or lookup_full_dict(wl_base)
         if entry_108k and entry_108k.get("meaning_vi") and entry_108k["meaning_vi"].lower() != wl:
-            return entry_108k["meaning_vi"]
+            if VN_CHAR_REGEX.search(entry_108k["meaning_vi"]):
+                return entry_108k["meaning_vi"]
+            offline_en_fallback = entry_108k["meaning_vi"]
     except Exception as e:
         logger.debug(f"Offline 108K lookup failed: {e}")
 
@@ -579,7 +582,7 @@ def translate_single_word_robust(word: str) -> Optional[str]:
     except Exception as e:
         logger.debug(f"OpenDict translate failed: {e}")
 
-    return None
+    return offline_en_fallback
 
 def translate_chunk_gtx(chunk: List[str]) -> Dict[str, str]:
     """Dịch đa tầng (Multi-Tier Translation Engine): Android Client -> GTX Web -> MyMemory -> Local DB."""
@@ -608,7 +611,7 @@ def translate_chunk_gtx(chunk: List[str]) -> Dict[str, str]:
     # Bước 1.5: Tra cứu siêu tốc từ điển 108.000 từ Offline (O(1) SQLite)
     if missing:
         try:
-            from app.offline_full_dict import lookup_full_dict_bulk
+            from app.offline_full_dict import lookup_full_dict_bulk, VN_CHAR_REGEX
             query_keys = []
             for w in missing:
                 wl = w.lower().strip()
@@ -621,7 +624,7 @@ def translate_chunk_gtx(chunk: List[str]) -> Dict[str, str]:
                 entry = bulk_entries.get(w) or bulk_entries.get(wl) or bulk_entries.get(wl_base)
                 if entry:
                     m = entry.get("meaning_vi")
-                    if m and m.lower() != wl and m.lower() != wl_base:
+                    if m and m.lower() != wl and m.lower() != wl_base and VN_CHAR_REGEX.search(m):
                         results[w] = m
                         missing.remove(w)
         except Exception as e:
@@ -4219,9 +4222,9 @@ Return ONLY JSON without markdown commentary.
     )
     if not default_meaning:
         try:
-            from app.offline_full_dict import lookup_full_dict
+            from app.offline_full_dict import lookup_full_dict, VN_CHAR_REGEX
             dict_108k_res = lookup_full_dict(clean_word)
-            if dict_108k_res and dict_108k_res.get("meaning_vi") and dict_108k_res["meaning_vi"].lower() != clean_word:
+            if dict_108k_res and dict_108k_res.get("meaning_vi") and dict_108k_res["meaning_vi"].lower() != clean_word and VN_CHAR_REGEX.search(dict_108k_res["meaning_vi"]):
                 default_meaning = clean_vietnamese_text(dict_108k_res["meaning_vi"])
         except Exception as e:
             logger.debug(f"Offline 108K default_meaning failed: {e}")
@@ -4680,9 +4683,10 @@ Return ONLY JSON without markdown commentary.
 
     words_to_translate = []
     context_hint_map = {}  # Map từ gốc → từ có hint để sau này strip hint
+    from app.offline_full_dict import VN_CHAR_REGEX as _VN_RE
     if not default_meaning:
         entry_head = dict_108k_thesaurus.get(clean_word) or dict_108k_thesaurus.get(clean_word.lower())
-        if not (entry_head and entry_head.get("meaning_vi") and entry_head["meaning_vi"].lower() != clean_word.lower()):
+        if not (entry_head and entry_head.get("meaning_vi") and entry_head["meaning_vi"].lower() != clean_word.lower() and _VN_RE.search(entry_head["meaning_vi"])):
             words_to_translate.append(f"to {clean_word}" if "verb" in default_pos else clean_word)
     if datamuse_def_sentence:
         words_to_translate.append(datamuse_def_sentence)
@@ -4691,7 +4695,7 @@ Return ONLY JSON without markdown commentary.
         if s in THESAURUS_CONTEXT_TRANSLATIONS:
             continue
         entry_s = dict_108k_thesaurus.get(s) or dict_108k_thesaurus.get(s.lower())
-        if entry_s and entry_s.get("meaning_vi") and entry_s["meaning_vi"].lower() != s.lower():
+        if entry_s and entry_s.get("meaning_vi") and entry_s["meaning_vi"].lower() != s.lower() and _VN_RE.search(entry_s["meaning_vi"]):
             continue
         if s in BUILTIN_VOCAB_DB:
             b_pos = normalize_pos(BUILTIN_VOCAB_DB[s].get("pos", ""))
@@ -4705,7 +4709,7 @@ Return ONLY JSON without markdown commentary.
         if a in THESAURUS_CONTEXT_TRANSLATIONS:
             continue
         entry_a = dict_108k_thesaurus.get(a) or dict_108k_thesaurus.get(a.lower())
-        if entry_a and entry_a.get("meaning_vi") and entry_a["meaning_vi"].lower() != a.lower():
+        if entry_a and entry_a.get("meaning_vi") and entry_a["meaning_vi"].lower() != a.lower() and _VN_RE.search(entry_a["meaning_vi"]):
             continue
         if a in BUILTIN_VOCAB_DB:
             b_pos = normalize_pos(BUILTIN_VOCAB_DB[a].get("pos", ""))
@@ -4790,7 +4794,7 @@ Return ONLY JSON without markdown commentary.
         entry = dict_108k_thesaurus.get(w) or dict_108k_thesaurus.get(wl)
         if entry and entry.get("meaning_vi"):
             m = entry["meaning_vi"].strip()
-            if m and m.lower() != wl:
+            if m and m.lower() != wl and _VN_RE.search(m):
                 return clean_vietnamese_text(m)
 
         # 3. Kết quả dịch lô qua mạng (Google GTX)
