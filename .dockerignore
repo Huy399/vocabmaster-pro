@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.git/
+.gitignore
+graphify-out/
+*.db
+*.db-wal
+*.db-shm
+*.log
+*.tmp
+temp_test*
+.DS_Store
+node_modules/

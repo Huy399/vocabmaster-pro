@@ -770,3 +770,74 @@ class TestLiveModelDiscoveryAndSelfHealing:
         assert data["valid"] is True
         assert data["model"] == "gemini-4.5-flash"
         assert fake_key not in res.text
+
+    def test_call_ai_json_self_heals_from_404_via_live_models(self, patch_http_session):
+        from app.ai_client import call_ai_json
+
+        fake_key = "AIzaSyCallJsonSelfHeal1234567890"
+
+        def handler(method, url, kwargs):
+            if method == "GET" and "/v1beta/models" in url:
+                return FakeHTTPResponse(
+                    200,
+                    {
+                        "models": [
+                            {"name": "models/gemini-4.5-flash", "supportedGenerationMethods": ["generateContent"]},
+                        ]
+                    },
+                )
+            if method == "POST" and "gemini-4.5-flash:generateContent" in url:
+                return FakeHTTPResponse(
+                    200,
+                    {"candidates": [{"content": {"parts": [{"text": '{"ok": true}'}]}}]},
+                )
+            if method == "POST":
+                return FakeHTTPResponse(404, {"error": {"status": "NOT_FOUND", "message": "Model not found"}})
+            return FakeHTTPResponse(404, {})
+
+        patch_http_session(FakeHTTPSession(handler))
+        parsed, used_model, err = call_ai_json("Return JSON", "gemini", fake_key, "gemini-3.8-flash")
+        assert err is None
+        assert parsed == {"ok": True}
+        assert used_model == "gemini-4.5-flash"
+
+    def test_validate_base_url_blocks_ssrf_ipv6_and_link_local(self):
+        from app.ai_client import validate_base_url
+
+        assert validate_base_url("http://localhost:11434/v1") == "http://localhost:11434/v1"
+        for dangerous in [
+            "http://[::ffff:169.254.169.254]/v1",
+            "http://100.100.100.200/latest/meta-data",
+            "http://[fe80::1]/v1",
+        ]:
+            with pytest.raises(ValueError):
+                validate_base_url(dangerous)
+
+    def test_tts_length_cap_and_no_wildcard_cors(self, client, patch_http_session):
+        res_long = client.get("/api/tts?text=" + ("a" * 501))
+        assert res_long.status_code == 400
+
+        def tts_handler(method, url, kwargs):
+            return FakeHTTPResponse(200, text="ID3" + ("X" * 100), headers={"Content-Type": "audio/mpeg"})
+
+        patch_http_session(FakeHTTPSession(tts_handler))
+        res_ok = client.get("/api/tts?text=hello")
+        assert res_ok.status_code == 200
+        assert res_ok.headers.get("access-control-allow-origin") != "*"
+        assert res_ok.headers.get("x-content-type-options") == "nosniff"
+
+    def test_batch_add_words_endpoint(self, client):
+        res = client.post(
+            "/api/words/batch",
+            json={
+                "words": [
+                    {"word": "batchone", "meaning_vi": "một", "pos": "noun"},
+                    {"word": "batchtwo", "meaning_vi": "hai", "pos": "verb"},
+                ]
+            },
+        )
+        assert res.status_code == 200
+        data = res.json()
+        assert data["success"] is True
+        assert data["saved_count"] == 2
+        assert len(data["words"]) == 2

@@ -13,6 +13,8 @@ import logging
 import threading
 import urllib.parse
 from collections import defaultdict, OrderedDict
+import copy
+from contextlib import asynccontextmanager
 from typing import Optional, List, Dict, Any
 from fastapi import FastAPI, Request, File, UploadFile, Form, HTTPException, Query, Header
 from fastapi.staticfiles import StaticFiles
@@ -37,7 +39,7 @@ from app.parsers import (
 from fastapi.middleware.gzip import GZipMiddleware
 from app.vocab_engine import (
     process_document_vocabulary, clean_vietnamese_text, generate_smart_distractors,
-    fetch_thesaurus, get_http_session, translate_smart_with_ai
+    fetch_thesaurus, get_http_session, translate_smart_with_ai, IDIOMS_MAP
 )
 from app.ai_client import (
     AI_PROVIDERS,
@@ -55,24 +57,7 @@ from app.ai_client import (
     redact_secret,
 )
 
-# Bản đồ thành ngữ tiếng Anh phổ biến kèm bản dịch tiếng Việt chuẩn xác
-IDIOMS_MAP = {
-    "break a leg": "chúc may mắn (thành ngữ)",
-    "raining cats and dogs": "mưa như trút nước",
-    "piece of cake": "dễ như ăn bánh (rất dễ)",
-    "bite the bullet": "cắn răng chịu đựng",
-    "hit the books": "cắm đầu vào học",
-    "under the weather": "cảm thấy không khỏe, bị ốm",
-    "once in a blue moon": "hiếm khi, năm thì mười họa",
-    "spill the beans": "tiết lộ bí mật",
-    "cost an arm and a leg": "rất đắt đỏ, tốn kém",
-    "call it a day": "kết thúc một ngày làm việc",
-    "burn the midnight oil": "thức khuya học tập / làm việc",
-    "barking up the wrong tree": "tìm nhầm chỗ, hiểu lầm vấn đề",
-    "see eye to eye": "đồng lòng, cùng chung quan điểm",
-    "actions speak louder than words": "hành động hơn vạn lời nói",
-    "a blessing in disguise": "trong cái rủi có cái may"
-}
+# IDIOMS_MAP được dùng chung từ app.vocab_engine
 
 CONTRACTION_REPLACEMENTS = {
     r"\bcan['’]t\b": "can not",
@@ -87,7 +72,18 @@ CONTRACTION_REPLACEMENTS = {
     r"\b([a-zA-Z]+)['’]s\b": r"\1 is",
 }
 
-app = FastAPI(title="VocabMaster - Smart Vocabulary Learning App")
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Initialize DB and purge leftover adversarial XSS payloads on startup."""
+    init_db()
+    cleanup_adversarial_records()
+    yield
+
+
+app = FastAPI(
+    title="VocabMaster - Smart Vocabulary Learning App",
+    lifespan=lifespan,
+)
 
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 DEFAULT_CORS_ORIGINS = [
@@ -146,12 +142,19 @@ async def rate_limit_middleware(request, call_next):
 async def smart_cache_middleware(request, call_next):
     response = await call_next(request)
     path = request.url.path
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), geolocation=(), microphone=()")
     if path.endswith(".html") or path == "/":
         response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
     elif path.endswith(".js") or path.endswith(".css"):
-        response.headers["Cache-Control"] = "no-cache, must-revalidate"
+        if request.query_params.get("v"):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        else:
+            response.headers["Cache-Control"] = "no-cache, must-revalidate"
     return response
 
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
@@ -229,11 +232,7 @@ def cleanup_adversarial_records():
     except Exception as e:
         logger.warning(f"Adversarial cleanup failed: {e}")
 
-# Khởi tạo DB và dọn dẹp các bản ghi rác từ adversarial testing khi khởi động
-@app.on_event("startup")
-def startup_event():
-    init_db()
-    cleanup_adversarial_records()
+# Lifespan (startup) calls init_db() and cleanup_adversarial_records() above.
 
 def sanitize_input_text(val: Optional[str], strip_tags: bool = True) -> str:
     """
@@ -267,6 +266,9 @@ class ManualWordPayload(BaseModel):
     pos: Optional[str] = "noun"
     example_sentence: Optional[str] = ""
     cefr_level: Optional[str] = "B1"
+
+class BatchWordsPayload(BaseModel):
+    words: List[ManualWordPayload]
 
 class GeminiKeyPayload(BaseModel):
     api_key: Optional[str] = ""
@@ -396,7 +398,12 @@ async def upload_document(
                 raise HTTPException(status_code=400, detail="Tệp không phải là định dạng PDF hợp lệ (thiếu PDF header).")
             raw_text = extract_text_from_pdf(content)
             file_type = "pdf"
-        elif ext in [".docx", ".doc"]:
+        elif ext == ".doc":
+            raise HTTPException(
+                status_code=400,
+                detail="Định dạng Word cũ (.doc) chưa được hỗ trợ. Vui lòng lưu tệp dưới dạng .docx (Word 2007+) rồi tải lại.",
+            )
+        elif ext == ".docx":
             if not content.startswith(b"PK\x03\x04"):
                 raise HTTPException(status_code=400, detail="Tệp không phải là định dạng Word .docx hợp lệ (thiếu ZIP/XML header).")
             raw_text = extract_text_from_docx(content)
@@ -486,16 +493,14 @@ def api_review_word(payload: ReviewPayload):
         logger.error(f"Review error for word_id={payload.word_id}: {e}", exc_info=True)
         raise HTTPException(status_code=400, detail="Không thể cập nhật ôn tập. Vui lòng thử lại.")
 
-@app.post("/api/words/manual")
-def api_add_manual_word(payload: ManualWordPayload):
-    # Khử độc và chuẩn hóa đầu vào chống XSS / Script Injection
+def _prepare_manual_word(payload: ManualWordPayload) -> Dict[str, Any]:
+    """Validate, sanitize, and enrich a single manually added word payload."""
     if not payload.word or not payload.word.strip():
         raise HTTPException(status_code=422, detail="Vui lòng cung cấp từ vựng tiếng Anh hợp lệ")
     raw_w = payload.word.strip()
     if len(raw_w) > 100:
         raise HTTPException(status_code=422, detail="Từ vựng quá dài (tối đa 100 ký tự)")
 
-    # Kiểm tra XSS tags hoặc thiếu ký tự chữ cái trong từ vựng
     if bool(re.search(r'<\s*(?:script|img|svg|iframe|style|object|embed)[^>]*>', raw_w, re.IGNORECASE)) or '<' in raw_w or '>' in raw_w or 'onerror' in raw_w.lower():
         raise HTTPException(status_code=400, detail="Từ vựng không hợp lệ")
 
@@ -503,7 +508,6 @@ def api_add_manual_word(payload: ManualWordPayload):
     if not clean_w or not re.search(r'[a-zA-Z]', clean_w):
         raise HTTPException(status_code=400, detail="Từ vựng không hợp lệ")
 
-    # Chuẩn hóa dấu nháy đơn và gạch ngang
     clean_w = re.sub(r"[\u2018\u2019\u02bc\u0060\u00b4]", "'", clean_w)
     clean_w = re.sub(r"[\u2013\u2014\u2010\u2011\u2012\u2015]", "-", clean_w)
 
@@ -513,8 +517,6 @@ def api_add_manual_word(payload: ManualWordPayload):
     if len(raw_meaning) > 1000:
         raise HTTPException(status_code=422, detail="Nghĩa từ vựng quá dài (tối đa 1000 ký tự)")
 
-    # Lưu dữ liệu thuần đã chuẩn hóa (client app.js sử dụng textContent / escapeHtml để chống DOM XSS, tránh double-escape)
-    cleaned_meaning = raw_meaning
     clean_ipa = (payload.ipa or "").strip() or f"/{clean_w}/"
     clean_pos = (payload.pos or "").strip() or "vocabulary"
     clean_ex = (payload.example_sentence or "").strip() or f"This is an example for '{clean_w}'."
@@ -524,15 +526,32 @@ def api_add_manual_word(payload: ManualWordPayload):
         "word": clean_w,
         "ipa": clean_ipa,
         "pos": clean_pos,
-        "meaning_vi": cleaned_meaning,
+        "meaning_vi": raw_meaning,
         "example_sentence": clean_ex,
-        "cefr_level": clean_level
+        "cefr_level": clean_level,
     }
     word_obj["distractors"] = generate_smart_distractors(word_obj)
+    return word_obj
+
+
+@app.post("/api/words/manual")
+def api_add_manual_word(payload: ManualWordPayload):
+    word_obj = _prepare_manual_word(payload)
     saved = save_words(None, [word_obj])
     if saved:
         return {"success": True, "word": saved[0]}
     raise HTTPException(status_code=400, detail="Không thể lưu từ vựng")
+
+@app.post("/api/words/batch")
+def api_add_words_batch(payload: BatchWordsPayload):
+    """Lưu hàng loạt tối đa 50 từ vựng trong một lần ghi SQLite (phục vụ bộ từ vựng mẫu)."""
+    if not payload.words:
+        raise HTTPException(status_code=422, detail="Danh sách từ vựng không được rỗng")
+    if len(payload.words) > 50:
+        raise HTTPException(status_code=422, detail="Mỗi lần chỉ hỗ trợ lưu tối đa 50 từ vựng")
+    word_objs = [_prepare_manual_word(item) for item in payload.words]
+    saved = save_words(None, word_objs)
+    return {"success": True, "saved_count": len(saved), "words": saved}
 
 @app.post("/api/words")
 def api_add_word(payload: ManualWordPayload):
@@ -540,7 +559,8 @@ def api_add_word(payload: ManualWordPayload):
     return api_add_manual_word(payload)
 
 @app.delete("/api/words/{word_id}")
-def api_delete_word(word_id: int):
+def api_delete_word(word_id: int, x_admin_key: Optional[str] = Header(None, alias="X-Admin-Key")):
+    _require_admin_key(x_admin_key)
     deleted = delete_word_by_id(word_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Không tìm thấy từ vựng cần xóa")
@@ -572,7 +592,8 @@ def api_get_document_detail(doc_id: int):
     return doc
 
 @app.delete("/api/documents/{doc_id}")
-def api_delete_document(doc_id: int):
+def api_delete_document(doc_id: int, x_admin_key: Optional[str] = Header(None, alias="X-Admin-Key")):
+    _require_admin_key(x_admin_key)
     deleted = delete_document_by_id(doc_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Không tìm thấy tài liệu cần xóa")
@@ -785,7 +806,7 @@ def api_translate_word(
     # Cache hit — trả về tức thời (~0ms)
     cached = _TRANSLATE_CACHE.get(clean_word)
     if cached:
-        return cached
+        return copy.deepcopy(cached)
 
     # 2. Kiểm tra thành ngữ trong IDIOMS_MAP
     word_tokens = lookup_word.split()
@@ -1165,7 +1186,7 @@ def api_thesaurus(
         param_base_url=ai_base_url,
     )
     clean_context = (context or "").strip()[:300]  # Giới hạn ngữ cảnh tối đa 300 ký tự
-    result = fetch_thesaurus(
+    result = copy.deepcopy(fetch_thesaurus(
         clean_word,
         gemini_api_key=effective_key,
         gemini_model=effective_model,
@@ -1173,7 +1194,7 @@ def api_thesaurus(
         ai_provider=eff_provider,
         ai_model=effective_model,
         ai_base_url=effective_base_url,
-    )
+    ))
 
     # Kiểm tra trạng thái đã lưu với cơ chế try-except an toàn
     saved_status_map = {}
@@ -1223,6 +1244,8 @@ def api_text_to_speech(text: str, lang: str = "en"):
     clean_text = text.strip()
     if not clean_text:
         raise HTTPException(status_code=400, detail="Text is required")
+    if len(clean_text) > 500:
+        raise HTTPException(status_code=400, detail="Text too long (max 500 chars)")
 
     target_lang = "en"
     l_lower = lang.lower()
@@ -1240,7 +1263,6 @@ def api_text_to_speech(text: str, lang: str = "en"):
             headers={
                 "Accept-Ranges": "bytes",
                 "Content-Length": str(len(cached_data)),
-                "Access-Control-Allow-Origin": "*",
                 "Cache-Control": "public, max-age=86400"
             }
         )
@@ -1284,7 +1306,6 @@ def api_text_to_speech(text: str, lang: str = "en"):
                 headers={
                     "Accept-Ranges": "bytes",
                     "Content-Length": str(len(full_audio)),
-                    "Access-Control-Allow-Origin": "*",
                     "Cache-Control": "public, max-age=86400"
                 }
             )
@@ -1355,7 +1376,11 @@ def test_gemini_key(
     return result
 
 @app.post("/api/upload-background")
-async def api_upload_background(file: UploadFile = File(...)):
+async def api_upload_background(
+    file: UploadFile = File(...),
+    x_admin_key: Optional[str] = Header(None, alias="X-Admin-Key"),
+):
+    _require_admin_key(x_admin_key)
     allowed_exts = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
     ext = os.path.splitext(file.filename)[1].lower() if file.filename else ""
     if ext not in allowed_exts:
@@ -1417,7 +1442,8 @@ async def api_upload_background(file: UploadFile = File(...)):
     }
 
 @app.delete("/api/delete-background")
-def api_delete_background():
+def api_delete_background(x_admin_key: Optional[str] = Header(None, alias="X-Admin-Key")):
+    _require_admin_key(x_admin_key)
     uploads_dir = get_uploads_dir()
     if os.path.exists(uploads_dir):
         for f in os.listdir(uploads_dir):

@@ -1,5 +1,4 @@
 /* VocabMaster Custom 3D & Modern Typography Styles */
-@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,600&family=Inter:wght@300;400;500;600;700;800&family=Lexend:wght@300;400;500;600;700&family=Nunito:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 
 :root {
   --app-font: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -1729,6 +1728,112 @@ html.dark .skeleton-pulse {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
 }
+
+/* ============================================================
+   LOW-END DEVICE & RUNTIME RENDERING OPTIMIZATIONS (ZERO UI CHANGE)
+   ============================================================ */
+
+/* 1. Pause keyframe animations inside hidden panes/modals to save CPU/GPU */
+.hidden *,
+[hidden] * {
+  animation-play-state: paused !important;
+}
+
+/* 2. Skip offscreen layout & paint for large vocabulary tables and documents */
+#vocab-table-body,
+#reader-text-container {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 420px;
+}
+
+/* 3. Avoid redundant GPU backdrop-filter compositing on opaque solid cards */
+html:not(.has-custom-bg) .uiv-glass-card,
+html:not(.has-custom-bg) .sidebar-nav,
+html:not(.has-custom-bg) .quiz-opt-btn {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+/* 4. Smooth Mode for Weak Devices (html.uiv-lite-gpu): preserve exact layout/colors, drop costly effects */
+html.uiv-lite-gpu *,
+html.uiv-lite-gpu *::before,
+html.uiv-lite-gpu *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  will-change: auto !important;
+}
+
+html.uiv-lite-gpu .uiv-floating-orbs,
+html.uiv-lite-gpu .uiv-corner-rings,
+html.uiv-lite-gpu .uiv-ai-border-fx {
+  display: none !important;
+}
+
+html.uiv-lite-gpu .uiv-tilt-card:hover,
+html.uiv-lite-gpu .stats-card:hover {
+  transform: none !important;
+}
+
+/* 5. Mobile 375px Navbar & Accessibility Focus Polish (Direction A preserved) */
+@media (max-width: 639px) {
+  header > div {
+    padding-left: 0.5rem !important;
+    padding-right: 0.5rem !important;
+    gap: 0.25rem !important;
+  }
+  header > div > div:first-child {
+    gap: 0.375rem !important;
+  }
+  header > div > div:first-child > * + * {
+    margin-left: 0 !important;
+  }
+  header .uiv-brand-mark {
+    width: 1.85rem;
+    height: 1.85rem;
+  }
+  header h1 {
+    font-size: 0.875rem !important;
+    line-height: 1.15 !important;
+  }
+  header .pro-badge {
+    padding: 0.1rem 0.3rem !important;
+    font-size: 8.5px !important;
+  }
+  header > div > div:last-child {
+    gap: 0.25rem !important;
+  }
+  header > div > div:last-child > * + * {
+    margin-left: 0 !important;
+  }
+  header .uiv-theme-switch {
+    transform: scale(0.76);
+    transform-origin: right center;
+    margin-right: -4px;
+  }
+  header .uiv-cta-btn--sm {
+    padding: 0.38rem 0.5rem !important;
+    min-width: 2rem;
+    height: 2rem;
+  }
+  header .uiv-pill-btn {
+    padding: 0.38rem !important;
+    min-width: 2rem;
+    height: 2rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+.match-card:focus-visible,
+[role="button"]:focus-visible,
+.tab-btn:focus-visible {
+  outline: 2px solid var(--primary, #4f46e5);
+  outline-offset: 2px;
+}
+
 
 
 

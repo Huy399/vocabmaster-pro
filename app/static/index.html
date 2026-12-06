@@ -4,53 +4,33 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>VocabMaster Pro - Học Từ Vựng &amp; Dịch Ngữ Cảnh AI</title>
-  <!-- Google Fonts for Modern Bilingual Typography -->
+  <!-- Google Fonts (Default Be Vietnam Pro; other fonts load on demand) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,600&family=Inter:wght@300;400;500;600;700;800&family=Lexend:wght@300;400;500;600;700&family=Nunito:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Lucide Icons -->
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <!-- Canvas Confetti for Celebration Effects -->
-  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
-  <!-- Core & Modular UIverse Stylesheets (Cache-Busted) -->
-  <link rel="stylesheet" href="/static/style.css?v=20261125_ai3">
-  <link rel="stylesheet" href="/static/css/uiverse-tokens-bg.css?v=20261125_ai3">
-  <link rel="stylesheet" href="/static/css/uiverse-buttons-toggles.css?v=20261125_ai3">
-  <link rel="stylesheet" href="/static/css/uiverse-cards.css?v=20261125_ai3">
-  <link rel="stylesheet" href="/static/css/uiverse-inputs-nav.css?v=20261125_ai3">
-  <link rel="stylesheet" href="/static/css/uiverse-feedback.css?v=20261125_ai3">
-  <link rel="stylesheet" href="/static/css/uiverse-tables-modals.css?v=20261125_ai3">
-  <link rel="stylesheet" href="/static/css/uiverse-animations.css?v=20261125_ai3">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,600&display=swap" rel="stylesheet">
+  <!-- Compiled Local Tailwind CSS, Core & Bundled UIverse Stylesheets -->
+  <link rel="stylesheet" href="/static/css/tailwind.min.css?v=20261206_opt4">
+  <link rel="stylesheet" href="/static/style.css?v=20261206_opt4">
+  <link rel="stylesheet" href="/static/css/uiverse-bundle.min.css?v=20261206_opt4">
+  <!-- Local Vendored Icons & Celebration Effects -->
+  <script src="/static/vendor/lucide.min.js?v=20261206_opt2"></script>
+  <script src="/static/vendor/confetti.browser.min.js?v=20261206_opt2" defer></script>
   <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['var(--app-font)', "'Be Vietnam Pro'", "'Plus Jakarta Sans'", "'Inter'", 'system-ui', 'sans-serif'],
-          },
-          colors: {
-            brand: {
-              50: '#eef2ff',
-              100: '#e0e7ff',
-              200: '#c7d2fe',
-              500: '#6366f1',
-              600: '#4f46e5',
-              700: '#4338ca',
-            }
-          }
-        }
-      }
-    };
-    // Anti-flash inline theme, font & background loader
+    // Anti-flash inline theme, performance mode, font & background loader
     (function() {
       try {
         const mode = localStorage.getItem('vocabmaster_theme_mode') || 'system';
         const color = localStorage.getItem('vocabmaster_theme_color') || 'indigo';
         const font = localStorage.getItem('vocabmaster_font') || 'be-vietnam-pro';
         const scale = localStorage.getItem('vocabmaster_font_scale') || 'normal';
+        const perfMode = localStorage.getItem('vocab_perf_mode') || 'auto';
+
+        const cores = navigator.hardwareConcurrency || 8;
+        const mem = navigator.deviceMemory || 8;
+        const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (perfMode === 'smooth' || (perfMode === 'auto' && (cores <= 4 || mem <= 4 || reduced))) {
+          document.documentElement.classList.add('uiv-lite-gpu');
+        }
 
         const fontMap = {
           'be-vietnam-pro': "'Be Vietnam Pro', sans-serif",
@@ -88,25 +68,25 @@
   <!-- Top Navbar -->
   <header class="bg-white/80 dark:bg-[#0a0f1d]/80 backdrop-blur-xl border-b border-slate-200/80 dark:border-white/[0.08] sticky top-0 z-30 shadow-sm transition-colors duration-200">
     <div class="w-full max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 h-16 flex items-center justify-between gap-2">
-      <div class="flex items-center space-x-3 cursor-pointer min-w-0 group" onclick="switchTab('flashcards')">
+      <div class="flex items-center space-x-2.5 sm:space-x-3 cursor-pointer flex-shrink-0 sm:min-w-0 group" onclick="switchTab('flashcards')">
         <div class="uiv-brand-mark w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white shadow-md shadow-indigo-200 dark:shadow-none flex-shrink-0 transition-transform duration-300 group-hover:scale-105">
           <i data-lucide="book-open-check" class="w-6 h-6"></i>
         </div>
         <div class="min-w-0">
           <div class="flex items-center space-x-1.5">
-            <h1 class="text-lg sm:text-xl font-black bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent leading-none truncate">VocabMaster</h1>
+            <h1 class="text-base sm:text-xl font-black bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent leading-none whitespace-nowrap">VocabMaster</h1>
             <span class="pro-badge text-[10px] font-black px-1.5 py-0.5 rounded-md bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-xs tracking-wider uppercase flex-shrink-0">Pro</span>
           </div>
           <p class="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5 hidden sm:block truncate">Học từ vựng &amp; Dịch ngữ cảnh AI từ PDF/Word/CSV</p>
         </div>
       </div>
 
-      <div class="flex items-center space-x-2 sm:space-x-3 flex-shrink-0">
+      <div class="flex items-center space-x-1.5 sm:space-x-3 flex-shrink-0">
         <!-- UIverse #3: Day/Night Sun-Moon Theme Toggle Switch -->
         <label class="uiv-theme-switch" title="Chuyển nhanh chế độ Sáng / Tối" aria-label="Chuyển chế độ Sáng / Tối">
           <span class="uiv-sun"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g fill="#ffd43b"><circle r="5" cy="12" cx="12"></circle><path d="m21 13h-1a1 1 0 0 1 0-2h1a1 1 0 0 1 0 2zm-17 0h-1a1 1 0 0 1 0-2h1a1 1 0 0 1 0 2zm13.66-5.66a1 1 0 0 1 -.66-.29 1 1 0 0 1 0-1.41l.71-.71a1 1 0 1 1 1.41 1.41l-.71.71a1 1 0 0 1 -.75.29zm-12.02 12.02a1 1 0 0 1 -.71-.29 1 1 0 0 1 0-1.41l.71-.66a1 1 0 0 1 1.41 1.41l-.71.71a1 1 0 0 1 -.7.24zm6.36-14.36a1 1 0 0 1 -1-1v-1a1 1 0 0 1 2 0v1a1 1 0 0 1 -1 1zm0 17a1 1 0 0 1 -1-1v-1a1 1 0 0 1 2 0v1a1 1 0 0 1 -1 1zm-5.66-14.66a1 1 0 0 1 -.7-.29l-.71-.71a1 1 0 0 1 1.41-1.41l.71.71a1 1 0 0 1 0 1.41 1 1 0 0 1 -.71.29zm12.02 12.02a1 1 0 0 1 -.7-.29l-.66-.71a1 1 0 0 1 1.36-1.36l.71.71a1 1 0 0 1 0 1.41 1 1 0 0 1 -.71.24z"></path></g></svg></span>
           <span class="uiv-moon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512"><path d="m223.5 32c-123.5 0-223.5 100.3-223.5 224s100 224 223.5 224c60.6 0 115.5-24.2 155.8-63.4 5-4.9 6.3-12.5 3.1-18.7s-10.1-9.7-17-8.5c-9.8 1.7-19.8 2.6-30.1 2.6-96.9 0-175.5-78.8-175.5-176 0-65.8 36-123.1 89.3-153.3 6.1-3.5 9.2-10.5 7.7-17.3s-7.3-11.9-14.3-12.5c-6.3-.5-12.6-.8-19-.8z"></path></svg></span>
-          <input type="checkbox" id="navbar-theme-toggle" class="uiv-switch-input">
+          <input type="checkbox" id="navbar-theme-toggle" class="uiv-switch-input" aria-label="Chuyển chế độ Sáng / Tối">
           <span class="uiv-slider"></span>
         </label>
 
@@ -157,7 +137,7 @@
         </div>
       </div>
 
-      <div class="stats-card uiv-glass-card uiv-rings-card uiv-tilt-card uiv-stagger-item bg-white dark:bg-[#111625] p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-white/[0.08] shadow-sm flex items-center space-x-3.5 cursor-pointer hover:border-amber-400/40 transition" style="--stagger-i: 1;" onclick="switchTab('srs')" title="Số từ vựng đến hạn cần ôn tập theo thuật toán SM-2">
+      <div class="stats-card uiv-glass-card uiv-rings-card uiv-tilt-card uiv-stagger-item bg-white dark:bg-[#111625] p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-white/[0.08] shadow-sm flex items-center space-x-3.5 cursor-pointer hover:border-amber-400/40 transition" style="--stagger-i: 1;" onclick="switchTab('srs')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();switchTab('srs');}" role="button" tabindex="0" title="Số từ vựng đến hạn cần ôn tập theo thuật toán SM-2">
         <div class="uiv-corner-rings" aria-hidden="true">
           <span class="uiv-ring uiv-ring-1"></span>
           <span class="uiv-ring uiv-ring-2"></span>
@@ -210,7 +190,7 @@
     <div class="flex flex-col lg:flex-row gap-6 items-start w-full flex-1">
 
       <!-- Vertical Sidebar Navigation Bar (UIverse #8 Luminous Spring-Eased Glider) -->
-      <aside class="sidebar-nav uiv-glass-card relative w-full lg:w-64 xl:w-72 flex-shrink-0 bg-white dark:bg-[#101524] p-3.5 rounded-3xl border border-slate-200/90 dark:border-white/[0.08] shadow-sm lg:sticky lg:top-20 z-20 flex flex-col gap-1 transition-all duration-300 max-h-[calc(100vh-6rem)] overflow-y-auto">
+      <aside role="tablist" aria-label="Phương pháp học và quản lý từ vựng" class="sidebar-nav uiv-glass-card relative w-full lg:w-64 xl:w-72 flex-shrink-0 bg-white dark:bg-[#101524] p-3.5 rounded-3xl border border-slate-200/90 dark:border-white/[0.08] shadow-sm lg:sticky lg:top-20 z-20 flex flex-col gap-1 transition-all duration-300 max-h-[calc(100vh-6rem)] overflow-y-auto">
         <!-- UIverse #8 Luminous Glider Rail -->
         <div class="uiv-glider-rail" aria-hidden="true">
           <div id="sidebar-glider" class="uiv-glider"></div>
@@ -222,7 +202,7 @@
           <span class="w-2 h-2 rounded-full bg-indigo-500/80"></span>
         </div>
 
-        <button onclick="switchTab('flashcards')" id="tab-btn-flashcards" class="tab-btn active w-full text-left p-2.5 rounded-2xl flex items-center space-x-3 transition-all duration-300 group cursor-pointer" aria-label="1. Flashcards 3D Lật thẻ ghi nhớ">
+        <button onclick="switchTab('flashcards')" id="tab-btn-flashcards" role="tab" aria-selected="true" class="tab-btn active w-full text-left p-2.5 rounded-2xl flex items-center space-x-3 transition-all duration-300 group cursor-pointer" aria-label="1. Flashcards 3D Lật thẻ ghi nhớ">
           <div class="tab-icon-box w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-indigo-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-300">
             <i data-lucide="credit-card" class="w-4 h-4"></i>
           </div>
@@ -232,7 +212,7 @@
           </div>
         </button>
 
-        <button onclick="switchTab('srs')" id="tab-btn-srs" class="tab-btn w-full text-left p-2.5 rounded-2xl flex items-center space-x-3 transition-all duration-300 group cursor-pointer" aria-label="2. Ôn tập SRS (SM-2) Lặp lại ngắt quãng 0">
+        <button onclick="switchTab('srs')" id="tab-btn-srs" role="tab" aria-selected="false" class="tab-btn w-full text-left p-2.5 rounded-2xl flex items-center space-x-3 transition-all duration-300 group cursor-pointer" aria-label="2. Ôn tập SRS (SM-2) Lặp lại ngắt quãng 0">
           <div class="tab-icon-box w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-indigo-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-300">
             <i data-lucide="brain" class="w-4 h-4"></i>
           </div>
@@ -243,7 +223,7 @@
           <span id="nav-badge-srs" class="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300 border border-transparent dark:border-amber-500/30 transition-colors">0</span>
         </button>
 
-        <button onclick="switchTab('quiz')" id="tab-btn-quiz" class="tab-btn w-full text-left p-2.5 rounded-2xl flex items-center space-x-3 transition-all duration-300 group cursor-pointer" aria-label="3. Trắc nghiệm Chọn 1 trong 4 đáp án">
+        <button onclick="switchTab('quiz')" id="tab-btn-quiz" role="tab" aria-selected="false" class="tab-btn w-full text-left p-2.5 rounded-2xl flex items-center space-x-3 transition-all duration-300 group cursor-pointer" aria-label="3. Trắc nghiệm Chọn 1 trong 4 đáp án">
           <div class="tab-icon-box w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-indigo-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-300">
             <i data-lucide="check-circle-2" class="w-4 h-4"></i>
           </div>
@@ -253,7 +233,7 @@
           </div>
         </button>
 
-        <button onclick="switchTab('fill')" id="tab-btn-fill" class="tab-btn w-full text-left p-2.5 rounded-2xl flex items-center space-x-3 transition-all duration-300 group cursor-pointer" aria-label="4. Điền từ vào câu Luyện nhớ ngữ cảnh">
+        <button onclick="switchTab('fill')" id="tab-btn-fill" role="tab" aria-selected="false" class="tab-btn w-full text-left p-2.5 rounded-2xl flex items-center space-x-3 transition-all duration-300 group cursor-pointer" aria-label="4. Điền từ vào câu Luyện nhớ ngữ cảnh">
           <div class="tab-icon-box w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-indigo-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-300">
             <i data-lucide="edit-3" class="w-4 h-4"></i>
           </div>
@@ -263,7 +243,7 @@
           </div>
         </button>
 
-        <button onclick="switchTab('match')" id="tab-btn-match" class="tab-btn w-full text-left p-2.5 rounded-2xl flex items-center space-x-3 transition-all duration-300 group cursor-pointer" aria-label="5. Ghép thẻ từ vựng Trò chơi phản xạ nhanh">
+        <button onclick="switchTab('match')" id="tab-btn-match" role="tab" aria-selected="false" class="tab-btn w-full text-left p-2.5 rounded-2xl flex items-center space-x-3 transition-all duration-300 group cursor-pointer" aria-label="5. Ghép thẻ từ vựng Trò chơi phản xạ nhanh">
           <div class="tab-icon-box w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-indigo-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-300">
             <i data-lucide="sparkles" class="w-4 h-4"></i>
           </div>
@@ -273,7 +253,7 @@
           </div>
         </button>
 
-        <button onclick="switchTab('thesaurus')" id="tab-btn-thesaurus" class="tab-btn w-full text-left p-2.5 rounded-2xl flex items-center space-x-3 transition-all duration-300 group cursor-pointer" aria-label="6. Đồng &amp; Trái nghĩa Tra từ &amp; dịch đa chiều">
+        <button onclick="switchTab('thesaurus')" id="tab-btn-thesaurus" role="tab" aria-selected="false" class="tab-btn w-full text-left p-2.5 rounded-2xl flex items-center space-x-3 transition-all duration-300 group cursor-pointer" aria-label="6. Đồng &amp; Trái nghĩa Tra từ &amp; dịch đa chiều">
           <div class="tab-icon-box w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-indigo-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-300">
             <i data-lucide="split" class="w-4 h-4"></i>
           </div>
@@ -283,7 +263,7 @@
           </div>
         </button>
 
-        <button onclick="switchTab('translator')" id="tab-btn-translator" class="tab-btn w-full text-left p-2.5 rounded-2xl flex items-center space-x-3 transition-all duration-300 group cursor-pointer" aria-label="7. Dịch thuật &amp; Phân tích AI">
+        <button onclick="switchTab('translator')" id="tab-btn-translator" role="tab" aria-selected="false" class="tab-btn w-full text-left p-2.5 rounded-2xl flex items-center space-x-3 transition-all duration-300 group cursor-pointer" aria-label="7. Dịch thuật &amp; Phân tích AI">
           <div class="tab-icon-box w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-indigo-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-300">
             <i data-lucide="languages" class="w-4 h-4"></i>
           </div>
@@ -302,7 +282,7 @@
           <span>Tài liệu &amp; Quản lý</span>
         </div>
 
-        <button onclick="switchTab('reader')" id="tab-btn-reader" class="tab-btn w-full text-left p-2.5 rounded-2xl flex items-center space-x-3 transition-all duration-300 group cursor-pointer" aria-label="8. Đọc tương tác Click tra từ trong file">
+        <button onclick="switchTab('reader')" id="tab-btn-reader" role="tab" aria-selected="false" class="tab-btn w-full text-left p-2.5 rounded-2xl flex items-center space-x-3 transition-all duration-300 group cursor-pointer" aria-label="8. Đọc tương tác Click tra từ trong file">
           <div class="tab-icon-box w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-indigo-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-300">
             <i data-lucide="file-text" class="w-4 h-4"></i>
           </div>
@@ -312,7 +292,7 @@
           </div>
         </button>
 
-        <button onclick="switchTab('manage')" id="tab-btn-manage" class="tab-btn w-full text-left p-2.5 rounded-2xl flex items-center space-x-3 transition-all duration-300 group cursor-pointer" aria-label="Kho từ vựng Quản lý, Thư viện &amp; Anki 0">
+        <button onclick="switchTab('manage')" id="tab-btn-manage" role="tab" aria-selected="false" class="tab-btn w-full text-left p-2.5 rounded-2xl flex items-center space-x-3 transition-all duration-300 group cursor-pointer" aria-label="Kho từ vựng Quản lý, Thư viện &amp; Anki 0">
           <div class="tab-icon-box w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-indigo-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-300">
             <i data-lucide="table" class="w-4 h-4"></i>
           </div>
@@ -365,7 +345,7 @@
 
             <!-- UIverse #4: Glowing Gradient-Border 3D Flashcard Shell -->
             <div class="w-full uiv-glow-card uiv-flashcard-shell">
-              <div class="w-full h-80 sm:h-96 md:h-[440px] lg:h-[480px] perspective-1000 cursor-pointer select-none" onclick="flipCurrentCard()">
+              <div id="flashcard-3d" role="button" tabindex="0" aria-label="Lật thẻ Flashcard để xem nghĩa và ví dụ" class="w-full h-80 sm:h-96 md:h-[440px] lg:h-[480px] perspective-1000 cursor-pointer select-none" onclick="flipCurrentCard()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();flipCurrentCard();}">
                 <div id="flashcard-inner" class="flashcard-inner">
 
                   <!-- Front of Card -->
@@ -433,23 +413,23 @@
             <div class="w-full mt-6 grid grid-cols-2 sm:grid-cols-5 gap-2 sm:gap-3">
               <button onclick="rateCard(1)" class="btn-rate-forgot py-3 sm:py-3.5 px-2.5 font-bold text-xs sm:text-sm rounded-2xl transition flex flex-col items-center cursor-pointer shadow-sm" aria-label="Quên (1) Ôn ngay">
                 <span class="text-sm sm:text-base">Quên (1)</span>
-                <span class="text-[11px] opacity-80 font-medium mt-0.5">Ôn ngay</span>
+                <span id="fc-interval-1" class="text-[11px] opacity-80 font-medium mt-0.5">Ôn ngay</span>
               </button>
               <button onclick="rateCard(2)" class="btn-rate-vhard py-3 sm:py-3.5 px-2.5 font-bold text-xs sm:text-sm rounded-2xl transition flex flex-col items-center cursor-pointer shadow-sm" aria-label="Rất khó (2) Sớm">
                 <span class="text-sm sm:text-base">Rất khó (2)</span>
-                <span class="text-[11px] opacity-80 font-medium mt-0.5">Sớm</span>
+                <span id="fc-interval-2" class="text-[11px] opacity-80 font-medium mt-0.5">Sớm</span>
               </button>
               <button onclick="rateCard(3)" class="btn-rate-hard py-3 sm:py-3.5 px-2.5 font-bold text-xs sm:text-sm rounded-2xl transition flex flex-col items-center cursor-pointer shadow-sm" aria-label="Khó (3) Ôn sau 1d">
                 <span class="text-sm sm:text-base">Khó (3)</span>
-                <span class="text-[11px] opacity-80 font-medium mt-0.5">Ôn sau 1d</span>
+                <span id="fc-interval-3" class="text-[11px] opacity-80 font-medium mt-0.5">Ôn sau 1d</span>
               </button>
-              <button onclick="rateCard(4)" class="btn-rate-good py-3 sm:py-3.5 px-2.5 font-bold text-xs sm:text-sm rounded-2xl transition flex flex-col items-center cursor-pointer shadow-sm" aria-label="Tốt (4) Ôn sau 3d">
+              <button onclick="rateCard(4)" class="btn-rate-good py-3 sm:py-3.5 px-2.5 font-bold text-xs sm:text-sm rounded-2xl transition flex flex-col items-center cursor-pointer shadow-sm" aria-label="Tốt (4)">
                 <span class="text-sm sm:text-base">Tốt (4)</span>
-                <span class="text-[11px] opacity-80 font-medium mt-0.5">Ôn sau 3d</span>
+                <span id="fc-interval-4" class="text-[11px] opacity-80 font-medium mt-0.5">Ôn sau 1d</span>
               </button>
-              <button onclick="rateCard(5)" class="btn-rate-easy py-3 sm:py-3.5 px-2.5 font-bold text-xs sm:text-sm rounded-2xl transition flex flex-col items-center cursor-pointer shadow-sm col-span-2 sm:col-span-1" aria-label="Dễ (5) Ôn sau 7d">
+              <button onclick="rateCard(5)" class="btn-rate-easy py-3 sm:py-3.5 px-2.5 font-bold text-xs sm:text-sm rounded-2xl transition flex flex-col items-center cursor-pointer shadow-sm col-span-2 sm:col-span-1" aria-label="Dễ (5)">
                 <span class="text-sm sm:text-base">Dễ (5)</span>
-                <span class="text-[11px] opacity-80 font-medium mt-0.5">Ôn sau 7d</span>
+                <span id="fc-interval-5" class="text-[11px] opacity-80 font-medium mt-0.5">Ôn sau 1d</span>
               </button>
             </div>
 
@@ -1405,7 +1385,7 @@
   </main>
 
   <!-- UPLOAD MODAL -->
-  <div id="modal-upload" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+  <div id="modal-upload" role="dialog" aria-modal="true" aria-labelledby="modal-upload-title" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
     <div class="uiv-modal-panel bg-white dark:bg-zinc-900 border border-transparent dark:border-zinc-800 w-full max-w-lg rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5 animate-in fade-in zoom-in duration-200">
       <div class="flex items-center justify-between">
         <div class="flex items-center space-x-2.5">
@@ -1413,7 +1393,7 @@
             <i data-lucide="file-up" class="w-6 h-6"></i>
           </div>
           <div>
-            <h3 class="text-lg font-bold text-slate-800 dark:text-zinc-100">Tải Tài Liệu Lên</h3>
+            <h3 id="modal-upload-title" class="text-lg font-bold text-slate-800 dark:text-zinc-100">Tải Tài Liệu Lên</h3>
             <p class="text-xs text-slate-400 dark:text-zinc-500">Hỗ trợ file PDF (.pdf), Word (.docx), TXT (.txt) hoặc CSV (.csv)</p>
           </div>
         </div>
@@ -1423,13 +1403,13 @@
       </div>
 
       <!-- Drag and drop zone -->
-      <div id="drop-zone" class="border-2 border-dashed border-indigo-200 dark:border-indigo-900/60 hover:border-indigo-500 dark:hover:border-indigo-400 rounded-2xl p-7 text-center bg-indigo-50/30 dark:bg-indigo-950/20 cursor-pointer transition-all duration-200 relative group" onclick="document.getElementById('file-input').click()">
+      <div id="drop-zone" role="button" tabindex="0" aria-label="Chọn hoặc kéo thả file tài liệu để tải lên" class="border-2 border-dashed border-indigo-200 dark:border-indigo-900/60 hover:border-indigo-500 dark:hover:border-indigo-400 rounded-2xl p-7 text-center bg-indigo-50/30 dark:bg-indigo-950/20 cursor-pointer transition-all duration-200 relative group" onclick="document.getElementById('file-input').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('file-input').click();}">
         <input type="file" id="file-input" class="hidden" accept=".pdf,.docx,.txt,.csv" onchange="handleFileSelect(event)">
         <div id="drop-icon-box" class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300 flex items-center justify-center transition-transform group-hover:scale-105 shadow-2xs">
           <i data-lucide="file-up" class="w-6 h-6"></i>
         </div>
         <p id="drop-text" class="text-sm font-semibold text-slate-700 dark:text-zinc-200">Kéo thả file vào đây hoặc <span class="text-indigo-600 dark:text-indigo-400 underline font-bold">chọn từ máy tính</span></p>
-        <p class="text-xs text-slate-400 dark:text-zinc-500 mt-1">Hỗ trợ đầy đủ các định dạng văn bản (tối đa 50MB)</p>
+        <p class="text-xs text-slate-400 dark:text-zinc-500 mt-1">Hỗ trợ đầy đủ các định dạng văn bản (tối đa 25MB)</p>
         <div class="flex items-center justify-center gap-2 mt-3.5 flex-wrap">
           <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-black bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60 shadow-2xs">
             <i data-lucide="file-text" class="w-3 h-3 mr-1 inline text-rose-600"></i>PDF
@@ -1488,14 +1468,14 @@
   </div>
 
   <!-- SETTINGS MODAL -->
-  <div id="modal-settings" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+  <div id="modal-settings" role="dialog" aria-modal="true" aria-labelledby="modal-settings-title" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
     <div class="uiv-modal-panel bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 w-full max-w-md rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between">
         <div class="flex items-center space-x-2.5">
           <div class="p-2 bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 rounded-xl">
             <i data-lucide="settings-2" class="w-5 h-5"></i>
           </div>
-          <h3 class="text-lg font-bold text-slate-800 dark:text-zinc-100">Cài Đặt Hệ Thống</h3>
+          <h3 id="modal-settings-title" class="text-lg font-bold text-slate-800 dark:text-zinc-100">Cài Đặt Hệ Thống</h3>
         </div>
         <button onclick="closeSettingsModal()" class="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 rounded-full cursor-pointer" aria-label="Đóng cài đặt">
           <i data-lucide="x" class="w-5 h-5"></i>
@@ -1684,6 +1664,22 @@
                 </button>
               </div>
             </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider mb-1.5">Chế độ mượt (Tối ưu máy yếu)</label>
+              <div class="grid grid-cols-3 gap-2" id="perf-mode-options">
+                <button type="button" onclick="setPerfMode('auto')" data-perf-mode="auto" class="perf-mode-btn flex items-center justify-center py-2 px-2 border border-slate-200 dark:border-zinc-800 rounded-xl text-xs font-semibold transition cursor-pointer" aria-label="Hiệu ứng Tự động">
+                  <span>Tự động</span>
+                </button>
+                <button type="button" onclick="setPerfMode('smooth')" data-perf-mode="smooth" class="perf-mode-btn flex items-center justify-center py-2 px-2 border border-slate-200 dark:border-zinc-800 rounded-xl text-xs font-semibold transition cursor-pointer" aria-label="Bật mượt máy yếu">
+                  <span>Siêu mượt</span>
+                </button>
+                <button type="button" onclick="setPerfMode('full')" data-perf-mode="full" class="perf-mode-btn flex items-center justify-center py-2 px-2 border border-slate-200 dark:border-zinc-800 rounded-xl text-xs font-semibold transition cursor-pointer" aria-label="Đầy đủ hiệu ứng">
+                  <span>Đầy đủ</span>
+                </button>
+              </div>
+              <p class="text-[11px] mt-1 text-slate-400 dark:text-zinc-500">Giảm hiệu ứng blur/chuyển động nặng giúp cuộn mượt trên thiết bị yếu mà giữ nguyên bố cục.</p>
+            </div>
           </div>
         </div>
 
@@ -1711,30 +1707,30 @@
             <p class="text-[11px] font-medium text-slate-400 mb-1.5">Hoặc chọn hình nền mẫu có sẵn:</p>
             <div class="grid grid-cols-5 gap-1.5" id="bg-presets-container">
               <!-- Preset 0: Mặc định (Trơn) -->
-              <div onclick="removeBackground()" class="bg-preset-thumb h-12 bg-slate-100 dark:bg-slate-800 flex flex-col items-center justify-center text-slate-400 border-2 border-slate-200 dark:border-slate-700 active" data-preset="none" title="Nền trơn mặc định">
+              <div onclick="removeBackground()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();removeBackground();}" role="button" tabindex="0" aria-label="Nền trơn mặc định" class="bg-preset-thumb h-12 bg-slate-100 dark:bg-slate-800 flex flex-col items-center justify-center text-slate-400 border-2 border-slate-200 dark:border-slate-700 active" data-preset="none" title="Nền trơn mặc định">
                 <i data-lucide="ban" class="w-4 h-4"></i>
                 <span class="text-[9px] font-medium mt-0.5">Trơn</span>
               </div>
               <!-- Preset 1: Góc học tập tối giản -->
-              <div onclick="setBackgroundPreset('workspace')" class="bg-preset-thumb h-12 bg-cover bg-center border-2" data-preset="workspace" title="Góc học tập tối giản" style="background-image: url('https://images.unsplash.com/photo-1499750310107-5fef28a66643?q=80&w=300&auto=format&fit=crop');">
+              <div onclick="setBackgroundPreset('workspace')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();setBackgroundPreset('workspace');}" role="button" tabindex="0" aria-label="Hình nền Góc học tập tối giản" class="bg-preset-thumb h-12 bg-cover bg-center border-2" data-preset="workspace" title="Góc học tập tối giản" style="background-image: url('https://images.unsplash.com/photo-1499750310107-5fef28a66643?q=80&w=300&auto=format&fit=crop');">
                 <div class="w-full h-full bg-black/20 flex items-center justify-center">
                   <i data-lucide="check" class="check-icon w-4 h-4 text-white hidden drop-shadow"></i>
                 </div>
               </div>
               <!-- Preset 2: Rừng thông mờ sương -->
-              <div onclick="setBackgroundPreset('nature')" class="bg-preset-thumb h-12 bg-cover bg-center border-2" data-preset="nature" title="Rừng thông mờ sương" style="background-image: url('https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?q=80&w=300&auto=format&fit=crop');">
+              <div onclick="setBackgroundPreset('nature')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();setBackgroundPreset('nature');}" role="button" tabindex="0" aria-label="Hình nền Rừng thông mờ sương" class="bg-preset-thumb h-12 bg-cover bg-center border-2" data-preset="nature" title="Rừng thông mờ sương" style="background-image: url('https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?q=80&w=300&auto=format&fit=crop');">
                 <div class="w-full h-full bg-black/20 flex items-center justify-center">
                   <i data-lucide="check" class="check-icon w-4 h-4 text-white hidden drop-shadow"></i>
                 </div>
               </div>
               <!-- Preset 3: Bầu trời đêm ngàn sao -->
-              <div onclick="setBackgroundPreset('night')" class="bg-preset-thumb h-12 bg-cover bg-center border-2" data-preset="night" title="Bầu trời đêm ngàn sao" style="background-image: url('https://images.unsplash.com/photo-1506703719100-a0f3a48c0f86?q=80&w=300&auto=format&fit=crop');">
+              <div onclick="setBackgroundPreset('night')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();setBackgroundPreset('night');}" role="button" tabindex="0" aria-label="Hình nền Bầu trời đêm ngàn sao" class="bg-preset-thumb h-12 bg-cover bg-center border-2" data-preset="night" title="Bầu trời đêm ngàn sao" style="background-image: url('https://images.unsplash.com/photo-1506703719100-a0f3a48c0f86?q=80&w=300&auto=format&fit=crop');">
                 <div class="w-full h-full bg-black/20 flex items-center justify-center">
                   <i data-lucide="check" class="check-icon w-4 h-4 text-white hidden drop-shadow"></i>
                 </div>
               </div>
               <!-- Preset 4: Hoàng hôn biển dịu êm -->
-              <div onclick="setBackgroundPreset('sunset')" class="bg-preset-thumb h-12 bg-cover bg-center border-2" data-preset="sunset" title="Hoàng hôn dịu êm" style="background-image: url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?q=80&w=300&auto=format&fit=crop');">
+              <div onclick="setBackgroundPreset('sunset')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();setBackgroundPreset('sunset');}" role="button" tabindex="0" aria-label="Hình nền Hoàng hôn dịu êm" class="bg-preset-thumb h-12 bg-cover bg-center border-2" data-preset="sunset" title="Hoàng hôn dịu êm" style="background-image: url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?q=80&w=300&auto=format&fit=crop');">
                 <div class="w-full h-full bg-black/20 flex items-center justify-center">
                   <i data-lucide="check" class="check-icon w-3.5 h-3.5 text-white hidden drop-shadow"></i>
                 </div>
@@ -1788,10 +1784,10 @@
   </div>
 
   <!-- ADD MANUAL WORD MODAL -->
-  <div id="modal-add-word" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+  <div id="modal-add-word" role="dialog" aria-modal="true" aria-labelledby="modal-add-word-title" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
     <div class="uiv-modal-panel bg-white dark:bg-zinc-900 border border-transparent dark:border-zinc-800 w-full max-w-md rounded-3xl p-6 sm:p-8 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
-        <h3 class="text-lg font-bold text-slate-800 dark:text-zinc-100">Thêm Từ Vựng Mới</h3>
+        <h3 id="modal-add-word-title" class="text-lg font-bold text-slate-800 dark:text-zinc-100">Thêm Từ Vựng Mới</h3>
         <button onclick="closeAddWordModal()" class="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 rounded-full cursor-pointer" aria-label="Đóng">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
@@ -1860,34 +1856,34 @@
   </div>
 
   <!-- Premade Decks Modal -->
-  <div id="premade-modal" class="fixed inset-0 bg-slate-900/60 dark:bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+  <div id="premade-modal" role="dialog" aria-modal="true" aria-labelledby="premade-modal-title" class="fixed inset-0 bg-slate-900/60 dark:bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4 opacity-0 transition-opacity duration-300">
     <div class="uiv-modal-panel bg-white dark:bg-[#0d0d0d] w-full max-w-md rounded-3xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-300 border border-slate-200 dark:border-zinc-800">
       <div class="p-6 border-b border-slate-100 dark:border-zinc-800 flex justify-between items-center">
-        <h3 class="font-bold text-lg text-slate-800 dark:text-zinc-100">Thư viện Bộ từ vựng</h3>
+        <h3 id="premade-modal-title" class="font-bold text-lg text-slate-800 dark:text-zinc-100">Thư viện Bộ từ vựng</h3>
         <button onclick="closePremadeModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-zinc-300 p-1 rounded-lg transition cursor-pointer" aria-label="Đóng thư viện"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <div class="p-6 space-y-3">
-        <button onclick="loadPremadeDeck('toeic')" class="uiv-glass-card uiv-beam-card w-full p-4 border border-slate-200 dark:border-zinc-800 rounded-2xl hover:border-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 text-left transition flex items-center justify-between cursor-pointer group" aria-label="600 Từ vựng TOEIC cơ bản Nạp danh sách từ cốt lõi cho kỳ thi TOEIC">
+        <button onclick="loadPremadeDeck('toeic')" class="uiv-glass-card uiv-beam-card w-full p-4 border border-slate-200 dark:border-zinc-800 rounded-2xl hover:border-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 text-left transition flex items-center justify-between cursor-pointer group" aria-label="Từ vựng TOEIC cốt lõi Nạp 20 từ vựng chọn lọc cho kỳ thi TOEIC">
           <div class="uiv-floating-orbs" aria-hidden="true">
             <span class="uiv-orb uiv-orb-1"></span>
             <span class="uiv-orb uiv-orb-2"></span>
             <span class="uiv-orb uiv-orb-3"></span>
           </div>
           <div class="relative z-10">
-            <h4 class="font-bold text-slate-800 dark:text-zinc-100 text-sm group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">600 Từ vựng TOEIC cơ bản</h4>
-            <p class="text-xs text-slate-500 mt-1">Nạp danh sách từ cốt lõi cho kỳ thi TOEIC</p>
+            <h4 class="font-bold text-slate-800 dark:text-zinc-100 text-sm group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">Từ vựng TOEIC cốt lõi</h4>
+            <p class="text-xs text-slate-500 mt-1">Nạp 20 từ vựng chọn lọc cho kỳ thi TOEIC</p>
           </div>
           <i data-lucide="plus-circle" class="w-5 h-5 text-indigo-500 flex-shrink-0 ml-2 relative z-10"></i>
         </button>
-        <button onclick="loadPremadeDeck('oxford')" class="uiv-glass-card uiv-beam-card w-full p-4 border border-slate-200 dark:border-zinc-800 rounded-2xl hover:border-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 text-left transition flex items-center justify-between cursor-pointer group" aria-label="Oxford 3000 (Rút gọn) Nạp các từ vựng giao tiếp thông dụng nhất">
+        <button onclick="loadPremadeDeck('oxford')" class="uiv-glass-card uiv-beam-card w-full p-4 border border-slate-200 dark:border-zinc-800 rounded-2xl hover:border-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 text-left transition flex items-center justify-between cursor-pointer group" aria-label="Oxford 3000 (Chọn lọc) Nạp 20 từ vựng giao tiếp &amp; học thuật thông dụng">
           <div class="uiv-floating-orbs" aria-hidden="true">
             <span class="uiv-orb uiv-orb-1"></span>
             <span class="uiv-orb uiv-orb-2"></span>
             <span class="uiv-orb uiv-orb-3"></span>
           </div>
           <div class="relative z-10">
-            <h4 class="font-bold text-slate-800 dark:text-zinc-100 text-sm group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">Oxford 3000 (Rút gọn)</h4>
-            <p class="text-xs text-slate-500 mt-1">Nạp các từ vựng giao tiếp thông dụng nhất</p>
+            <h4 class="font-bold text-slate-800 dark:text-zinc-100 text-sm group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">Oxford 3000 (Chọn lọc)</h4>
+            <p class="text-xs text-slate-500 mt-1">Nạp 20 từ vựng giao tiếp &amp; học thuật thông dụng</p>
           </div>
           <i data-lucide="plus-circle" class="w-5 h-5 text-indigo-500 flex-shrink-0 ml-2 relative z-10"></i>
         </button>
@@ -1919,8 +1915,8 @@
   <audio id="global-tts-audio" preload="auto" class="hidden"></audio>
 
   <!-- Application Logic & UI Motion Runtime (Cache-Busted) -->
-  <script src="/static/app.js?v=20261125_ai3"></script>
-  <script src="/static/js/ui-motion.js?v=20261125_ai3"></script>
-  <script>lucide.createIcons();</script>
+  <script src="/static/app.js?v=20261206_opt2"></script>
+  <script src="/static/js/ui-motion.js?v=20261206_opt2"></script>
+  <script>if (window.lucide) lucide.createIcons();</script>
 </body>
 </html>

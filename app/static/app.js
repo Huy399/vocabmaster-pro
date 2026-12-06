@@ -466,6 +466,38 @@ function getEnglishLemmaCandidates(word) {
   return Array.from(new Set(cands.filter(c => c && c.length >= 2)));
 }
 
+let _lastModalTriggerEl = null;
+
+function refreshIcons(root) {
+  try {
+    if (window.lucide && typeof window.lucide.createIcons === 'function') {
+      window.lucide.createIcons({ root: root || document });
+    }
+  } catch (_) {}
+}
+
+function captureModalFocusTrigger() {
+  if (document.activeElement && document.activeElement !== document.body) {
+    _lastModalTriggerEl = document.activeElement;
+  }
+}
+
+function focusModalSafely(modalEl) {
+  if (!modalEl) return;
+  const focusTarget = modalEl.querySelector('input:not([type="hidden"]), select, textarea, button, [tabindex]:not([tabindex="-1"])');
+  if (focusTarget) {
+    window.requestAnimationFrame(() => focusTarget.focus());
+  }
+}
+
+function restoreModalFocusTrigger() {
+  if (_lastModalTriggerEl && _lastModalTriggerEl.isConnected && typeof _lastModalTriggerEl.focus === 'function') {
+    const el = _lastModalTriggerEl;
+    _lastModalTriggerEl = null;
+    window.requestAnimationFrame(() => el.focus());
+  }
+}
+
 function closeAllModals() {
   const upload = document.getElementById('modal-upload');
   if (upload && !upload.classList.contains('hidden')) closeUploadModal();
@@ -484,8 +516,9 @@ function closeAllModals() {
 // Initialization & Global Event Listeners
 // ==========================================
 document.addEventListener('DOMContentLoaded', () => {
-  // Initialize Theme, Background & Drop Zone
+  // Initialize Theme, Performance Mode, Background & Drop Zone
   initTheme();
+  initPerfMode();
   initBackground();
   initUploadDropZone();
 
@@ -640,13 +673,15 @@ function switchTab(tabName) {
     vocabDebounceTimer = null;
   }
 
-  // Update Tab buttons
+  // Update Tab buttons + ARIA selected state
   document.querySelectorAll('.tab-btn').forEach(btn => {
     btn.classList.remove('active');
+    btn.setAttribute('aria-selected', 'false');
   });
   const activeBtn = document.getElementById(`tab-btn-${tabName}`);
   if (activeBtn) {
     activeBtn.classList.add('active');
+    activeBtn.setAttribute('aria-selected', 'true');
   }
 
   // Hide all panes
@@ -675,7 +710,7 @@ function switchTab(tabName) {
     renderVocabTable();
   }
 
-  lucide.createIcons();
+  refreshIcons(pane || document);
 
   // Sync sidebar glider & pane entrance motion
   window.VocabUI?.updateSidebarGlider?.(tabName);
@@ -999,7 +1034,8 @@ const GLUED_VN_MAP = {
   'kẻthù': 'kẻ thù', 'nữhoàng': 'nữ hoàng', 'nghệsĩ': 'nghệ sĩ', 'nghỉhưu': 'nghỉ hưu',
   'nghỉviệc': 'nghỉ việc', 'nhỏgiọt': 'nhỏ giọt', 'phủđịnh': 'phủ định', 'quảhạch': 'quả hạch',
   'sởhữu': 'sở hữu', 'sợhãi': 'sợ hãi', 'thịlực': 'thị lực', 'thủđoạn': 'thủ đoạn',
-  'thợchụp': 'thợ chụp', 'thểdiện': 'thể diện', 'hồsơ': 'hồ sơ'
+  'thợchụp': 'thợ chụp', 'thểdiện': 'thể diện', 'hồsơ': 'hồ sơ',
+  'phụnữ': 'phụ nữ', 'phụhuynh': 'phụ huynh'
 };
 
 function cleanVietnamese(text) {
@@ -1089,6 +1125,21 @@ function formatCleanSentence(sentence, word) {
 // ==========================================
 // 1. FLASHCARDS 3D MODE
 // ==========================================
+function previewSm2Interval(wordObj, quality, mode) {
+  const reps = Math.max(0, parseInt(wordObj?.repetitions, 10) || 0);
+  const ef = parseFloat(wordObj?.ease_factor) || 2.5;
+  const curInt = Math.max(1, parseInt(wordObj?.interval, 10) || 1);
+  if (quality < 3) {
+    if (mode === 'flashcard') return quality === 1 ? 'Ôn ngay' : 'Sớm';
+    return quality === 1 ? 'Hôm nay' : '+1 ngày';
+  }
+  let nextInt = 1;
+  if (reps === 0) nextInt = 1;
+  else if (reps === 1) nextInt = 6;
+  else nextInt = Math.min(365, Math.max(1, Math.round(curInt * ef)));
+  return mode === 'flashcard' ? `Ôn sau ${nextInt}d` : `+${nextInt} ngày`;
+}
+
 function renderFlashcard() {
   const cardInner = document.getElementById('flashcard-inner');
   const jumpInput = document.getElementById('fc-jump-input');
@@ -1153,6 +1204,12 @@ function renderFlashcard() {
   document.getElementById('fc-back-meaning').textContent = cleanVietnamese(w.meaning_vi);
   const cleanSentence = formatCleanSentence(w.example_sentence, fcWord);
   document.getElementById('fc-back-example').textContent = cleanSentence ? `"${cleanSentence}"` : `Example for ${fcWord}`;
+
+  // Dynamic SM-2 interval previews on Flashcard rating buttons
+  for (let q = 1; q <= 5; q++) {
+    const fcIntEl = document.getElementById(`fc-interval-${q}`);
+    if (fcIntEl) fcIntEl.textContent = previewSm2Interval(w, q, 'flashcard');
+  }
 }
 
 function jumpToCard(val) {
@@ -1302,7 +1359,7 @@ function renderSrsCard() {
       else btn.textContent = 'Tải tài liệu lên ngay';
       btn.onclick = () => openUploadModal();
     }
-    lucide.createIcons();
+    refreshIcons(emptyState);
     return;
   }
 
@@ -1323,7 +1380,7 @@ function renderSrsCard() {
       else btn.textContent = 'Tiếp tục học với Flashcards';
       btn.onclick = () => switchTab('flashcards');
     }
-    lucide.createIcons();
+    refreshIcons(emptyState);
     if (state.srsReviewedCount > 0) {
       triggerConfetti();
       state.srsReviewedCount = 0;
@@ -1368,29 +1425,10 @@ function renderSrsCard() {
   }
 
   // Dynamic calculated interval previews based on SM-2
-  const reps = Math.max(0, parseInt(w.repetitions) || 0);
-  const ef = parseFloat(w.ease_factor) || 2.5;
-  const curInt = Math.max(1, parseInt(w.interval) || 1);
-
-  function calcDynamicInterval(quality) {
-    if (quality < 3) return quality === 1 ? 'Hôm nay' : '+1 ngày';
-    let nextInt = 1;
-    if (reps === 0) nextInt = 1;
-    else if (reps === 1) nextInt = 6;
-    else nextInt = Math.min(365, Math.max(1, Math.round(curInt * ef)));
-    return `+${nextInt} ngày`;
+  for (let q = 1; q <= 5; q++) {
+    const intEl = document.getElementById(`srs-interval-${q}`);
+    if (intEl) intEl.textContent = previewSm2Interval(w, q, 'srs');
   }
-
-  const int1 = document.getElementById('srs-interval-1');
-  const int2 = document.getElementById('srs-interval-2');
-  const int3 = document.getElementById('srs-interval-3');
-  const int4 = document.getElementById('srs-interval-4');
-  const int5 = document.getElementById('srs-interval-5');
-  if (int1) int1.textContent = 'Hôm nay';
-  if (int2) int2.textContent = '+1 ngày';
-  if (int3) int3.textContent = calcDynamicInterval(3);
-  if (int4) int4.textContent = calcDynamicInterval(4);
-  if (int5) int5.textContent = calcDynamicInterval(5);
 
   const mode = (typeof getSrsMode === 'function') ? getSrsMode() : 'flashcard';
   const wordEl = document.getElementById('srs-word');
@@ -1798,6 +1836,7 @@ function nextFillQuestion() {
   if (!activeRegex.test(rawSentence)) {
     activeRegex = new RegExp(escapedRawWord, 'gi');
   }
+  activeRegex.lastIndex = 0;
 
   let maskedSentence = '';
   let lastIdx = 0;
@@ -1952,7 +1991,16 @@ function startMatchGame() {
     const el = document.createElement('div');
     el.className = 'match-card uiv-glass-card uiv-tilt-card p-3 sm:p-5 rounded-2xl border-2 border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 flex items-center justify-center text-center font-bold text-xs sm:text-sm md:text-base text-slate-800 dark:text-zinc-100 min-h-[90px] sm:min-h-[110px] shadow-sm cursor-pointer select-none transition-all duration-200 break-words';
     el.textContent = card.text;
+    el.setAttribute('role', 'button');
+    el.setAttribute('tabindex', '0');
+    el.setAttribute('aria-label', `${card.type === 'en' ? 'Tiếng Anh' : 'Nghĩa'}: ${card.text}`);
     el.onclick = () => handleMatchCardClick(el, card);
+    el.onkeydown = (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        handleMatchCardClick(el, card);
+      }
+    };
     grid.appendChild(el);
   });
 
@@ -2560,7 +2608,7 @@ async function saveCurrentThesaurusToDeck() {
     } else {
       btn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Đang lưu...</span>';
     }
-    lucide.createIcons();
+    refreshIcons(btn);
   }
 
   try {
@@ -2584,15 +2632,15 @@ async function saveCurrentThesaurusToDeck() {
       await loadStats();
       if (typeof triggerConfetti === 'function') triggerConfetti();
       showToast(`Đã thêm "${d.word}" vào kho từ vựng và Flashcards!`);
-      lucide.createIcons();
+      refreshIcons(document.getElementById('pane-thesaurus') || document);
     } else {
       updateThesaurusSavedState(false);
-      lucide.createIcons();
+      refreshIcons(document.getElementById('pane-thesaurus') || document);
       showToast('Không thể lưu từ vựng');
     }
   } catch (err) {
     updateThesaurusSavedState(false);
-    lucide.createIcons();
+    refreshIcons(document.getElementById('pane-thesaurus') || document);
     console.error('Error saving thesaurus word:', err);
     showToast('Lỗi kết nối khi lưu từ vựng');
   }
@@ -2604,7 +2652,7 @@ async function saveQuickThesaurusWord(btnEl, word, meaningVi, cardEl) {
   if (btnEl) {
     btnEl.disabled = true;
     btnEl.innerHTML = '<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i>';
-    lucide.createIcons();
+    refreshIcons(btnEl);
   }
 
   try {
@@ -2653,7 +2701,7 @@ async function saveQuickThesaurusWord(btnEl, word, meaningVi, cardEl) {
           });
         }
       }
-      lucide.createIcons();
+      refreshIcons(btnEl || cardEl || document);
       // Cập nhật state cục bộ có ID hợp lệ để tránh HTTP 422 khi xóa/đánh giá
       if (state.words && Array.isArray(state.words)) {
         state.words.push(savedWord);
@@ -2664,7 +2712,7 @@ async function saveQuickThesaurusWord(btnEl, word, meaningVi, cardEl) {
       if (btnEl) {
         btnEl.disabled = false;
         btnEl.innerHTML = '<i data-lucide="plus" class="w-3.5 h-3.5"></i>';
-        lucide.createIcons();
+        refreshIcons(btnEl);
       }
       showToast(`Không thể lưu từ "${word}"`);
     }
@@ -2672,7 +2720,7 @@ async function saveQuickThesaurusWord(btnEl, word, meaningVi, cardEl) {
     if (btnEl) {
       btnEl.disabled = false;
       btnEl.innerHTML = '<i data-lucide="plus" class="w-3.5 h-3.5"></i>';
-      lucide.createIcons();
+      refreshIcons(btnEl);
     }
     console.error('Error saving quick thesaurus word:', err);
     showToast('Lỗi kết nối khi lưu từ');
@@ -2699,7 +2747,9 @@ function setupReaderDelegation() {
     const wordEl = e.target.closest('.reader-word');
     if (wordEl) {
       const rawWord = wordEl.getAttribute('data-word') || wordEl.textContent;
-      const sentence = wordEl.getAttribute('data-sentence') || '';
+      const sentence = wordEl.getAttribute('data-sentence')
+        || wordEl.closest('[data-sentence]')?.getAttribute('data-sentence')
+        || '';
       const cleanWord = normalizeLookupWord(rawWord);
       if (cleanWord) lookupWord(cleanWord, sentence);
     }
@@ -2776,9 +2826,9 @@ async function loadReaderDoc(docId) {
         const savedClass = isSaved ? 'is-saved' : '';
         const displaySentence = row.sentence || `${row.word}: ${row.meaning}`;
         tbl += `
-          <tr class="hover:bg-slate-50/80 dark:hover:bg-zinc-800/60 transition">
+          <tr class="hover:bg-slate-50/80 dark:hover:bg-zinc-800/60 transition" data-sentence="${escapeHtml(displaySentence)}">
             <td class="py-2 px-3.5 font-semibold text-slate-800 dark:text-zinc-100">
-              <span class="reader-word ${savedClass} cursor-pointer" data-word="${escapeHtml(row.word)}" data-sentence="${escapeHtml(displaySentence)}">${escapeHtml(row.word)}</span>
+              <span class="reader-word ${savedClass} cursor-pointer" data-word="${escapeHtml(row.word)}">${escapeHtml(row.word)}</span>
             </td>
             <td class="py-2 px-2">
               <span class="px-1.5 py-0.5 text-[11px] rounded bg-slate-100 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400 font-mono">${escapeHtml(row.pos || '-')}</span>
@@ -2802,90 +2852,109 @@ async function loadReaderDoc(docId) {
       return tbl;
     };
 
-    for (let i = 0; i < rawLines.length; i++) {
-      const line = rawLines[i];
+    const renderLineChunk = (startIdx, endIdx) => {
+      let chunkHtml = '';
+      for (let i = startIdx; i < endIdx; i++) {
+        const line = rawLines[i];
 
-      // Format 1: Bảng phân cách bằng dấu pipe | (như Doc 11 trích xuất chuẩn)
-      if (line.includes('|')) {
-        const parts = line.split('|').map(p => p.trim());
-        const headerTest = parts[0].toLowerCase();
-        if (headerTest.includes('từ vựng') || headerTest.includes('từvựng') || headerTest === 'word') {
-          continue; // Bỏ qua tiêu đề cột bảng gốc
+        // Format 1: Bảng phân cách bằng dấu pipe |
+        if (line.includes('|')) {
+          const parts = line.split('|').map(p => p.trim());
+          const headerTest = parts[0].toLowerCase();
+          if (headerTest.includes('từ vựng') || headerTest.includes('từvựng') || headerTest === 'word') {
+            continue;
+          }
+          if (parts.length >= 2) {
+            tableRows.push({
+              word: parts[0],
+              pos: parts[1] || '',
+              ipa: parts[2] || '',
+              meaning: parts[3] || '',
+              sentence: parts[4] || ''
+            });
+            continue;
+          }
         }
-        if (parts.length >= 2) {
+
+        // Format 2: Danh sách từ có kèm phiên âm /.../
+        const ipaMatch = line.match(IPA_LINE_REGEX);
+        if (ipaMatch) {
           tableRows.push({
-            word: parts[0],
-            pos: parts[1] || '',
-            ipa: parts[2] || '',
-            meaning: parts[3] || '',
-            sentence: parts[4] || ''
+            word: ipaMatch[1].trim(),
+            pos: ipaMatch[2] ? ipaMatch[2].trim() : '',
+            ipa: ipaMatch[3].trim(),
+            meaning: ipaMatch[4] ? ipaMatch[4].trim() : ''
           });
           continue;
         }
-      }
 
-      // Format 2: Danh sách từ có kèm phiên âm /.../
-      const ipaMatch = line.match(IPA_LINE_REGEX);
-      if (ipaMatch) {
-        tableRows.push({
-          word: ipaMatch[1].trim(),
-          pos: ipaMatch[2] ? ipaMatch[2].trim() : '',
-          ipa: ipaMatch[3].trim(),
-          meaning: ipaMatch[4] ? ipaMatch[4].trim() : ''
-        });
-        continue;
-      }
-
-      // Đẩy các hàng bảng tích lũy ra trước khi vẽ đoạn văn/tiêu đề tiếp theo
-      if (tableRows.length > 0) {
-        html += flushTable();
-      }
-
-      // Format 3: Tiêu đề mục hoặc chủ đề (viết hoa hoặc bắt đầu bằng Chủ đề/Topic/Unit)
-      if (line.length < 60 && (line.toUpperCase() === line || line.startsWith('Chủ đề') || line.startsWith('Topic') || line.startsWith('Unit') || line.startsWith('Phần'))) {
-        html += `<h4 class="font-bold text-slate-800 dark:text-zinc-100 mt-5 mb-2.5 text-xs sm:text-sm tracking-wide uppercase border-b border-slate-200 dark:border-zinc-800 pb-1">${escapeHtml(line)}</h4>`;
-        continue;
-      }
-
-      // Bỏ qua dòng tiêu đề bảng độc lập thừa
-      if (/^(từ\s*vựng|loại\s*từ|phiên\s*âm|dịch\s*nghĩa)/i.test(line)) {
-        continue;
-      }
-
-      // Format 4: Đoạn văn bản bình thường (tách IPA và bọc từ tiếng Anh chuẩn xác)
-      const parts = line.split(/(\/[^\/\n]+\/)/g);
-      let lineHtml = '';
-
-      for (let pIdx = 0; pIdx < parts.length; pIdx++) {
-        const part = parts[pIdx];
-        if (pIdx % 2 === 1) {
-          // Phiên âm IPA: giữ nguyên không bọc lookup
-          lineHtml += `<span class="font-mono text-xs text-slate-400 dark:text-zinc-500">${escapeHtml(part)}</span>`;
-        } else {
-          // Tách từ tiếng Anh
-          const tokens = part.split(/(\b[a-zA-Z]+(?:[-'][a-zA-Z]+)*\b)/g);
-          tokens.forEach(tok => {
-            if (/^[a-zA-Z\']+$/.test(tok) && tok.length >= 2 && !VN_DIACRITICS.test(tok)) {
-              const clean = tok.toLowerCase();
-              const isSaved = savedWordSet.has(clean);
-              const savedClass = isSaved ? 'is-saved' : '';
-              lineHtml += `<span class="reader-word ${savedClass} cursor-pointer" data-word="${escapeHtml(tok)}" data-sentence="${escapeHtml(line)}">${escapeHtml(tok)}</span>`;
-            } else {
-              lineHtml += escapeHtml(tok);
-            }
-          });
+        if (tableRows.length > 0) {
+          chunkHtml += flushTable();
         }
+
+        if (line.length < 60 && (line.toUpperCase() === line || line.startsWith('Chủ đề') || line.startsWith('Topic') || line.startsWith('Unit') || line.startsWith('Phần'))) {
+          chunkHtml += `<h4 class="font-bold text-slate-800 dark:text-zinc-100 mt-5 mb-2.5 text-xs sm:text-sm tracking-wide uppercase border-b border-slate-200 dark:border-zinc-800 pb-1">${escapeHtml(line)}</h4>`;
+          continue;
+        }
+
+        if (/^(từ\s*vựng|loại\s*từ|phiên\s*âm|dịch\s*nghĩa)/i.test(line)) {
+          continue;
+        }
+
+        const parts = line.split(/(\/[^\/\n]+\/)/g);
+        let lineHtml = '';
+        for (let pIdx = 0; pIdx < parts.length; pIdx++) {
+          const part = parts[pIdx];
+          if (pIdx % 2 === 1) {
+            lineHtml += `<span class="font-mono text-xs text-slate-400 dark:text-zinc-500">${escapeHtml(part)}</span>`;
+          } else {
+            const tokens = part.split(/(\b[a-zA-Z]+(?:[-'][a-zA-Z]+)*\b)/g);
+            tokens.forEach(tok => {
+              if (/^[a-zA-Z\']+$/.test(tok) && tok.length >= 2 && !VN_DIACRITICS.test(tok)) {
+                const clean = tok.toLowerCase();
+                const isSaved = savedWordSet.has(clean);
+                const savedClass = isSaved ? 'is-saved' : '';
+                lineHtml += `<span class="reader-word ${savedClass} cursor-pointer" data-word="${escapeHtml(tok)}">${escapeHtml(tok)}</span>`;
+              } else {
+                lineHtml += escapeHtml(tok);
+              }
+            });
+          }
+        }
+        chunkHtml += `<p class="mb-3 leading-relaxed text-slate-700 dark:text-zinc-300" data-sentence="${escapeHtml(line)}">${lineHtml}</p>`;
       }
+      if (tableRows.length > 0) {
+        chunkHtml += flushTable();
+      }
+      return chunkHtml;
+    };
 
-      html += `<p class="mb-3 leading-relaxed text-slate-700 dark:text-zinc-300">${lineHtml}</p>`;
-    }
-
-    if (tableRows.length > 0) {
-      html += flushTable();
-    }
+    const CHUNK_LINES = 120;
+    const firstEnd = Math.min(CHUNK_LINES, rawLines.length);
+    html = renderLineChunk(0, firstEnd);
 
     container.innerHTML = html || '<p class="text-slate-400 dark:text-zinc-500 italic text-center py-20">Tài liệu không có nội dung hiển thị.</p>';
-    if (window.lucide) lucide.createIcons();
+    refreshIcons(container);
+
+    if (firstEnd < rawLines.length) {
+      let cursor = firstEnd;
+      const appendNextChunk = () => {
+        if (signal.aborted) return;
+        const nextEnd = Math.min(cursor + CHUNK_LINES, rawLines.length);
+        const chunkHtml = renderLineChunk(cursor, nextEnd);
+        if (chunkHtml) {
+          const wrapper = document.createElement('div');
+          wrapper.innerHTML = chunkHtml;
+          container.appendChild(wrapper);
+          refreshIcons(wrapper);
+        }
+        cursor = nextEnd;
+        if (cursor < rawLines.length && !signal.aborted) {
+          window.requestAnimationFrame(appendNextChunk);
+        }
+      };
+      window.requestAnimationFrame(appendNextChunk);
+    }
   } catch (err) {
     if (err.name === 'AbortError') return;
     container.innerHTML = `
@@ -2903,7 +2972,7 @@ async function deleteCurrentDocument() {
     return;
   }
   const filename = state.currentDoc.filename;
-  const confirmed = confirm(`Bạn có chắc chắn muốn xóa tài liệu "${filename}" khỏi hệ thống?\n\nLưu ý: Các từ vựng trích xuất từ tài liệu này cũng sẽ được dọn dẹp.`);
+  const confirmed = confirm(`Bạn có chắc chắn muốn xóa tài liệu "${filename}" khỏi Trình đọc?\n\nLưu ý: Thao tác này chỉ xóa tài liệu; các từ vựng đã trích xuất vẫn được giữ trong sổ tay cá nhân.`);
   if (!confirmed) return;
 
   try {
@@ -3338,7 +3407,7 @@ function renderVocabTable() {
   }).join('');
 
   // Chỉ scan icon bên trong bảng và thanh phân trang thay vì toàn bộ trang web
-  lucide.createIcons();
+  refreshIcons(document.getElementById('pane-manage') || document);
 }
 
 async function deleteWord(wordId) {
@@ -3488,14 +3557,18 @@ function initUploadDropZone() {
 }
 
 function openUploadModal() {
+  captureModalFocusTrigger();
   initUploadDropZone();
   updateAiStatusBadges();
-  document.getElementById('modal-upload').classList.remove('hidden');
+  const modal = document.getElementById('modal-upload');
+  modal.classList.remove('hidden');
+  focusModalSafely(modal);
 }
 
 function closeUploadModal() {
   document.getElementById('modal-upload').classList.add('hidden');
   resetUploadDropZone();
+  restoreModalFocusTrigger();
 }
 
 function handleFileSelect(e) {
@@ -3523,7 +3596,7 @@ async function startUpload() {
   } else {
     btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 mr-2 animate-spin inline"></i><span>${loadingText}</span>`;
   }
-  if (window.lucide) lucide.createIcons();
+  refreshIcons(btn);
 
   const formData = new FormData();
   formData.append('file', selectedUploadFile);
@@ -3683,12 +3756,32 @@ const APP_FONTS = {
   }
 };
 
+const OPTIONAL_GOOGLE_FONT_URLS = {
+  'lexend': 'https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap',
+  'plus-jakarta-sans': 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap',
+  'inter': 'https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap',
+  'nunito': 'https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap'
+};
+
+function ensureOptionalFontLoaded(fontKey) {
+  const href = OPTIONAL_GOOGLE_FONT_URLS[fontKey];
+  if (!href) return;
+  const linkId = `vocab-font-${fontKey}`;
+  if (document.getElementById(linkId)) return;
+  const link = document.createElement('link');
+  link.id = linkId;
+  link.rel = 'stylesheet';
+  link.href = href;
+  document.head.appendChild(link);
+}
+
 function initFont() {
   const savedFont = localStorage.getItem('vocabmaster_font') || 'be-vietnam-pro';
   applyFont(savedFont);
 }
 
 function applyFont(fontKey) {
+  ensureOptionalFontLoaded(fontKey);
   const fontObj = APP_FONTS[fontKey] || APP_FONTS['be-vietnam-pro'];
   state.currentFont = fontKey;
 
@@ -3735,6 +3828,48 @@ function setFontScale(scale) {
   applyFontScale(scale);
   const scaleNames = { 'normal': 'Vừa (100%)', 'medium': 'Lớn (+10%)', 'large': 'Rất lớn (+20%)' };
   showToast(`Đã đổi cỡ chữ sang ${scaleNames[scale] || scale}`);
+}
+
+function isLowEndDeviceHeuristic() {
+  try {
+    const cores = navigator.hardwareConcurrency || 8;
+    const mem = navigator.deviceMemory || 8;
+    const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return cores <= 4 || mem <= 4 || reduced;
+  } catch (_) {
+    return false;
+  }
+}
+
+function applyPerfMode(mode) {
+  const resolved = ['auto', 'smooth', 'full'].includes(mode) ? mode : 'auto';
+  const enableLite = resolved === 'smooth' || (resolved === 'auto' && isLowEndDeviceHeuristic());
+  document.documentElement.classList.toggle('uiv-lite-gpu', enableLite);
+  document.querySelectorAll('.perf-mode-btn').forEach(btn => {
+    const isActive = btn.dataset.perfMode === resolved;
+    btn.classList.toggle('active', isActive);
+    btn.classList.toggle('border-indigo-500', isActive);
+    btn.classList.toggle('bg-indigo-50', isActive);
+    btn.classList.toggle('text-indigo-700', isActive);
+    btn.classList.toggle('dark:bg-indigo-950/40', isActive);
+    btn.classList.toggle('dark:text-indigo-300', isActive);
+  });
+}
+
+function initPerfMode() {
+  const saved = localStorage.getItem('vocab_perf_mode') || 'auto';
+  applyPerfMode(saved);
+}
+
+function setPerfMode(mode) {
+  localStorage.setItem('vocab_perf_mode', mode);
+  applyPerfMode(mode);
+  const labels = {
+    'auto': 'Tự động (Theo cấu hình máy)',
+    'smooth': 'Bật mượt cho máy yếu',
+    'full': 'Đầy đủ hiệu ứng'
+  };
+  showToast(`Chế độ hiển thị: ${labels[mode] || mode}`);
 }
 
 // ==========================================
@@ -4249,18 +4384,23 @@ function syncAiSettingsUI() {
 }
 
 function openSettingsModal() {
+  captureModalFocusTrigger();
   syncAiSettingsUI();
   const voiceInput = document.getElementById('settings-tts-voice');
   if (voiceInput) voiceInput.value = state.ttsVoice;
   applyThemeMode(state.themeMode || localStorage.getItem('vocabmaster_theme_mode') || 'system');
   applyThemeColor(state.themeColor || localStorage.getItem('vocabmaster_theme_color') || 'indigo');
+  applyPerfMode(localStorage.getItem('vocab_perf_mode') || 'auto');
   applyBackgroundDOM();
-  document.getElementById('modal-settings').classList.remove('hidden');
-  if (window.lucide) lucide.createIcons();
+  const modal = document.getElementById('modal-settings');
+  modal.classList.remove('hidden');
+  refreshIcons(modal);
+  focusModalSafely(modal);
 }
 
 function closeSettingsModal() {
   document.getElementById('modal-settings').classList.add('hidden');
+  restoreModalFocusTrigger();
 }
 
 async function testGeminiKey() {
@@ -4418,11 +4558,15 @@ function saveSettings() {
 // Add Manual Word Modal Handlers
 // ==========================================
 function openAddWordModal() {
-  document.getElementById('modal-add-word').classList.remove('hidden');
+  captureModalFocusTrigger();
+  const modal = document.getElementById('modal-add-word');
+  modal.classList.remove('hidden');
+  focusModalSafely(modal);
 }
 
 function closeAddWordModal() {
   document.getElementById('modal-add-word').classList.add('hidden');
+  restoreModalFocusTrigger();
 }
 
 async function submitManualWord() {
@@ -4586,15 +4730,17 @@ function exportWordsToCSV() {
 }
 
 function openPremadeDecksModal() {
+  captureModalFocusTrigger();
   const modal = document.getElementById('premade-modal');
   if (modal) {
     modal.classList.remove('hidden');
     modal.classList.add('flex');
-    if (window.lucide) lucide.createIcons();
+    refreshIcons(modal);
     setTimeout(() => {
       modal.classList.remove('opacity-0');
       const inner = modal.querySelector('div');
       if (inner) inner.classList.remove('scale-95');
+      focusModalSafely(modal);
     }, 10);
   }
 }
@@ -4608,6 +4754,7 @@ function closePremadeModal() {
     setTimeout(() => {
       modal.classList.add('hidden');
       modal.classList.remove('flex');
+      restoreModalFocusTrigger();
     }, 300);
   }
 }
@@ -4616,54 +4763,77 @@ async function loadPremadeDeck(type) {
   let deckWords = [];
   if (type === 'toeic') {
     deckWords = [
-      { w: 'accommodate', m: 'đáp ứng, điều chỉnh cho phù hợp', i: '/əˈkɒm.ə.deɪt/', pos: 'v', s: 'The new hotel was designed to accommodate higher volumes of visitors.' },
-      { w: 'negotiation', m: 'sự đàm phán, thương lượng', i: '/nɪˌɡəʊ.ʃiˈeɪ.ʃən/', pos: 'n', s: 'The contract terms are still under careful negotiation.' },
-      { w: 'implement', m: 'triển khai thực hiện', i: '/ˈɪm.plɪ.ment/', pos: 'v', s: 'The changes to the management system will be implemented next month.' },
-      { w: 'revenue', m: 'doanh thu', i: '/ˈrev.ən.juː/', pos: 'n', s: 'The company reported a substantial increase in annual revenue.' },
-      { w: 'strategy', m: 'chiến lược', i: '/ˈstræt.ə.dʒi/', pos: 'n', s: 'Their marketing strategy involves expanding directly into online channels.' },
-      { w: 'agenda', m: 'chương trình nghị sự, lịch trình', i: '/əˈdʒen.də/', pos: 'n', s: 'There are several important items on today\'s meeting agenda.' },
-      { w: 'collaborate', m: 'hợp tác, phối hợp', i: '/kəˈlæb.ə.reɪt/', pos: 'v', s: 'Two departments agreed to collaborate on the upcoming project.' },
-      { w: 'inventory', m: 'hàng tồn kho, bản kiểm kê', i: '/ˈɪn.vən.tɔːr.i/', pos: 'n', s: 'The warehouse conducts a complete inventory check each quarter.' },
-      { w: 'candidate', m: 'ứng viên ứng tuyển', i: '/ˈkæn.dɪ.dət/', pos: 'n', s: 'She proved to be the most qualified candidate for the position.' },
-      { w: 'productive', m: 'có năng suất cao, hiệu quả', i: '/prəˈdʌk.tɪv/', pos: 'adj', s: 'Employees are significantly more productive in an ergonomic environment.' }
+      { w: 'accommodate', m: 'đáp ứng, điều chỉnh cho phù hợp', i: '/əˈkɒm.ə.deɪt/', pos: 'verb', s: 'The new hotel was designed to accommodate higher volumes of visitors.' },
+      { w: 'negotiation', m: 'sự đàm phán, thương lượng', i: '/nɪˌɡəʊ.ʃiˈeɪ.ʃən/', pos: 'noun', s: 'The contract terms are still under careful negotiation.' },
+      { w: 'implement', m: 'triển khai thực hiện', i: '/ˈɪm.plɪ.ment/', pos: 'verb', s: 'The changes to the management system will be implemented next month.' },
+      { w: 'revenue', m: 'doanh thu', i: '/ˈrev.ən.juː/', pos: 'noun', s: 'The company reported a substantial increase in annual revenue.' },
+      { w: 'strategy', m: 'chiến lược', i: '/ˈstræt.ə.dʒi/', pos: 'noun', s: 'Their marketing strategy involves expanding directly into online channels.' },
+      { w: 'agenda', m: 'chương trình nghị sự, lịch trình', i: '/əˈdʒen.də/', pos: 'noun', s: 'There are several important items on today\'s meeting agenda.' },
+      { w: 'collaborate', m: 'hợp tác, phối hợp', i: '/kəˈlæb.ə.reɪt/', pos: 'verb', s: 'Two departments agreed to collaborate on the upcoming project.' },
+      { w: 'inventory', m: 'hàng tồn kho, bản kiểm kê', i: '/ˈɪn.vən.tɔːr.i/', pos: 'noun', s: 'The warehouse conducts a complete inventory check each quarter.' },
+      { w: 'candidate', m: 'ứng viên ứng tuyển', i: '/ˈkæn.dɪ.dət/', pos: 'noun', s: 'She proved to be the most qualified candidate for the position.' },
+      { w: 'productive', m: 'có năng suất cao, hiệu quả', i: '/prəˈdʌk.tɪv/', pos: 'adjective', s: 'Employees are significantly more productive in an ergonomic environment.' },
+      { w: 'allocate', m: 'phân bổ, chỉ định', i: '/ˈæl.ə.keɪt/', pos: 'verb', s: 'The board decided to allocate more funds to research and development.' },
+      { w: 'deadline', m: 'hạn chót hoàn thành', i: '/ˈded.laɪn/', pos: 'noun', s: 'We must submit the quarterly report before Friday\'s deadline.' },
+      { w: 'evaluate', m: 'đánh giá, thẩm định', i: '/ɪˈvæl.ju.eɪt/', pos: 'verb', s: 'Managers evaluate team performance at the end of every cycle.' },
+      { w: 'reimburse', m: 'hoàn trả chi phí', i: '/ˌriː.ɪmˈbɜːs/', pos: 'verb', s: 'The company will reimburse all approved travel expenses.' },
+      { w: 'merchandise', m: 'hàng hóa, sản phẩm thương mại', i: '/ˈmɜː.tʃən.daɪs/', pos: 'noun', s: 'All defective merchandise can be exchanged within thirty days.' },
+      { w: 'subsidiary', m: 'công ty con', i: '/səbˈsɪd.i.ər.i/', pos: 'noun', s: 'They opened a new subsidiary in Singapore last autumn.' },
+      { w: 'tentative', m: 'dự kiến, tạm thời', i: '/ˈten.tə.tɪv/', pos: 'adjective', s: 'We scheduled a tentative meeting for Tuesday morning.' },
+      { w: 'consensus', m: 'sự đồng thuận', i: '/kənˈsen.səs/', pos: 'noun', s: 'The committee reached a consensus on the annual budget.' },
+      { w: 'compliance', m: 'sự tuân thủ quy định', i: '/kəmˈplaɪ.əns/', pos: 'noun', s: 'Strict compliance with safety standards is mandatory here.' },
+      { w: 'lucrative', m: 'sinh lời cao, béo bở', i: '/ˈluː.krə.tɪv/', pos: 'adjective', s: 'The firm secured a lucrative partnership with an overseas distributor.' }
     ];
   } else if (type === 'oxford') {
     deckWords = [
-      { w: 'absolute', m: 'tuyệt đối, hoàn toàn', i: '/ˈæb.sə.luːt/', pos: 'adj', s: 'I have absolute confidence in her leadership abilities.' },
-      { w: 'campaign', m: 'chiến dịch', i: '/kæmˈpeɪn/', pos: 'n', s: 'The organization launched a nationwide awareness campaign.' },
-      { w: 'essential', m: 'thiết yếu, cốt lõi', i: '/ɪˈsen.ʃəl/', pos: 'adj', s: 'Clean water is essential for sustaining all living organisms.' },
-      { w: 'fascinating', m: 'hấp dẫn, lôi cuốn', i: '/ˈfæs.ən.eɪ.tɪŋ/', pos: 'adj', s: 'The historical documentary offers a fascinating glimpse of ancient culture.' },
-      { w: 'guarantee', m: 'bảo đảm, cam kết', i: '/ˌɡær.ənˈtiː/', pos: 'v', s: 'The manufacturer guarantees the equipment against any defects for two years.' },
-      { w: 'frequent', m: 'thường xuyên', i: '/ˈfriː.kwənt/', pos: 'adj', s: 'Buses offer frequent service between the city center and airport.' },
-      { w: 'perspective', m: 'góc nhìn, quan điểm', i: '/pəˈspek.tɪv/', pos: 'n', s: 'Travelling abroad offers you a completely fresh perspective on life.' },
-      { w: 'significant', m: 'đáng kể, quan trọng', i: '/sɪɡˈnɪf.ɪ.kənt/', pos: 'adj', s: 'There has been a significant improvement in student performance.' },
-      { w: 'temporary', m: 'tạm thời', i: '/ˈtem.pər.ər.i/', pos: 'adj', s: 'The road closure is temporary while repairs are being finished.' },
-      { w: 'vulnerable', m: 'dễ bị tổn thương', i: '/ˈvʌl.nər.ə.bəl/', pos: 'adj', s: 'Small businesses are particularly vulnerable during financial crises.' }
+      { w: 'absolute', m: 'tuyệt đối, hoàn toàn', i: '/ˈæb.sə.luːt/', pos: 'adjective', s: 'I have absolute confidence in her leadership abilities.' },
+      { w: 'campaign', m: 'chiến dịch', i: '/kæmˈpeɪn/', pos: 'noun', s: 'The organization launched a nationwide awareness campaign.' },
+      { w: 'essential', m: 'thiết yếu, cốt lõi', i: '/ɪˈsen.ʃəl/', pos: 'adjective', s: 'Clean water is essential for sustaining all living organisms.' },
+      { w: 'fascinating', m: 'hấp dẫn, lôi cuốn', i: '/ˈfæs.ən.eɪ.tɪŋ/', pos: 'adjective', s: 'The historical documentary offers a fascinating glimpse of ancient culture.' },
+      { w: 'guarantee', m: 'bảo đảm, cam kết', i: '/ˌɡær.ənˈtiː/', pos: 'verb', s: 'The manufacturer guarantees the equipment against any defects for two years.' },
+      { w: 'frequent', m: 'thường xuyên', i: '/ˈfriː.kwənt/', pos: 'adjective', s: 'Buses offer frequent service between the city center and airport.' },
+      { w: 'perspective', m: 'góc nhìn, quan điểm', i: '/pəˈspek.tɪv/', pos: 'noun', s: 'Travelling abroad offers you a completely fresh perspective on life.' },
+      { w: 'significant', m: 'đáng kể, quan trọng', i: '/sɪɡˈnɪf.ɪ.kənt/', pos: 'adjective', s: 'There has been a significant improvement in student performance.' },
+      { w: 'temporary', m: 'tạm thời', i: '/ˈtem.pər.ər.i/', pos: 'adjective', s: 'The road closure is temporary while repairs are being finished.' },
+      { w: 'vulnerable', m: 'dễ bị tổn thương', i: '/ˈvʌl.nər.ə.bəl/', pos: 'adjective', s: 'Small businesses are particularly vulnerable during financial crises.' },
+      { w: 'abundant', m: 'dồi dào, phong phú', i: '/əˈbʌn.dənt/', pos: 'adjective', s: 'The region enjoys abundant rainfall throughout the summer season.' },
+      { w: 'contemporary', m: 'đương đại, hiện đại', i: '/kənˈtem.pər.ər.i/', pos: 'adjective', s: 'She writes essays on contemporary literature and digital art.' },
+      { w: 'demonstrate', m: 'chứng minh, minh họa', i: '/ˈdem.ən.streɪt/', pos: 'verb', s: 'The study clearly demonstrates the link between sleep and memory.' },
+      { w: 'enthusiasm', m: 'sự nhiệt huyết, hào hứng', i: '/ɪnˈθjuː.zi.æz.əm/', pos: 'noun', s: 'Students greeted the science fair announcement with great enthusiasm.' },
+      { w: 'inevitable', m: 'không thể tránh khỏi', i: '/ɪnˈev.ɪ.tə.bəl/', pos: 'adjective', s: 'Technological change makes continuous learning inevitable.' },
+      { w: 'persevere', m: 'kiên trì, bền bỉ', i: '/ˌpɜː.sɪˈvɪər/', pos: 'verb', s: 'Despite early setbacks, she chose to persevere with her research.' },
+      { w: 'reluctant', m: 'do dự, miễn cưỡng', i: '/rɪˈlʌk.tənt/', pos: 'adjective', s: 'Many residents were reluctant to support the sudden policy shift.' },
+      { w: 'sustainable', m: 'bền vững', i: '/səˈsteɪ.nə.bəl/', pos: 'adjective', s: 'Cities are investing heavily in sustainable public transit.' },
+      { w: 'transparent', m: 'minh bạch, trong suốt', i: '/trænsˈpær.ənt/', pos: 'adjective', s: 'Open communication keeps the hiring process fair and transparent.' },
+      { w: 'versatile', m: 'đa năng, linh hoạt', i: '/ˈvɜː.sə.taɪl/', pos: 'adjective', s: 'A versatile vocabulary helps you adapt to any conversation.' }
     ];
   }
-  
+
   closePremadeModal();
+  if (!deckWords.length) return;
   showToast(`⏳ Đang nạp ${deckWords.length} từ vựng bộ ${type.toUpperCase()}...`);
-  
+
   let addedCount = 0;
-  for (let i = 0; i < deckWords.length; i++) {
-    const item = deckWords[i];
-    try {
-      const res = await fetch('/api/words/manual', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+  try {
+    const res = await fetch('/api/words/batch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        words: deckWords.map(item => ({
           word: item.w,
           meaning_vi: item.m,
           ipa: item.i,
-          pos: item.pos || 'word',
+          pos: item.pos || 'vocabulary',
           example_sentence: item.s
-        })
-      });
-      if (res.ok) addedCount++;
-    } catch (e) { console.error(e); }
-  }
-  
+        }))
+      })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      addedCount = data.saved_count || (data.words ? data.words.length : deckWords.length);
+    }
+  } catch (e) { console.error(e); }
+
   await loadWords();
   await loadStats();
   showToast(`🎉 Đã nạp thành công ${addedCount} từ vựng vào kho của bạn!`);
@@ -4690,7 +4860,7 @@ function initTranslator() {
       setTimeout(() => input.focus(), 120);
     }
   }
-  if (window.lucide) lucide.createIcons();
+  refreshIcons(document.getElementById('pane-translator') || document);
 }
 
 /**
@@ -4822,7 +4992,7 @@ async function executeSmartTranslation() {
   if (emptyState) emptyState.classList.add('hidden');
   if (resultContainer) resultContainer.classList.add('hidden');
   if (loadingState) loadingState.classList.remove('hidden');
-  if (window.lucide) lucide.createIcons();
+  refreshIcons(document.getElementById('pane-translator') || document);
 
   let translation = '';
   let vocabList = [];
@@ -4934,7 +5104,7 @@ async function executeSmartTranslation() {
   // Render danh sách thẻ từ vựng bóc tách
   renderTranslatorVocabGrid(vocabList, rawText);
 
-  if (window.lucide) lucide.createIcons();
+  refreshIcons(document.getElementById('pane-translator') || document);
 }
 
 /**

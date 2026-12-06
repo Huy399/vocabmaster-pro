@@ -17,10 +17,10 @@ import requests
 import sqlite3
 from typing import List, Dict, Any, Optional, Set, Tuple
 from collections import Counter
+import math
+from collections import OrderedDict, Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from app.parsers import split_into_sentences, find_context_sentence, build_word_context_map
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
 import logging
 
 logger = logging.getLogger(__name__)
@@ -46,29 +46,30 @@ from app.ai_client import (
 
 # ======================= BỘ TĂNG TỐC TRA CỨU =======================
 # Cache LRU cho kết quả Thesaurus — tra lại từ đã tra sẽ tức thời (~0ms)
-_THESAURUS_CACHE = {}  # {word: {"result": dict, "timestamp": float}}
+_THESAURUS_CACHE: OrderedDict = OrderedDict()  # {word: {"result": dict, "timestamp": float}}
 _THESAURUS_CACHE_LOCK = threading.Lock()
 _THESAURUS_CACHE_MAX = 10000
 _THESAURUS_CACHE_TTL = 86400  # 24 giờ
 
 def _get_cached_thesaurus(word: str) -> Optional[Dict[str, Any]]:
-    """Lấy kết quả thesaurus từ cache nếu còn hạn (TTL 1h)."""
+    """Lấy kết quả thesaurus từ cache nếu còn hạn (O(1) OrderedDict LRU)."""
     with _THESAURUS_CACHE_LOCK:
         entry = _THESAURUS_CACHE.get(word)
         if entry and (time.time() - entry["timestamp"]) < _THESAURUS_CACHE_TTL:
+            _THESAURUS_CACHE.move_to_end(word)
             return entry["result"]
         elif entry:
             del _THESAURUS_CACHE[word]  # Hết hạn, xóa
     return None
 
 def _set_cached_thesaurus(word: str, result: Dict[str, Any]):
-    """Lưu kết quả thesaurus vào cache với TTL."""
+    """Lưu kết quả thesaurus vào cache với TTL (O(1) eviction)."""
     with _THESAURUS_CACHE_LOCK:
-        # Evict oldest nếu đầy
-        if len(_THESAURUS_CACHE) >= _THESAURUS_CACHE_MAX:
-            oldest_key = min(_THESAURUS_CACHE, key=lambda k: _THESAURUS_CACHE[k]["timestamp"])
-            del _THESAURUS_CACHE[oldest_key]
+        if word in _THESAURUS_CACHE:
+            _THESAURUS_CACHE.move_to_end(word)
         _THESAURUS_CACHE[word] = {"result": result, "timestamp": time.time()}
+        while len(_THESAURUS_CACHE) > _THESAURUS_CACHE_MAX:
+            _THESAURUS_CACHE.popitem(last=False)
 
 # HTTP Session với connection pooling — tái sử dụng kết nối TCP thay vì tạo mới mỗi request
 _HTTP_SESSION = None
@@ -358,6 +359,7 @@ BUILTIN_VOCAB_DB: Dict[str, Dict[str, Any]] = {
     "approximate": {"ipa": "/əˈprɒk.sɪ.mət/", "pos": "adjective", "vi": "xấp xỉ, ước chừng", "level": "B1"},
     "arbitrary": {"ipa": "/ˈɑː.bɪ.trər.i/", "pos": "adjective", "vi": "tùy tiện, độc đoán", "level": "C1"},
     "aspect": {"ipa": "/ˈæs.pekt/", "pos": "noun", "vi": "khía cạnh, phương diện", "level": "B1"},
+    "biodiversity": {"ipa": "/ˌbaɪ.əʊ.daɪˈvɜː.sə.ti/", "pos": "noun", "vi": "đa dạng sinh học", "level": "B2"},
     "assemble": {"ipa": "/əˈsem.bəl/", "pos": "verb", "vi": "lắp ráp, tập hợp lại", "level": "B2"},
     "assess": {"ipa": "/əˈses/", "pos": "verb", "vi": "đánh giá, định giá", "level": "B2"},
     "capable": {"ipa": "/ˈkeɪ.pə.bəl/", "pos": "adjective", "vi": "có năng lực, có khả năng", "level": "B2"},
@@ -837,7 +839,8 @@ GLUED_VN_MAP = {
     'kẻthù': 'kẻ thù', 'nữhoàng': 'nữ hoàng', 'nghệsĩ': 'nghệ sĩ', 'nghỉhưu': 'nghỉ hưu',
     'nghỉviệc': 'nghỉ việc', 'nhỏgiọt': 'nhỏ giọt', 'phủđịnh': 'phủ định', 'quảhạch': 'quả hạch',
     'sởhữu': 'sở hữu', 'sợhãi': 'sợ hãi', 'thịlực': 'thị lực', 'thủđoạn': 'thủ đoạn',
-    'thợchụp': 'thợ chụp', 'thểdiện': 'thể diện', 'hồsơ': 'hồ sơ'
+    'thợchụp': 'thợ chụp', 'thểdiện': 'thể diện', 'hồsơ': 'hồ sơ',
+    'phụnữ': 'phụ nữ', 'phụhuynh': 'phụ huynh'
 }
 
 def clean_vietnamese_text(text: str) -> str:
@@ -1953,7 +1956,7 @@ POLYSEMY_BLOCKED = {
     'lie': {'repose', 'fact', 'lay down', 'truth', 'rest', 'horizontal', 'recline', 'sprawl'},
     'light': {'livid', 'short', 'bulb', 'sun', 'radiance', 'casual', 'glow', 'promiscuous', 'scant', 'luminescent', 'illumination', 'wakeful', 'abstemious', 'lamp', 'lantern', 'deficient', 'frivolous', 'lite', 'dark'},
     'line': {'cable', 'cord', 'queue', 'cocaine', 'railway track', 'waiting line', 'procession'},
-    'match': {'tally', 'correspond', 'touch', 'couple', 'tournament', 'compeer', 'referee', 'flame', 'gibe', 'fit', 'fire', 'contest', 'sulfur', 'lighter', 'oppose', 'candle', 'check', 'mate', 'agree', 'jibe'},
+    'match': {'touch', 'couple', 'tournament', 'compeer', 'referee', 'flame', 'gibe', 'fire', 'contest', 'sulfur', 'lighter', 'oppose', 'candle', 'check', 'mate', 'jibe'},
     'mean': {'median', 'stingy', 'signify', 'indicate', 'denote', 'average', 'intend'},
     'mine': {'possessive pronoun', 'explosive', 'landmine', 'my', 'mine', 'torpedo'},
     'miss': {'pine', 'long for', 'unmarried lady', 'emotional ache', 'young woman', 'yearn'},
@@ -1962,21 +1965,21 @@ POLYSEMY_BLOCKED = {
     'pass': {'ticket', 'admission', 'mountain gorge', 'seduce', 'passport', 'flirt', 'permit'},
     'patient': {'sick person', 'hospital victim', 'inpatient', 'outpatient', 'client'},
     'plant': {'workshop', 'institute', 'manufactory', 'mill', 'soil', 'set', 'found', 'implant', 'refinery', 'imbed', 'engraft', 'constitute', 'embed', 'factory'},
-    'play': {'stage', 'theater', 'tragedy', 'trifle', 'shimmer', 'romp', 'render', 'drama', 'caper', 'manoeuvre', 'maneuver', 'dally', 'script', 'frolic', 'gambol', 'flirt', 'comedy'},
-    'point': {'argument', 'head', 'percentage point', 'taper', 'channelize', 'maneuver', 'gunpoint', 'detail', 'direct', 'full stop', 'sharpen', 'decimal point', 'aim', 'goal', 'power point', 'period', 'steer', 'unpointedness', 'purpose'},
+    'play': {'stage', 'theater', 'tragedy', 'trifle', 'shimmer', 'render', 'drama', 'caper', 'manoeuvre', 'maneuver', 'dally', 'script', 'gambol', 'flirt', 'comedy'},
+    'point': {'argument', 'head', 'percentage point', 'channelize', 'maneuver', 'gunpoint', 'detail', 'direct', 'full stop', 'sharpen', 'decimal point', 'aim', 'goal', 'power point', 'period', 'steer', 'unpointedness', 'purpose'},
     'post': {'parcel', 'pillar', 'timber', 'stake', 'mail', 'letter', 'job assignment', 'stamp'},
     'present': {'gift', 'deliver', 'showcase', 'donation', 'introduce', 'exhibit', 'souvenir'},
     'press': {'ironing', 'journalist', 'media', 'iron', 'wrinkle', 'newspaper', 'reporter'},
     'race': {'hie', 'wash', 'lineage', 'hasten', 'ethnicity', 'demographic', 'breed', 'ancestry'},
     'refuse': {'garbage', 'rubbish', 'sewage', 'waste', 'debris', 'trash', 'litter'},
     'right': {'conservative', 'wing', 'direction', 'privilege', 'left', 'turn', 'entitlement'},
-    'ring': {'surround', 'environ', 'band', 'pack', 'peal', 'chime', 'toll', 'mob', 'gang', 'reverberate', 'telephone', 'bell', 'cartel', 'lot', 'echo', 'syndicate', 'resound'},
+    'ring': {'surround', 'environ', 'pack', 'peal', 'chime', 'toll', 'mob', 'gang', 'reverberate', 'telephone', 'bell', 'cartel', 'lot', 'echo', 'syndicate', 'resound'},
     'rock': {'tilt', 'drug', 'pop music', 'oscillate', 'swing', 'punk', 'guitar', 'sway', 'cradle'},
     'run': {'campaign', 'ladder', 'streak', 'black market', 'scarper', 'consort', 'unravel', 'scat', 'bleed', 'lam', 'ply', 'melt'},
     'scale': {'fish scale', 'reptile skin', 'mount', 'octave', 'balance', 'kitchen scale', 'climb'},
     'set': {'hardened', 'congeal', 'bent', 'solidify', 'band', 'circle', 'rigid', 'lot', 'jell'},
     'sound': {'noise', 'volume', 'acoustic', 'ear', 'gas', 'decibel', 'liquid', 'audio'},
-    'spring': {'natural spring', 'give', 'winter', 'metal spring', 'rebound', 'summer', 'autumn', 'coil', 'outpouring', 'form', 'recoil', 'outflow', 'ricochet', 'fountain', 'geyser'},
+    'spring': {'natural spring', 'give', 'winter', 'metal spring', 'summer', 'autumn', 'coil', 'outpouring', 'form', 'recoil', 'outflow', 'ricochet', 'fountain', 'geyser'},
     'state': {'republic', 'country', 'territory', 'gas', 'liquid', 'government', 'nation', 'province', 'solid'},
     'suit': {'courtship', 'lawsuit', 'accommodate', 'beseem', 'causa', 'befit', 'suit of clothes', 'case', 'wooing'},
     'table': {'counter', 'desk', 'data table', 'chart', 'spreadsheet', 'grid', 'furniture', 'workbench'},
@@ -2721,7 +2724,7 @@ CURATED_SYNONYMS = {
     'old': ['aged', 'ancient', 'elderly', 'archaic', 'outdated', 'vintage', 'traditional', 'former'],
     'optimistic': ['positive', 'hopeful', 'confident', 'upbeat', 'sanguine', 'bright', 'cheerful', 'idealistic'],
     'order': ['arrangement', 'organization', 'sequence', 'structure', 'system', 'method', 'neatness'],
-    'park': ['station', 'position', 'halt', 'leave', 'stow', 'garage'],
+    'park': ['station', 'settle', 'halt', 'leave', 'stow', 'garage'],
     'pass': ['proceed', 'advance', 'move past', 'overtake', 'elapse', 'traverse', 'navigate'],
     'patient': ['tolerant', 'enduring', 'forbearing', 'calm', 'persevering', 'composed', 'stoic'],
     'plant': ['flora', 'vegetation', 'greenery', 'herb', 'shrub', 'seedling', 'botanical specimen'],
@@ -3902,6 +3905,56 @@ VIETNAMESE_PROTECTED_COMPOUNDS = {
 }
 
 
+_TFIDF_STOPWORDS = frozenset({
+    "a", "an", "the", "and", "or", "but", "if", "while", "of", "at", "by", "for",
+    "with", "about", "against", "between", "into", "through", "during", "before",
+    "after", "above", "below", "to", "from", "up", "down", "in", "out", "on",
+    "off", "over", "under", "again", "further", "then", "once", "here", "there",
+    "when", "where", "why", "how", "all", "any", "both", "each", "few", "more",
+    "most", "other", "some", "such", "no", "nor", "not", "only", "own", "same",
+    "so", "than", "too", "very", "s", "t", "can", "will", "just", "don", "should",
+    "now", "is", "am", "are", "was", "were", "be", "been", "being", "have", "has",
+    "had", "having", "do", "does", "did", "doing", "that", "this", "these", "those",
+    "as", "it", "its", "he", "she", "they", "we", "you", "who", "which", "what",
+})
+
+
+def _tokenize_tfidf(text: str) -> List[str]:
+    return [tok for tok in re.findall(r"[a-z]+", text.lower()) if tok not in _TFIDF_STOPWORDS]
+
+
+def _pure_tfidf_cosine_similarities(corpus: List[str]) -> List[float]:
+    """Pure-Python smooth TF-IDF + L2 cosine similarity of corpus[0] vs corpus[1:]."""
+    if len(corpus) <= 1:
+        return []
+    docs_tokens = [_tokenize_tfidf(doc) for doc in corpus]
+    n_docs = len(docs_tokens)
+    df: Counter = Counter()
+    for tokens in docs_tokens:
+        for term in set(tokens):
+            df[term] += 1
+    idf = {term: math.log((n_docs + 1.0) / (count + 1.0)) + 1.0 for term, count in df.items()}
+
+    def _to_vec(tokens: List[str]) -> Dict[str, float]:
+        tf = Counter(tokens)
+        vec = {t: freq * idf.get(t, 1.0) for t, freq in tf.items()}
+        norm = math.sqrt(sum(v * v for v in vec.values()))
+        if norm > 0.0:
+            for t in vec:
+                vec[t] /= norm
+        return vec
+
+    query_vec = _to_vec(docs_tokens[0])
+    if not query_vec:
+        return [0.0] * (n_docs - 1)
+    sims: List[float] = []
+    for tokens in docs_tokens[1:]:
+        cand_vec = _to_vec(tokens)
+        dot = sum(query_vec[t] * cand_vec[t] for t in query_vec if t in cand_vec)
+        sims.append(dot)
+    return sims
+
+
 def filter_by_semantic_tfidf(
     headword: str,
     target_pos: str,
@@ -3911,9 +3964,8 @@ def filter_by_semantic_tfidf(
     threshold: float = 0.05
 ) -> List[str]:
     """
-    Tính điểm tương đồng ngữ nghĩa TF-IDF Cosine Similarity giữa định nghĩa từ gốc
-    và các định nghĩa của từ ứng viên (tau >= 0.05) để ngăn ngừa hiện tượng polysemy collapse
-    (ví dụ: tool -> dick, puppet, joyride).
+    Tính điểm tương đồng ngữ nghĩa TF-IDF Cosine Similarity thuần Python giữa định nghĩa từ gốc
+    và các định nghĩa của từ ứng viên (tau >= 0.05) để ngăn ngừa hiện tượng polysemy collapse.
     """
     if not candidates:
         return []
@@ -3947,9 +3999,7 @@ def filter_by_semantic_tfidf(
         valid_cands.append(c)
 
     try:
-        vectorizer = TfidfVectorizer(stop_words='english')
-        tfidf_matrix = vectorizer.fit_transform(corpus)
-        similarities = cosine_similarity(tfidf_matrix[0:1], tfidf_matrix[1:])[0]
+        similarities = _pure_tfidf_cosine_similarities(corpus)
 
         scored = []
         for cand, score in zip(valid_cands, similarities):
@@ -4209,6 +4259,31 @@ Return ONLY JSON without markdown commentary.
             # Chặn từ từ sense sai của từ đa nghĩa (Polysemy Blocker - áp dụng cho cả syn và ant)
             if clean_word in POLYSEMY_BLOCKED and wl in POLYSEMY_BLOCKED[clean_word]:
                 continue
+            # Bảo toàn nhất quán từ loại (POS) giữa từ gốc và ứng viên chưa tinh tuyển
+            head_norm_pos = normalize_pos(default_pos)
+            if head_norm_pos in {"noun", "verb", "adjective", "adverb"}:
+                if head_norm_pos == "verb":
+                    if wl.endswith(("tion", "sion", "ment", "ness", "ity", "ance", "ence", "ism", "ship", "hood")):
+                        continue
+                    if wl.endswith("ist") and not wl.endswith(("sist", "xist", "list")):
+                        continue
+                    if wl in {"garbage", "trash", "rubbish", "waste", "debris", "mesa", "berth", "slot", "ballpark", "locomotive", "railroad"}:
+                        continue
+                elif head_norm_pos == "noun":
+                    if wl.startswith("to ") or wl.endswith(("ize", "ise", "ify")):
+                        continue
+                    if wl in {"withdraw", "distrust", "mistrust", "obstruct", "prohibit", "careen", "tilt", "cradle", "shake"}:
+                        continue
+                elif head_norm_pos == "adjective":
+                    if wl.endswith(("tion", "sion", "ness", "ity")):
+                        continue
+                    if wl in {"illumination", "glow", "radiance", "lamp", "entail"}:
+                        continue
+                cand_known_pos = PRIMARY_POS_LOOKUP.get(wl) or (BUILTIN_VOCAB_DB.get(wl) or {}).get("pos")
+                if cand_known_pos:
+                    cand_norm_pos = normalize_pos(cand_known_pos)
+                    if cand_norm_pos in {"noun", "verb", "adjective", "adverb"} and cand_norm_pos != head_norm_pos:
+                        continue
             # Kiểm tra luật từ đa nghĩa giả - KIỂM TRA HAI CHIỀU (BIDIRECTIONAL)
             if is_antonym_filter:
                 if wl in SPURIOUS_CANDIDATE_RULES:
@@ -4363,11 +4438,11 @@ Return ONLY JSON without markdown commentary.
         if clean_word in POLYSEMY_BLOCKED and w_syn in POLYSEMY_BLOCKED[clean_word]:
             continue
 
-        # 1. Definition-level POS matching: kiểm tra BẤT KỲ định nghĩa nào khớp target_code
+        # 1. Definition-level POS matching: bắt buộc có định nghĩa khớp target_code
         if defs:
             pos_codes_in_defs = {d.split('\t')[0].strip().lower() for d in defs if '\t' in d}
             if target_code and pos_codes_in_defs & {"n", "v", "adj", "adv"}:
-                if target_code not in pos_codes_in_defs and not is_pos_compatible(default_pos, tags):
+                if target_code not in pos_codes_in_defs:
                     continue
         else:
             if not is_pos_compatible(default_pos, tags):
@@ -4456,8 +4531,10 @@ Return ONLY JSON without markdown commentary.
                     if hdefs:
                         pos_codes_in_defs = {d.split('\t')[0].strip().lower() for d in hdefs if '\t' in d}
                         if target_code and pos_codes_in_defs & {"n", "v", "adj", "adv"}:
-                            if target_code not in pos_codes_in_defs and not is_pos_compatible(default_pos, htags):
+                            if target_code not in pos_codes_in_defs:
                                 continue
+                    if clean_word in POLYSEMY_BLOCKED and hw in POLYSEMY_BLOCKED[clean_word]:
+                        continue
                     raw_syns.append(hw)
                     if len(raw_syns) >= 8:
                         break

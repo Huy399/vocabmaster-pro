@@ -60,6 +60,9 @@
   const burstLastAt = new WeakMap();
 
   function prefersReducedMotion() {
+    if (document.documentElement && document.documentElement.classList.contains('uiv-lite-gpu')) {
+      return true;
+    }
     if (typeof window.matchMedia !== 'function') return false;
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }

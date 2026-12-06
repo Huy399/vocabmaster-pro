@@ -64,13 +64,13 @@ class TestComplexWordsAndEdgeInputs:
         ("sound", "adjective"),
         ("fair", "adjective"),
         ("light", "adjective"),
-        ("spring", "noun"),
+        ("spring", "verb"),
         ("run", "verb"),
         ("lead", "verb"),
         ("break", "verb"),
-        ("bar", "noun"),
-        ("ring", "verb"),
-        ("plant", "verb"),
+        ("bar", "verb"),
+        ("ring", "noun"),
+        ("plant", "noun"),
         ("match", "verb"),
         ("point", "noun"),
     ])
@@ -794,3 +794,50 @@ class TestStudyModesAndSRSStress:
         # key_0 tới key_29 phải bị loại bỏ
         assert cache.get("key_0") is None
         assert cache.get("key_49") == "value_49"
+
+    def test_api_thesaurus_does_not_mutate_cached_result(self, client):
+        """/api/thesaurus phải trả bản sao, không ghi đè 'saved' vào _THESAURUS_CACHE."""
+        from app.vocab_engine import _set_cached_thesaurus
+        _set_cached_thesaurus(
+            "immutabletest::offline",
+            {
+                "word": "immutabletest",
+                "pos": "noun",
+                "meaning_vi": "kiểm thử",
+                "synonyms": [{"word": "sample", "meaning_vi": "mẫu", "pos": "noun"}],
+                "antonyms": [],
+            },
+        )
+        try:
+            res = client.get("/api/thesaurus?word=immutabletest")
+            assert res.status_code == 200
+            cached = _THESAURUS_CACHE["immutabletest::offline"]["result"]
+            assert "is_saved" not in cached
+            assert "is_saved" not in cached["synonyms"][0]
+        finally:
+            _THESAURUS_CACHE.pop("immutabletest::offline", None)
+
+    def test_clean_vietnamese_text_separates_phu_nu(self):
+        """clean_vietnamese_text phải tách lỗi dính chữ 'phụnữ' -> 'phụ nữ'."""
+        from app.vocab_engine import clean_vietnamese_text
+        assert clean_vietnamese_text("Đàn bà, phụnữ") == "Đàn bà, phụ nữ"
+
+    def test_filter_by_semantic_tfidf_works_without_sklearn(self):
+        """Semantic TF-IDF filter phải chạy thuần Python (không phụ thuộc sklearn)."""
+        from app import vocab_engine
+        assert not hasattr(vocab_engine, "TfidfVectorizer")
+        candidates = [
+            {"word": "durable", "defs": ["adj\tsustainable and long-lasting"]},
+            {"word": "renewable", "defs": ["adj\trenewable sustainable energy"]},
+            {"word": "spoon", "defs": ["n\ta kitchen utensil"]},
+        ]
+        res = vocab_engine.filter_by_semantic_tfidf(
+            "sustainable",
+            "adjective",
+            "sustainable energy sources",
+            candidates,
+            set(),
+            threshold=0.05,
+        )
+        assert "durable" in res or "renewable" in res
+

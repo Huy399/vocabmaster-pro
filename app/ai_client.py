@@ -7,6 +7,7 @@ import os
 import re
 import json
 import time
+import socket
 import logging
 import ipaddress
 import threading
@@ -157,8 +158,26 @@ _BLOCKED_METADATA_HOSTS = {
 _BLOCKED_METADATA_IPS = {
     ipaddress.ip_address("169.254.169.254"),
     ipaddress.ip_address("169.254.170.2"),
+    ipaddress.ip_address("100.100.100.200"),
     ipaddress.ip_address("fd00:ec2::254"),
 }
+
+
+def _is_blocked_ip(ip_obj: ipaddress._BaseAddress) -> bool:
+    """Return True if IP targets cloud metadata, link-local, multicast, or blocked local network."""
+    mapped = getattr(ip_obj, "ipv4_mapped", None)
+    if mapped is not None:
+        ip_obj = mapped
+    if (
+        ip_obj in _BLOCKED_METADATA_IPS
+        or ip_obj.is_link_local
+        or ip_obj.is_multicast
+        or ip_obj.is_unspecified
+    ):
+        return True
+    if os.environ.get("BLOCK_LOCAL_AI") == "1" and (ip_obj.is_loopback or ip_obj.is_private):
+        return True
+    return False
 
 _DEFAULT_SESSION: Optional[requests.Session] = None
 _DEFAULT_SESSION_LOCK = threading.Lock()
@@ -279,15 +298,25 @@ def validate_base_url(base_url: Optional[str]) -> Optional[str]:
 
     if hostname in _BLOCKED_METADATA_HOSTS:
         raise ValueError("Base URL trỏ tới địa chỉ metadata bị chặn vì lý do bảo mật.")
+    if os.environ.get("BLOCK_LOCAL_AI") == "1" and hostname in ("localhost", "localhost.localdomain"):
+        raise ValueError("Base URL trỏ tới địa chỉ nội bộ bị chặn vì lý do bảo mật.")
 
     try:
         ip_obj = ipaddress.ip_address(hostname)
-        if ip_obj in _BLOCKED_METADATA_IPS:
-            raise ValueError("Base URL trỏ tới địa chỉ metadata bị chặn vì lý do bảo mật.")
+        if _is_blocked_ip(ip_obj):
+            raise ValueError("Base URL trỏ tới địa chỉ metadata hoặc mạng nội bộ bị chặn vì lý do bảo mật.")
     except ValueError as exc:
-        # Re-raise if it's our security error; ignore ipaddress parse failure for DNS hostnames
         if "bị chặn" in str(exc):
             raise
+        if hostname not in ("localhost", "localhost.localdomain"):
+            try:
+                infos = socket.getaddrinfo(hostname, parsed.port or (443 if scheme == "https" else 80), proto=socket.IPPROTO_TCP)
+                for info in infos:
+                    raw_ip = info[4][0].split("%")[0]
+                    if _is_blocked_ip(ipaddress.ip_address(raw_ip)):
+                        raise ValueError("Base URL phân giải tới địa chỉ bị chặn vì lý do bảo mật.")
+            except socket.gaierror:
+                pass
 
     clean_path = parsed.path.rstrip("/")
     normalized = parsed._replace(
@@ -535,7 +564,10 @@ def call_ai_json(
             "x-goog-api-key": eff_key,
         }
         last_error = ""
+        saw_404 = False
+        tried = set()
         for cand_model in models_to_try:
+            tried.add(cand_model)
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{cand_model}:generateContent"
             try:
                 resp = http.post(url, json=payload, headers=headers, timeout=timeout)
@@ -558,7 +590,11 @@ def call_ai_json(
                 if resp.status_code == 429:
                     last_error = f"Model {cand_model} vượt hạn mức (429)."
                     continue
-                if resp.status_code in (404, 500, 503):
+                if resp.status_code == 404:
+                    saw_404 = True
+                    last_error = f"Model {cand_model} tạm thời không khả dụng (404)."
+                    continue
+                if resp.status_code in (500, 503):
                     last_error = f"Model {cand_model} tạm thời không khả dụng ({resp.status_code})."
                     continue
 
@@ -567,6 +603,25 @@ def call_ai_json(
             except Exception as e:
                 last_error = f"Lỗi kết nối Gemini ({cand_model}): {str(e)}"
                 continue
+
+        # Self-healing on 404: discover live Gemini models and retry up to 2 untried models
+        if saw_404:
+            live_res = list_provider_models("gemini", eff_key, session=http)
+            if live_res.get("success"):
+                for disc_model in [m for m in live_res.get("models", []) if m not in tried][:2]:
+                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{disc_model}:generateContent"
+                    try:
+                        resp = http.post(url, json=payload, headers=headers, timeout=timeout)
+                        if resp.status_code == 200:
+                            raw_text = extract_gemini_text(resp.json())
+                            if raw_text:
+                                parsed = parse_json_from_llm(raw_text)
+                                return parsed, disc_model, None
+                        elif _is_gemini_auth_error(resp):
+                            msg = f"AUTH_ERROR: API Key Gemini không hợp lệ hoặc bị từ chối ({resp.status_code})."
+                            return None, None, redact_secret(msg, eff_key)
+                    except Exception:
+                        pass
 
         return None, None, redact_secret(last_error or "Không thể kết nối đến Google Gemini.", eff_key)
 
@@ -602,13 +657,16 @@ def call_ai_json(
         body["response_format"] = {"type": "json_object"}
 
     try:
-        resp = http.post(url, json=body, headers=headers, timeout=timeout)
+        req_kwargs: Dict[str, Any] = {"allow_redirects": False} if eff_provider == "custom" else {}
+        resp = http.post(url, json=body, headers=headers, timeout=timeout, **req_kwargs)
+        if eff_provider == "custom" and 300 <= resp.status_code < 400:
+            return None, None, f"{provider_name} chuyển hướng (HTTP {resp.status_code}) bị chặn vì lý do bảo mật."
         if resp.status_code == 400 and "response_format" in body:
             err_lower = (resp.text or "").lower()
             if any(tok in err_lower for tok in ("response_format", "json_object", "structured", "unsupported")):
                 retry_body = dict(body)
                 retry_body.pop("response_format", None)
-                resp = http.post(url, json=retry_body, headers=headers, timeout=timeout)
+                resp = http.post(url, json=retry_body, headers=headers, timeout=timeout, **req_kwargs)
 
         if resp.status_code == 200:
             data = resp.json()
@@ -821,7 +879,8 @@ def list_provider_models(
         headers["X-Title"] = "VocabMaster Pro"
 
     try:
-        resp = http.get(url, headers=headers, timeout=10)
+        req_kwargs: Dict[str, Any] = {"allow_redirects": False} if eff_provider == "custom" else {}
+        resp = http.get(url, headers=headers, timeout=10, **req_kwargs)
         if resp.status_code == 200:
             payload = resp.json() if hasattr(resp, "json") else {}
             raw_items = None
@@ -1074,7 +1133,16 @@ def test_ai_connection(
     }
 
     try:
-        resp = http.post(url, headers=headers, json=body, timeout=10)
+        req_kwargs: Dict[str, Any] = {"allow_redirects": False} if eff_provider == "custom" else {}
+        resp = http.post(url, headers=headers, json=body, timeout=10, **req_kwargs)
+        if eff_provider == "custom" and 300 <= resp.status_code < 400:
+            return {
+                "valid": False,
+                "provider": eff_provider,
+                "model": eff_model,
+                "latency_ms": int((time.perf_counter() - start) * 1000),
+                "message": f"{provider_name} chuyển hướng (HTTP {resp.status_code}) bị chặn vì lý do bảo mật.",
+            }
         latency_ms = int((time.perf_counter() - start) * 1000)
         if resp.status_code == 200:
             return {

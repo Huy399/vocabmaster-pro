@@ -400,10 +400,10 @@ class TestTier1FeatureCoverage(BaseVocabMasterTest):
     def test_t1_41_xss_in_word_creation(self):
         payload = "<script>alert('xss')</script>"
         res = self.add_word(payload, "mã độc kiểm thử")
-        self.assertEqual(res.status_code, 200)
-        # Server accepts data safely without executing or crashing
+        self.assertEqual(res.status_code, 400)
+        # Server rejects dangerous HTML/script payloads safely without persisting
         saved_words = self.client.get("/api/words").json()["words"]
-        self.assertEqual(saved_words[0]["word"], payload)
+        self.assertFalse(any("<script" in (w.get("word") or "").lower() for w in saved_words))
 
     def test_t1_42_xss_in_meaning(self):
         payload = '<img src=x onerror=alert(1)>'

@@ -434,6 +434,7 @@ def update_srs_review(word_id: int, quality: int, mode: str = "flashcard") -> Di
         updated_row = _hydrate_word_row(cursor.fetchone())
         updated_row["retrievability"] = fsrs_result.retrievability
         updated_row["is_leech"] = fsrs_result.is_leech
+        updated_row["fsrs_interval"] = fsrs_result.interval
         return updated_row
 
 def get_stats() -> Dict[str, Any]:
