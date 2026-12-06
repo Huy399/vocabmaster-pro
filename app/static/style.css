@@ -1007,7 +1007,7 @@ html.dark body.has-custom-bg header.bg-white:not([class*="uiv-"]) {
    VERTICAL SIDEBAR NAVIGATION & ULTRA-SMOOTH ANIMATIONS
    ========================================== */
 .sidebar-nav {
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition: background-color 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tab-btn {

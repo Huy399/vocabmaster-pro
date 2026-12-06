@@ -211,6 +211,7 @@ html.dark .uiv-search-glow .uiv-search-inner input::placeholder {
    -------------------------------------------------------------------------- */
 .sidebar-nav {
   position: relative;
+  top: auto;
   overflow-x: hidden;
   background: var(--uiv-surface, rgba(255, 255, 255, 0.84)) !important;
   backdrop-filter: blur(var(--uiv-glass-blur, 16px));
@@ -219,6 +220,13 @@ html.dark .uiv-search-glow .uiv-search-inner input::placeholder {
   box-shadow:
     var(--uiv-shadow-md, 0 12px 32px -12px rgba(15, 23, 42, 0.09)),
     inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+@media (min-width: 1024px) {
+  .sidebar-nav {
+    position: sticky !important;
+    top: 4.75rem;
+  }
 }
 
 html.dark .sidebar-nav {
