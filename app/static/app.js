@@ -547,9 +547,11 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // Fetch initial data
+  // Fetch initial data (load deck tree before words so saved exam filter is validated first)
   loadStats();
-  loadWords();
+  loadExamDeckTree().finally(() => {
+    loadWords();
+  });
   loadDocuments();
 
   // Keyboard Shortcuts
@@ -758,9 +760,265 @@ async function loadStats() {
   }
 }
 
+// ==========================================
+// Smart Deck Filter & Deck Tree State
+// ==========================================
+const EXAM_FILTER_STORAGE_KEY = 'vm.examFilter';
+const PHRASE9_POS_SET = new Set(['n.p', 'phr.v', 'idiom', 'adj.p', 'v.p']);
+
+function loadStoredExamFilter() {
+  try {
+    const raw = localStorage.getItem(EXAM_FILTER_STORAGE_KEY);
+    if (!raw) return { deck: '', section: '', group: '', crossOnly: false };
+    const parsed = JSON.parse(raw);
+    return {
+      deck: typeof parsed.deck === 'string' ? parsed.deck : '',
+      section: typeof parsed.section === 'string' ? parsed.section : '',
+      group: parsed.group === 'phrase9' ? 'phrase9' : '',
+      crossOnly: Boolean(parsed.crossOnly),
+    };
+  } catch (e) {
+    return { deck: '', section: '', group: '', crossOnly: false };
+  }
+}
+
+function saveExamFilter(f) {
+  try {
+    localStorage.setItem(EXAM_FILTER_STORAGE_KEY, JSON.stringify({
+      deck: f.deck || '',
+      section: f.section || '',
+      group: f.group || '',
+      crossOnly: Boolean(f.crossOnly),
+    }));
+  } catch (e) { /* ignore storage quota errors */ }
+}
+
+state.examFilter = loadStoredExamFilter();
+state.examDeckTree = null;
+state.fillMode = 'normal';
+
+function getActiveExamFilterQuery() {
+  const f = state.examFilter || {};
+  const params = new URLSearchParams();
+  if (f.deck) params.set('deck', f.deck);
+  if (f.section) params.set('section', f.section);
+  if (f.group) params.set('group', f.group);
+  if (f.crossOnly) params.set('cross_only', 'true');
+  return params.toString();
+}
+
+function buildFilteredApiUrl(baseUrl) {
+  const qs = getActiveExamFilterQuery();
+  if (!qs) return baseUrl;
+  return baseUrl.includes('?') ? `${baseUrl}&${qs}` : `${baseUrl}?${qs}`;
+}
+
+async function loadExamDeckTree() {
+  try {
+    const res = await fetch('/api/decks/tree');
+    if (!res.ok) return null;
+    const tree = await res.json();
+    state.examDeckTree = tree;
+
+    const decks = Array.isArray(tree.decks) ? tree.decks : [];
+    const f = state.examFilter || { deck: '', section: '', group: '', crossOnly: false };
+
+    // Auto-reset if stored deck no longer exists
+    if (f.deck && !decks.some(d => d.deck === f.deck)) {
+      f.deck = '';
+      f.section = '';
+      saveExamFilter(f);
+    } else if (f.deck && f.section) {
+      const curDeck = decks.find(d => d.deck === f.deck);
+      const secs = (curDeck && Array.isArray(curDeck.sections)) ? curDeck.sections : [];
+      if (!secs.some(s => s.section === f.section)) {
+        f.section = '';
+        saveExamFilter(f);
+      }
+    }
+    state.examFilter = f;
+    renderExamFilterBar();
+    renderImportedDecksInModal();
+    return tree;
+  } catch (err) {
+    console.error('Error loading deck tree:', err);
+    return null;
+  }
+}
+
+function renderExamFilterBar() {
+  const bar = document.getElementById('exam-filter-bar');
+  const decksWrap = document.getElementById('exam-filter-decks');
+  const sectionSel = document.getElementById('exam-filter-section');
+  const quickWrap = document.getElementById('exam-filter-quick');
+  if (!bar || !decksWrap || !sectionSel || !quickWrap) return;
+
+  const tree = state.examDeckTree;
+  const decks = (tree && Array.isArray(tree.decks)) ? tree.decks : [];
+  if (decks.length === 0) {
+    bar.classList.add('hidden');
+    return;
+  }
+  bar.classList.remove('hidden');
+
+  const f = state.examFilter || { deck: '', section: '', group: '', crossOnly: false };
+  const activeChipCls = 'bg-indigo-600 text-white border-indigo-600 shadow-xs';
+  const idleChipCls = 'bg-slate-100 dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 border-slate-200 dark:border-zinc-700 hover:border-indigo-400';
+
+  if (decks.length > 6) {
+    const searchVal = state.examDeckSearch || '';
+    const filteredDecks = searchVal
+      ? decks.filter(d => (d.label || d.deck).toLowerCase().includes(searchVal.toLowerCase()))
+      : decks;
+    const optsHtml = `<option value="">Tất cả (${decks.reduce((acc, d) => acc + (d.total || 0), 0)})</option>` +
+      filteredDecks.map(d =>
+        `<option value="${escapeHtml(d.deck)}" ${f.deck === d.deck ? 'selected' : ''}>${escapeHtml(d.label || d.deck)} (${Number(d.total) || 0})</option>`
+      ).join('');
+    decksWrap.innerHTML = `
+      <input type="search" id="exam-deck-search" value="${escapeHtml(searchVal)}" oninput="onExamDeckSearchInput(this.value)" placeholder="Tìm bộ đề..." class="text-xs px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 w-32 focus:outline-none focus:border-indigo-500">
+      <select id="exam-deck-select" onchange="setExamFilterDeck(this.value)" aria-label="Chọn bộ đề" class="text-xs font-semibold px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 focus:outline-none focus:border-indigo-500 cursor-pointer">${optsHtml}</select>
+    `;
+  } else {
+    const allBtn = `<button type="button" onclick="setExamFilterDeck('')" class="px-2.5 py-1 rounded-full text-xs font-bold border transition cursor-pointer ${!f.deck ? activeChipCls : idleChipCls}">Tất cả</button>`;
+    const deckBtns = decks.map(d => {
+      const isAct = f.deck === d.deck;
+      return `<button type="button" data-deck="${escapeHtml(d.deck)}" onclick="setExamFilterDeck(this.getAttribute('data-deck'))" class="px-2.5 py-1 rounded-full text-xs font-bold border transition cursor-pointer ${isAct ? activeChipCls : idleChipCls}">${escapeHtml(d.label || d.deck)} <span class="opacity-75">(${Number(d.total) || 0})</span></button>`;
+    }).join('');
+    decksWrap.innerHTML = allBtn + deckBtns;
+  }
+
+  // Section selector (shown only when a deck is active AND has sections)
+  const activeDeckObj = f.deck ? decks.find(d => d.deck === f.deck) : null;
+  const sections = (activeDeckObj && Array.isArray(activeDeckObj.sections)) ? activeDeckObj.sections : [];
+  if (sections.length > 0) {
+    sectionSel.classList.remove('hidden');
+    sectionSel.innerHTML = `<option value="">Tất cả phần</option>` +
+      sections.map(s =>
+        `<option value="${escapeHtml(s.section)}" ${f.section === s.section ? 'selected' : ''}>${escapeHtml(s.label || s.section)} (${Number(s.total) || 0})</option>`
+      ).join('');
+  } else {
+    sectionSel.classList.add('hidden');
+    sectionSel.innerHTML = '';
+  }
+
+  // Quick chips: phrase9 and cross_exam (only shown when > 0)
+  let quickHtml = '';
+  const p9Total = Number(tree?.phrase9?.total) || 0;
+  const cxTotal = Number(tree?.cross_exam?.total) || 0;
+  if (p9Total > 0) {
+    const isP9 = f.group === 'phrase9';
+    quickHtml += `<button type="button" onclick="toggleExamFilterGroup('phrase9')" class="px-2.5 py-1 rounded-full text-xs font-bold border transition cursor-pointer ${isP9 ? 'bg-violet-600 text-white border-violet-600' : idleChipCls}">🧩 Cụm từ (${p9Total})</button>`;
+  }
+  if (cxTotal > 0) {
+    const isCx = Boolean(f.crossOnly);
+    quickHtml += `<button type="button" onclick="toggleExamFilterCross()" class="px-2.5 py-1 rounded-full text-xs font-bold border transition cursor-pointer ${isCx ? 'bg-amber-500 text-white border-amber-500' : idleChipCls}">🔥 Lặp nhiều bộ (${cxTotal})</button>`;
+  }
+  quickWrap.innerHTML = quickHtml;
+}
+
+function onExamDeckSearchInput(val) {
+  state.examDeckSearch = val || '';
+  renderExamFilterBar();
+  const inp = document.getElementById('exam-deck-search');
+  if (inp) {
+    inp.focus();
+    inp.setSelectionRange(inp.value.length, inp.value.length);
+  }
+}
+
+async function applyExamFilterChange() {
+  saveExamFilter(state.examFilter);
+  renderExamFilterBar();
+  state.currentCardIndex = 0;
+  await loadWords();
+  const activePane = document.querySelector('.tab-pane:not(.hidden)');
+  if (!activePane) return;
+  if (activePane.id === 'pane-srs') initSrsSession();
+  else if (activePane.id === 'pane-quiz') initQuiz();
+  else if (activePane.id === 'pane-fill') initFillBlank();
+  else if (activePane.id === 'pane-match') startMatchGame();
+  else if (activePane.id === 'pane-manage') renderVocabTable();
+}
+
+function setExamFilterDeck(deckSlug) {
+  state.examFilter.deck = deckSlug || '';
+  state.examFilter.section = '';
+  applyExamFilterChange();
+}
+
+function onExamSectionChange(secSlug) {
+  state.examFilter.section = secSlug || '';
+  applyExamFilterChange();
+}
+
+function toggleExamFilterGroup(groupName) {
+  state.examFilter.group = (state.examFilter.group === groupName) ? '' : groupName;
+  applyExamFilterChange();
+}
+
+function toggleExamFilterCross() {
+  state.examFilter.crossOnly = !state.examFilter.crossOnly;
+  applyExamFilterChange();
+}
+
+function selectImportedDeckNode(deckSlug, sectionSlug) {
+  state.examFilter = {
+    deck: deckSlug || '',
+    section: sectionSlug || '',
+    group: '',
+    crossOnly: false,
+  };
+  closePremadeModal();
+  applyExamFilterChange().then(() => switchTab('flashcards'));
+}
+
+function renderImportedDecksInModal() {
+  const sec = document.getElementById('premade-imported-decks-section');
+  const treeEl = document.getElementById('premade-imported-decks-tree');
+  if (!sec || !treeEl) return;
+
+  const tree = state.examDeckTree;
+  const decks = (tree && Array.isArray(tree.decks)) ? tree.decks : [];
+  if (decks.length === 0) {
+    sec.classList.add('hidden');
+    treeEl.innerHTML = '';
+    return;
+  }
+
+  sec.classList.remove('hidden');
+  treeEl.innerHTML = decks.map(d => {
+    const total = Number(d.total) || 0;
+    const mastered = Number(d.mastered) || 0;
+    const trapReady = Number(d.trap_ready) || 0;
+    const pct = total > 0 ? Math.round((mastered / total) * 100) : 0;
+    const secs = Array.isArray(d.sections) ? d.sections : [];
+    const secsHtml = secs.length
+      ? `<div class="mt-2 pl-2 border-l-2 border-indigo-200 dark:border-indigo-900/60 flex flex-wrap gap-1.5">${secs.map(s =>
+          `<button type="button" data-deck="${escapeHtml(d.deck)}" data-section="${escapeHtml(s.section)}" onclick="selectImportedDeckNode(this.getAttribute('data-deck'), this.getAttribute('data-section'))" class="px-2 py-0.5 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-zinc-800 hover:bg-indigo-100 dark:hover:bg-indigo-950/60 text-slate-700 dark:text-zinc-200 transition cursor-pointer">${escapeHtml(s.label || s.section)} (${Number(s.mastered) || 0}/${Number(s.total) || 0})</button>`
+        ).join('')}</div>`
+      : '';
+
+    return `
+      <div class="p-3 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-900/50">
+        <button type="button" data-deck="${escapeHtml(d.deck)}" onclick="selectImportedDeckNode(this.getAttribute('data-deck'), '')" class="w-full text-left flex items-center justify-between gap-2 cursor-pointer group">
+          <div class="min-w-0">
+            <p class="font-bold text-sm text-slate-800 dark:text-zinc-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 truncate">${escapeHtml(d.label || d.deck)}</p>
+            <p class="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">Thành thạo ${mastered}/${total} · Bẫy sẵn sàng: ${trapReady}</p>
+          </div>
+          <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400">${pct}%</span>
+        </button>
+        <div class="w-full h-1.5 bg-slate-200 dark:bg-zinc-800 rounded-full overflow-hidden mt-2">
+          <div class="h-full bg-emerald-500 rounded-full" style="width:${pct}%"></div>
+        </div>
+        ${secsHtml}
+      </div>
+    `;
+  }).join('');
+}
+
 async function loadWords() {
   try {
-    const res = await fetch('/api/words');
+    const res = await fetch(buildFilteredApiUrl('/api/words'));
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     state.words = data.words || [];
@@ -1175,6 +1433,12 @@ function renderFlashcard() {
     if (backMeaning) backMeaning.textContent = 'Chưa có từ vựng nào được lưu';
     const backExample = document.getElementById('fc-back-example');
     if (backExample) backExample.textContent = 'Hãy tải lên tài liệu PDF hoặc Word để hệ thống tự động trích xuất từ vựng và câu ví dụ cho bạn.';
+    const backExampleBox = document.getElementById('fc-back-example-box');
+    if (backExampleBox) backExampleBox.classList.remove('hidden');
+    const backExamNote = document.getElementById('fc-back-exam-note');
+    if (backExamNote) { backExamNote.textContent = ''; backExamNote.classList.add('hidden'); }
+    const backExamMeta = document.getElementById('fc-back-exam-meta');
+    if (backExamMeta) { backExamMeta.innerHTML = ''; backExamMeta.classList.add('hidden'); }
 
     if (jumpInput) { jumpInput.value = 0; jumpInput.max = 0; }
     if (totalCount) totalCount.textContent = '/ 0';
@@ -1209,8 +1473,68 @@ function renderFlashcard() {
   // Populate Back
   document.getElementById('fc-back-word').textContent = fcWord;
   document.getElementById('fc-back-meaning').textContent = cleanVietnamese(w.meaning_vi);
-  const cleanSentence = formatCleanSentence(w.example_sentence, fcWord);
-  document.getElementById('fc-back-example').textContent = cleanSentence ? `"${cleanSentence}"` : `Example for ${fcWord}`;
+  const rawEx = (w.example_sentence || '').trim();
+  const rawNote = (w.exam_note || '').trim();
+  const backExampleBox = document.getElementById('fc-back-example-box');
+  const backExamNote = document.getElementById('fc-back-exam-note');
+  if (!rawEx && rawNote) {
+    if (backExampleBox) backExampleBox.classList.add('hidden');
+    if (backExamNote) {
+      backExamNote.textContent = rawNote;
+      backExamNote.classList.remove('hidden');
+    }
+  } else {
+    if (backExampleBox) backExampleBox.classList.remove('hidden');
+    if (backExamNote) { backExamNote.textContent = ''; backExamNote.classList.add('hidden'); }
+    const cleanSentence = formatCleanSentence(w.example_sentence, fcWord);
+    document.getElementById('fc-back-example').textContent = cleanSentence ? `"${cleanSentence}"` : `Example for ${fcWord}`;
+  }
+
+  const backExamMeta = document.getElementById('fc-back-exam-meta');
+  if (backExamMeta) {
+    const syns = Array.isArray(w.synonyms) ? w.synonyms.slice(0, 5) : [];
+    const ants = Array.isArray(w.antonyms) ? w.antonyms.slice(0, 5) : [];
+    const refs = Array.isArray(w.exam_refs) ? w.exam_refs : [];
+    const crossCount = Number(w.cross_exam_count) || 1;
+    const parts = [];
+
+    if (syns.length > 0) {
+      const pills = syns.map(s =>
+        `<button type="button" data-word="${escapeHtml(s)}" onclick="event.stopPropagation(); speakText(this.getAttribute('data-word'))" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-400/30 transition cursor-pointer">${escapeHtml(s)}</button>`
+      ).join('');
+      parts.push(`<div class="flex flex-wrap items-center gap-1"><span class="text-[10px] uppercase tracking-wider text-emerald-300/80 font-bold mr-1">Đồng nghĩa:</span>${pills}</div>`);
+    }
+    if (ants.length > 0) {
+      const pills = ants.map(a =>
+        `<button type="button" data-word="${escapeHtml(a)}" onclick="event.stopPropagation(); speakText(this.getAttribute('data-word'))" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 border border-rose-400/30 transition cursor-pointer">${escapeHtml(a)}</button>`
+      ).join('');
+      parts.push(`<div class="flex flex-wrap items-center gap-1"><span class="text-[10px] uppercase tracking-wider text-rose-300/80 font-bold mr-1">Trái nghĩa:</span>${pills}</div>`);
+    }
+
+    const badges = [];
+    refs.forEach(r => {
+      if (!r || !r.deck) return;
+      const pieces = [r.deck_label || r.deck];
+      if (r.section_label) pieces.push(r.section_label);
+      else if (r.section) pieces.push(r.section);
+      if (Array.isArray(r.questions) && r.questions.length > 0) pieces.push(r.questions.join(', '));
+      badges.push(`<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-500/25 text-indigo-200 border border-indigo-400/30">${escapeHtml(pieces.join(' · '))}</span>`);
+    });
+    if (crossCount > 1) {
+      badges.push(`<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-500/25 text-amber-200 border border-amber-400/30">🔥 ${crossCount} bộ</span>`);
+    }
+    if (badges.length > 0) {
+      parts.push(`<div class="flex flex-wrap items-center gap-1.5 pt-0.5">${badges.join('')}</div>`);
+    }
+
+    if (parts.length > 0) {
+      backExamMeta.innerHTML = parts.join('');
+      backExamMeta.classList.remove('hidden');
+    } else {
+      backExamMeta.innerHTML = '';
+      backExamMeta.classList.add('hidden');
+    }
+  }
 
   // Dynamic SM-2 interval previews on Flashcard rating buttons
   for (let q = 1; q <= 5; q++) {
@@ -1322,7 +1646,7 @@ async function initSrsSession() {
   const signal = srsAbortCtrl.signal;
 
   try {
-    const res = await fetch('/api/words/due', { signal });
+    const res = await fetch(buildFilteredApiUrl('/api/words/due'), { signal });
     if (!res.ok) return;
     const data = await res.json();
     state.dueWords = data.words || [];
@@ -1774,14 +2098,97 @@ function speakQuizWord() {
 }
 
 // ==========================================
-// 4. FILL IN THE BLANKS MODE
+// 4. FILL IN THE BLANKS & COLLOCATION CLOZE MODE
 // ==========================================
+const CLOZE_STOP_WORDS = new Set([
+  'a', 'an', 'the', 'of', 'to', 'in', 'on', 'at', 'for',
+  "one's", 'someone', 'something'
+]);
+
+function normalizeClozeStopToken(tok) {
+  return String(tok || '')
+    .replace(/^[.,!?;:"'()[\]]+|[.,!?;:"'()[\]]+$/g, '')
+    .toLowerCase()
+    .replace(/\u2019/g, "'");
+}
+
+function pickClozeToken(phrase, posRaw) {
+  const raw = String(phrase || '').trim();
+  const tokens = raw ? raw.split(/\s+/) : [];
+  if (tokens.length === 0) {
+    return { index: 0, answer: '', masked: '____' };
+  }
+  const posNorm = String(posRaw || '').trim().toLowerCase();
+  let idx = 0;
+  if (posNorm === 'phr.v') {
+    idx = tokens.length - 1;
+  } else if (posNorm === 'idiom') {
+    idx = tokens.length - 1;
+    for (let i = tokens.length - 1; i >= 0; i--) {
+      if (!CLOZE_STOP_WORDS.has(normalizeClozeStopToken(tokens[i]))) {
+        idx = i;
+        break;
+      }
+    }
+  } else {
+    idx = 0;
+    for (let i = 0; i < tokens.length; i++) {
+      if (!CLOZE_STOP_WORDS.has(normalizeClozeStopToken(tokens[i]))) {
+        idx = i;
+        break;
+      }
+    }
+  }
+  const answer = tokens[idx];
+  const maskedTokens = tokens.slice();
+  maskedTokens[idx] = '____';
+  return { index: idx, answer, masked: maskedTokens.join(' ') };
+}
+
+function normalizeEnSpelling(str) {
+  return String(str || '')
+    .trim()
+    .toLowerCase()
+    .replace(/ize\b/g, 'ise')
+    .replace(/izes\b/g, 'ises')
+    .replace(/ized\b/g, 'ised')
+    .replace(/izing\b/g, 'ising')
+    .replace(/yze\b/g, 'yse')
+    .replace(/yzes\b/g, 'yses')
+    .replace(/yzed\b/g, 'ysed')
+    .replace(/yzing\b/g, 'ysing')
+    .replace(/or\b/g, 'our');
+}
+
+function setFillMode(mode) {
+  state.fillMode = mode === 'phrase9' ? 'phrase9' : 'normal';
+  const btnNorm = document.getElementById('fill-mode-normal');
+  const btnP9 = document.getElementById('fill-mode-phrase9');
+  const activeCls = ['bg-white', 'dark:bg-zinc-800', 'text-indigo-600', 'dark:text-indigo-400', 'shadow-xs'];
+  const idleCls = ['text-slate-500', 'dark:text-zinc-400'];
+  if (btnNorm && btnP9) {
+    if (state.fillMode === 'phrase9') {
+      btnP9.classList.add(...activeCls);
+      btnP9.classList.remove(...idleCls);
+      btnNorm.classList.remove(...activeCls);
+      btnNorm.classList.add(...idleCls);
+    } else {
+      btnNorm.classList.add(...activeCls);
+      btnNorm.classList.remove(...idleCls);
+      btnP9.classList.remove(...activeCls);
+      btnP9.classList.add(...idleCls);
+    }
+  }
+  initFillBlank();
+}
+
 function initFillBlank() {
   state.fillIndex = 0;
   nextFillQuestion();
 }
 
 function nextFillQuestion() {
+  state.currentClozeToken = null;
   if (!state.words || state.words.length === 0) {
     const meaningEl = document.getElementById('fill-meaning');
     const sentenceEl = document.getElementById('fill-sentence');
@@ -1797,6 +2204,59 @@ function nextFillQuestion() {
     if (nextBtn) nextBtn.classList.add('hidden');
     return;
   }
+
+  if (state.fillMode === 'phrase9') {
+    const phrasePool = state.words.filter(w => PHRASE9_POS_SET.has(String(w.pos_raw || '').toLowerCase()));
+    if (phrasePool.length === 0) {
+      document.getElementById('fill-meaning').textContent = 'Chưa có cụm từ 9+ trong bộ lọc hiện tại';
+      document.getElementById('fill-sentence').innerHTML = '<span class="text-slate-400 italic">Hãy nhập bộ từ có cụm danh từ, cụm động từ hoặc thành ngữ để luyện Collocation Cloze.</span>';
+      const inputEl = document.getElementById('fill-input');
+      if (inputEl) { inputEl.value = ''; inputEl.disabled = true; }
+      document.getElementById('fill-hint-text').textContent = '';
+      document.getElementById('fill-result-box').classList.add('hidden');
+      document.getElementById('fill-next-btn').classList.add('hidden');
+      const fillCounterEl = document.getElementById('fill-counter');
+      if (fillCounterEl) fillCounterEl.textContent = '0/0';
+      return;
+    }
+
+    const target = phrasePool[Math.floor(Math.random() * phrasePool.length)];
+    state.currentFillWord = target;
+    const rawPhrase = decodeHtmlEntities(target.word || '');
+    const cloze = pickClozeToken(rawPhrase, target.pos_raw || '');
+    state.currentClozeToken = cloze;
+
+    document.getElementById('fill-meaning').textContent = cleanVietnamese(target.meaning_vi);
+    const inputEl = document.getElementById('fill-input');
+    inputEl.value = '';
+    inputEl.disabled = false;
+    inputEl.focus();
+    document.getElementById('fill-hint-text').textContent = '';
+    document.getElementById('fill-result-box').classList.add('hidden');
+    document.getElementById('fill-next-btn').classList.add('hidden');
+
+    state.fillIndex = (state.fillIndex || 0) + 1;
+    const fillCounterEl = document.getElementById('fill-counter');
+    if (fillCounterEl) fillCounterEl.textContent = `Cụm ${state.fillIndex}/${phrasePool.length}`;
+
+    const blankBadge = '<span class="bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 font-bold px-2 py-0.5 rounded">____</span>';
+    const maskedHtml = escapeHtml(cloze.masked).replace('____', blankBadge);
+    const rawSentence = (target.example_sentence || '').trim();
+    const escPhraseRe = new RegExp(escapeRegex(rawPhrase), 'i');
+
+    if (rawSentence && escPhraseRe.test(rawSentence)) {
+      const m = rawSentence.match(escPhraseRe);
+      const start = m.index;
+      const end = start + m[0].length;
+      const before = escapeHtml(rawSentence.slice(0, start));
+      const after = escapeHtml(rawSentence.slice(end));
+      document.getElementById('fill-sentence').innerHTML = `"${before}<strong class="not-italic text-indigo-700 dark:text-indigo-300">${maskedHtml}</strong>${after}"`;
+    } else {
+      document.getElementById('fill-sentence').innerHTML = `<span class="not-italic font-bold text-indigo-700 dark:text-indigo-300">${maskedHtml}</span>`;
+    }
+    return;
+  }
+
   const filtered = state.words.filter(w => {
     const s = formatCleanSentence(w.example_sentence, w.word);
     return s && s.toLowerCase().includes(w.word.toLowerCase());
@@ -1864,6 +2324,12 @@ function nextFillQuestion() {
 
 function showFillHint() {
   if (!state.currentFillWord) return;
+  if (state.fillMode === 'phrase9' && state.currentClozeToken && state.currentClozeToken.answer) {
+    const ans = state.currentClozeToken.answer;
+    document.getElementById('fill-hint-text').textContent =
+      `Bắt đầu bằng: "${ans.slice(0, 1).toUpperCase()}..." (${ans.length} ký tự)`;
+    return;
+  }
   const w = state.currentFillWord.word;
   const hint = `Bắt đầu bằng: "${w.slice(0, 2).toUpperCase()}..." (${w.length} ký tự, loại từ: ${state.currentFillWord.pos || 'word'})`;
   document.getElementById('fill-hint-text').textContent = hint;
@@ -1871,11 +2337,38 @@ function showFillHint() {
 
 function checkFillAnswer() {
   if (!state.currentFillWord) return;
-  const input = document.getElementById('fill-input').value.trim().toLowerCase();
-  const target = state.currentFillWord.word.trim().toLowerCase();
-  const matchedForm = (state.currentFillMatchedForm || '').trim().toLowerCase();
+  const inputRaw = document.getElementById('fill-input').value;
+  const input = inputRaw.trim().toLowerCase();
   const box = document.getElementById('fill-result-box');
   box.classList.remove('hidden');
+
+  if (state.fillMode === 'phrase9' && state.currentClozeToken) {
+    const expected = state.currentClozeToken.answer || '';
+    const isMatch = normalizeEnSpelling(inputRaw) === normalizeEnSpelling(expected);
+    if (isMatch) {
+      box.className = 'p-4 rounded-xl text-sm font-semibold bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200';
+      box.textContent = `🎉 Chính xác! Cụm đầy đủ: "${state.currentFillWord.word}".`;
+      speakText(state.currentFillWord.word);
+      document.getElementById('fill-input').disabled = true;
+      const nextBtn = document.getElementById('fill-next-btn');
+      if (nextBtn) {
+        nextBtn.classList.remove('hidden');
+        nextBtn.focus();
+      }
+      fetch('/api/words/review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ word_id: state.currentFillWord.id, quality: 5, mode: 'cloze' })
+      }).then(() => { loadStats(); loadExamDeckTree(); }).catch(err => console.warn('Cloze review update failed:', err));
+    } else {
+      box.className = 'p-4 rounded-xl text-sm font-semibold bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200';
+      box.textContent = 'Chưa đúng! Thử lại hoặc nhấn "Gợi ý chữ cái đầu".';
+    }
+    return;
+  }
+
+  const target = state.currentFillWord.word.trim().toLowerCase();
+  const matchedForm = (state.currentFillMatchedForm || '').trim().toLowerCase();
 
   // Fair answer evaluation: support base form, sentence matched inflection, or regular inflections
   const isMatch = (input === target) ||
@@ -4809,6 +5302,7 @@ function exportWordsToCSV() {
 
 function openPremadeDecksModal() {
   captureModalFocusTrigger();
+  loadExamDeckTree();
   const modal = document.getElementById('premade-modal');
   if (modal) {
     modal.classList.remove('hidden');

@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 import app.database as app_db
 from app.database import (
     init_db, save_document, save_words, save_exam_words, get_all_words, count_words, get_due_words,
-    update_srs_review, get_stats, delete_word_by_id, clear_all_words_db,
+    get_decks_tree, update_srs_review, get_stats, delete_word_by_id, clear_all_words_db,
     get_all_documents, get_document_by_id, delete_document_by_id, clear_all_documents_db,
     check_words_saved_status
 )
@@ -538,21 +538,96 @@ async def upload_document(
 
     return await run_in_threadpool(_sync_process_upload)
 
+_EXAM_DECK_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\- ]{0,29}$")
+_EXAM_SECTION_RE = re.compile(r"^[a-z0-9_]{1,30}$")
+_EXAM_ALLOWED_GROUPS = {"phrase9"}
+
+
+def _validate_exam_filters(
+    deck: Optional[str] = None,
+    section: Optional[str] = None,
+    group: Optional[str] = None,
+) -> tuple[Optional[str], Optional[str], Optional[str]]:
+    clean_deck = None
+    if deck is not None and deck != "":
+        if not _EXAM_DECK_RE.match(deck):
+            raise HTTPException(status_code=422, detail="Tham số deck không hợp lệ")
+        clean_deck = deck
+
+    clean_section = None
+    if section is not None and section != "":
+        if not _EXAM_SECTION_RE.match(section):
+            raise HTTPException(status_code=422, detail="Tham số section không hợp lệ")
+        clean_section = section
+
+    clean_group = None
+    if group is not None and group != "":
+        if group not in _EXAM_ALLOWED_GROUPS:
+            raise HTTPException(status_code=422, detail="Tham số group không hợp lệ")
+        clean_group = group
+
+    return clean_deck, clean_section, clean_group
+
+
 @app.get("/api/words")
 def api_get_words(
     status: Optional[str] = None,
     search: Optional[str] = None,
     limit: Optional[int] = None,
-    offset: int = 0
+    offset: int = 0,
+    deck: Optional[str] = None,
+    section: Optional[str] = None,
+    group: Optional[str] = None,
+    cross_only: bool = False,
 ):
-    words = get_all_words(filter_status=status, search=search, limit=limit, offset=offset)
-    total_count = count_words(filter_status=status, search=search) if limit is not None else len(words)
+    clean_deck, clean_section, clean_group = _validate_exam_filters(deck, section, group)
+    words = get_all_words(
+        filter_status=status,
+        search=search,
+        limit=limit,
+        offset=offset,
+        deck=clean_deck,
+        section=clean_section,
+        group=clean_group,
+        cross_only=cross_only,
+    )
+    total_count = (
+        count_words(
+            filter_status=status,
+            search=search,
+            deck=clean_deck,
+            section=clean_section,
+            group=clean_group,
+            cross_only=cross_only,
+        )
+        if limit is not None
+        else len(words)
+    )
     return {"words": words, "items": words, "count": len(words), "total": total_count}
 
+
 @app.get("/api/words/due")
-def api_get_due_words(limit: int = 50):
-    words = get_due_words(limit=limit)
+def api_get_due_words(
+    limit: int = 50,
+    deck: Optional[str] = None,
+    section: Optional[str] = None,
+    group: Optional[str] = None,
+    cross_only: bool = False,
+):
+    clean_deck, clean_section, clean_group = _validate_exam_filters(deck, section, group)
+    words = get_due_words(
+        limit=limit,
+        deck=clean_deck,
+        section=clean_section,
+        group=clean_group,
+        cross_only=cross_only,
+    )
     return {"words": words, "count": len(words)}
+
+
+@app.get("/api/decks/tree")
+def api_get_decks_tree():
+    return get_decks_tree()
 
 @app.post("/api/words/review")
 def api_review_word(payload: ReviewPayload):

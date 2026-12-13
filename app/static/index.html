@@ -120,6 +120,14 @@
   <!-- Main Container (Expanded Widescreen Layout) -->
   <main class="flex-1 w-full max-w-[1800px] mx-auto px-4 sm:px-6 lg:px-10 xl:px-12 py-4 sm:py-5 flex flex-col gap-4 lg:gap-5">
 
+    <!-- Smart Deck Shared Filter Bar (dynamically populated from /api/decks/tree) -->
+    <div id="exam-filter-bar" class="hidden w-full bg-white/90 dark:bg-[#111625]/90 backdrop-blur-md px-3.5 sm:px-4 py-2.5 rounded-2xl border border-slate-200/80 dark:border-white/[0.08] shadow-sm flex flex-wrap items-center gap-2">
+      <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400 mr-1">Bộ đề:</span>
+      <div id="exam-filter-decks" class="flex flex-wrap items-center gap-1.5"></div>
+      <select id="exam-filter-section" onchange="onExamSectionChange(this.value)" aria-label="Chọn phần trong bộ đề" class="hidden text-xs font-semibold px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 focus:outline-none focus:border-indigo-500 cursor-pointer"></select>
+      <div id="exam-filter-quick" class="flex flex-wrap items-center gap-1.5 ml-auto"></div>
+    </div>
+
     <!-- Dashboard Stats Bar (UIverse #11 Glass Cards + #20 Concentric Rings + Cursor Specular Tilt + Staggered Entrance) -->
     <div class="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 w-full">
       <div class="stats-card uiv-glass-card uiv-rings-card uiv-tilt-card uiv-stagger-item bg-white dark:bg-[#111625] p-3.5 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-white/[0.08] shadow-sm flex items-center space-x-3.5" style="--stagger-i: 0;">
@@ -390,7 +398,7 @@
                   </div>
 
                   <!-- Back of Card -->
-                  <div class="flashcard-back bg-gradient-to-br from-indigo-950 via-slate-900 to-black text-white p-6 sm:p-10 lg:p-12 shadow-2xl border border-indigo-900/30 dark:border-white/10 rounded-3xl">
+                  <div class="flashcard-back bg-gradient-to-br from-indigo-950 via-slate-900 to-black text-white p-6 sm:p-8 lg:p-10 shadow-2xl border border-indigo-900/30 dark:border-white/10 rounded-3xl overflow-y-auto">
                     <div class="flex items-center justify-between">
                       <span id="fc-back-word" class="text-lg sm:text-xl font-bold text-indigo-300">Kho từ đang trống</span>
                       <button onclick="event.stopPropagation(); speakWord()" class="p-2.5 bg-white/10 hover:bg-white/20 text-white rounded-full transition cursor-pointer" aria-label="Phát âm mặt sau">
@@ -398,16 +406,20 @@
                       </button>
                     </div>
 
-                    <div class="my-auto text-center space-y-5 py-2">
+                    <div class="my-auto text-center space-y-4 py-2">
                       <div>
                         <p class="text-xs font-semibold text-indigo-300/80 uppercase tracking-wider mb-1.5">Nghĩa tiếng Việt</p>
                         <h3 id="fc-back-meaning" class="text-2xl sm:text-3xl lg:text-4xl font-black text-amber-300 leading-snug drop-shadow-sm">Chưa có từ vựng nào</h3>
                       </div>
 
-                      <div class="bg-white/10 dark:bg-white/5 p-4 sm:p-5 rounded-2xl text-left border border-white/10 max-w-2xl mx-auto backdrop-blur-md">
+                      <div id="fc-back-example-box" class="bg-white/10 dark:bg-white/5 p-4 sm:p-5 rounded-2xl text-left border border-white/10 max-w-2xl mx-auto backdrop-blur-md">
                         <p class="text-xs text-indigo-200/80 font-semibold uppercase tracking-wider mb-1">Ngữ cảnh trong tài liệu:</p>
                         <p id="fc-back-example" class="text-sm sm:text-base lg:text-lg italic text-slate-100 leading-relaxed">Hãy tải lên tài liệu PDF hoặc Word để hệ thống tự động trích xuất từ vựng và câu ví dụ cho bạn.</p>
                       </div>
+
+                      <p id="fc-back-exam-note" class="hidden text-xs text-slate-400 italic max-w-2xl mx-auto"></p>
+
+                      <div id="fc-back-exam-meta" class="hidden max-w-2xl mx-auto text-left space-y-2 pt-1"></div>
                     </div>
 
                     <div class="text-center text-xs text-slate-400 dark:text-slate-400">
@@ -686,7 +698,13 @@
                   <p class="text-xs text-slate-400 dark:text-zinc-500">Gõ đúng từ vựng trong câu gốc của tài liệu</p>
                 </div>
               </div>
-              <span id="fill-counter" class="text-xs sm:text-sm font-semibold text-slate-400 dark:text-zinc-500">Câu 1/1</span>
+              <div class="flex items-center gap-3 flex-wrap">
+                <div id="fill-mode-toggle" class="inline-flex rounded-xl bg-slate-100 dark:bg-zinc-900 p-1 border border-slate-200 dark:border-zinc-800 text-xs font-bold" role="group" aria-label="Chế độ điền từ">
+                  <button type="button" id="fill-mode-normal" onclick="setFillMode('normal')" class="px-3 py-1 rounded-lg bg-white dark:bg-zinc-800 text-indigo-600 dark:text-indigo-400 shadow-xs transition cursor-pointer">Câu thường</button>
+                  <button type="button" id="fill-mode-phrase9" onclick="setFillMode('phrase9')" class="px-3 py-1 rounded-lg text-slate-500 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 transition cursor-pointer">Cụm từ 9+</button>
+                </div>
+                <span id="fill-counter" class="text-xs sm:text-sm font-semibold text-slate-400 dark:text-zinc-500">Câu 1/1</span>
+              </div>
             </div>
 
             <div class="space-y-6">
@@ -1998,7 +2016,11 @@
         <h3 id="premade-modal-title" class="font-bold text-lg text-slate-800 dark:text-zinc-100">Thư viện Bộ từ vựng</h3>
         <button onclick="closePremadeModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-zinc-300 p-1 rounded-lg transition cursor-pointer" aria-label="Đóng thư viện"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
-      <div class="p-6 space-y-3">
+      <div class="p-6 space-y-3 max-h-[75vh] overflow-y-auto">
+        <div id="premade-imported-decks-section" class="hidden space-y-2 pb-3 mb-2 border-b border-slate-100 dark:border-zinc-800">
+          <p class="text-xs font-bold uppercase tracking-wider text-indigo-500 dark:text-indigo-400">Bộ từ vựng đã nhập</p>
+          <div id="premade-imported-decks-tree" class="space-y-2"></div>
+        </div>
         <button onclick="loadPremadeDeck('toeic')" class="uiv-glass-card uiv-beam-card w-full p-4 border border-slate-200 dark:border-zinc-800 rounded-2xl hover:border-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 text-left transition flex items-center justify-between cursor-pointer group" aria-label="Từ vựng TOEIC cốt lõi Nạp 20 từ vựng chọn lọc cho kỳ thi TOEIC">
           <div class="uiv-floating-orbs" aria-hidden="true">
             <span class="uiv-orb uiv-orb-1"></span>
@@ -2051,7 +2073,7 @@
   <audio id="global-tts-audio" preload="auto" class="hidden"></audio>
 
   <!-- Application Logic & UI Motion Runtime (Cache-Busted) -->
-  <script src="/static/app.js?v=20261213_exam1"></script>
+  <script src="/static/app.js?v=20261213_exam2"></script>
   <script src="/static/js/ui-motion.js?v=20261206_opt5"></script>
   <script>if (window.lucide) lucide.createIcons();</script>
 </body>

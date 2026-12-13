@@ -500,11 +500,56 @@ def save_exam_words(document_id: Optional[int], entries: List[Dict[str, Any]]) -
 
         return [by_word[w] for w in processed_words if w in by_word]
 
+_PHRASE9_POS_RAW = ("n.p", "phr.v", "idiom", "adj.p", "v.p")
+
+
+def _append_exam_filter_clauses(
+    query: str,
+    params: list,
+    deck: Optional[str] = None,
+    section: Optional[str] = None,
+    group: Optional[str] = None,
+    cross_only: bool = False,
+) -> tuple[str, list]:
+    """Append parameterized Smart Deck SQL filter clauses."""
+    if deck and section:
+        query += (
+            " AND EXISTS (SELECT 1 FROM json_each(words.exam_refs) j"
+            " WHERE json_extract(j.value, '$.deck') = ? AND json_extract(j.value, '$.section') = ?)"
+        )
+        params.extend([deck, section])
+    elif deck:
+        query += (
+            " AND EXISTS (SELECT 1 FROM json_each(words.exam_refs) j"
+            " WHERE json_extract(j.value, '$.deck') = ?)"
+        )
+        params.append(deck)
+    elif section:
+        query += (
+            " AND EXISTS (SELECT 1 FROM json_each(words.exam_refs) j"
+            " WHERE json_extract(j.value, '$.section') = ?)"
+        )
+        params.append(section)
+
+    if group == "phrase9":
+        query += " AND pos_raw IN (?, ?, ?, ?, ?)"
+        params.extend(_PHRASE9_POS_RAW)
+
+    if cross_only:
+        query += " AND cross_exam_count > 1"
+
+    return query, params
+
+
 def get_all_words(
     filter_status: Optional[str] = None,
     search: Optional[str] = None,
     limit: Optional[int] = None,
-    offset: int = 0
+    offset: int = 0,
+    deck: Optional[str] = None,
+    section: Optional[str] = None,
+    group: Optional[str] = None,
+    cross_only: bool = False,
 ) -> List[Dict[str, Any]]:
     with get_db_context(write=False) as conn:
         cursor = conn.cursor()
@@ -520,6 +565,10 @@ def get_all_words(
             query += " AND (word LIKE ? ESCAPE '\\' OR meaning_vi LIKE ? ESCAPE '\\')"
             params.extend([f"%{escaped_search}%", f"%{escaped_search}%"])
 
+        query, params = _append_exam_filter_clauses(
+            query, params, deck=deck, section=section, group=group, cross_only=cross_only
+        )
+
         query += " ORDER BY id DESC"
         if limit is not None and limit > 0:
             query += " LIMIT ? OFFSET ?"
@@ -531,7 +580,11 @@ def get_all_words(
 
 def count_words(
     filter_status: Optional[str] = None,
-    search: Optional[str] = None
+    search: Optional[str] = None,
+    deck: Optional[str] = None,
+    section: Optional[str] = None,
+    group: Optional[str] = None,
+    cross_only: bool = False,
 ) -> int:
     """Đếm tổng số từ vựng phù hợp với bộ lọc bằng câu lệnh SQL COUNT(*) hiệu năng cao."""
     with get_db_context(write=False) as conn:
@@ -547,6 +600,10 @@ def count_words(
             escaped_search = re.sub(r'([%_\\])', r'\\\1', search.strip())
             query += " AND (word LIKE ? ESCAPE '\\' OR meaning_vi LIKE ? ESCAPE '\\')"
             params.extend([f"%{escaped_search}%", f"%{escaped_search}%"])
+
+        query, params = _append_exam_filter_clauses(
+            query, params, deck=deck, section=section, group=group, cross_only=cross_only
+        )
 
         cursor.execute(query, params)
         row = cursor.fetchone()
@@ -570,20 +627,128 @@ def check_words_saved_status(word_list: List[str]) -> Dict[str, Dict[str, Any]]:
                 res[row["word"].lower()] = {"id": row["id"], "status": row["status"]}
         return res
 
-def get_due_words(limit: int = 50) -> List[Dict[str, Any]]:
+def get_due_words(
+    limit: int = 50,
+    deck: Optional[str] = None,
+    section: Optional[str] = None,
+    group: Optional[str] = None,
+    cross_only: bool = False,
+) -> List[Dict[str, Any]]:
     """Lấy danh sách các từ đã đến hạn ôn tập theo thuật toán SRS."""
     limit = max(1, min(500, int(limit or 50)))
     with get_db_context(write=False) as conn:
         cursor = conn.cursor()
         now_iso = datetime.now(timezone.utc).isoformat()
-        cursor.execute("""
-            SELECT * FROM words
-            WHERE due_date <= ? OR status = 'new'
-            ORDER BY CASE WHEN status != 'new' THEN 0 ELSE 1 END, due_date ASC
-            LIMIT ?
-        """, (now_iso, limit))
+        query = "SELECT * FROM words WHERE (due_date <= ? OR status = 'new')"
+        params: list = [now_iso]
+        query, params = _append_exam_filter_clauses(
+            query, params, deck=deck, section=section, group=group, cross_only=cross_only
+        )
+        query += " ORDER BY CASE WHEN status != 'new' THEN 0 ELSE 1 END, due_date ASC LIMIT ?"
+        params.append(limit)
+        cursor.execute(query, params)
         rows = cursor.fetchall()
         return [_hydrate_word_row(r) for r in rows]
+
+
+def get_decks_tree() -> Dict[str, Any]:
+    """Sinh động cây deck/section cùng tiến độ học, số từ trap_ready, phrase9 và cross_exam."""
+    with get_db_context(write=False) as conn:
+        cursor = conn.cursor()
+
+        cursor.execute("""
+            SELECT
+                json_extract(j.value, '$.deck') AS deck,
+                COALESCE(NULLIF(MAX(json_extract(j.value, '$.deck_label')), ''), json_extract(j.value, '$.deck')) AS label,
+                MIN(w.id) AS first_id,
+                COUNT(DISTINCT w.id) AS total,
+                COUNT(DISTINCT CASE WHEN w.status = 'new' THEN w.id END) AS new_cnt,
+                COUNT(DISTINCT CASE WHEN w.status = 'learning' THEN w.id END) AS learning_cnt,
+                COUNT(DISTINCT CASE WHEN w.status = 'mastered' THEN w.id END) AS mastered_cnt,
+                COUNT(DISTINCT CASE WHEN json_array_length(w.synonyms) > 0 AND json_array_length(w.antonyms) > 0 THEN w.id END) AS trap_ready
+            FROM words w, json_each(w.exam_refs) j
+            WHERE json_valid(w.exam_refs)
+              AND COALESCE(json_extract(j.value, '$.deck'), '') != ''
+            GROUP BY deck
+            ORDER BY first_id ASC
+        """)
+        deck_rows = cursor.fetchall()
+
+        cursor.execute("""
+            SELECT
+                json_extract(j.value, '$.deck') AS deck,
+                json_extract(j.value, '$.section') AS section,
+                COALESCE(NULLIF(MAX(json_extract(j.value, '$.section_label')), ''), json_extract(j.value, '$.section')) AS label,
+                MIN(w.id) AS first_id,
+                COUNT(DISTINCT w.id) AS total,
+                COUNT(DISTINCT CASE WHEN w.status = 'new' THEN w.id END) AS new_cnt,
+                COUNT(DISTINCT CASE WHEN w.status = 'learning' THEN w.id END) AS learning_cnt,
+                COUNT(DISTINCT CASE WHEN w.status = 'mastered' THEN w.id END) AS mastered_cnt
+            FROM words w, json_each(w.exam_refs) j
+            WHERE json_valid(w.exam_refs)
+              AND COALESCE(json_extract(j.value, '$.deck'), '') != ''
+              AND COALESCE(json_extract(j.value, '$.section'), '') != ''
+            GROUP BY deck, section
+            ORDER BY first_id ASC
+        """)
+        sec_rows = cursor.fetchall()
+
+        sections_by_deck: Dict[str, List[Dict[str, Any]]] = {}
+        for sr in sec_rows:
+            d_slug = sr["deck"]
+            sections_by_deck.setdefault(d_slug, []).append({
+                "section": sr["section"],
+                "label": sr["label"] or sr["section"],
+                "total": int(sr["total"] or 0),
+                "new": int(sr["new_cnt"] or 0),
+                "learning": int(sr["learning_cnt"] or 0),
+                "mastered": int(sr["mastered_cnt"] or 0),
+            })
+
+        decks = []
+        for dr in deck_rows:
+            d_slug = dr["deck"]
+            decks.append({
+                "deck": d_slug,
+                "label": dr["label"] or d_slug,
+                "total": int(dr["total"] or 0),
+                "new": int(dr["new_cnt"] or 0),
+                "learning": int(dr["learning_cnt"] or 0),
+                "mastered": int(dr["mastered_cnt"] or 0),
+                "trap_ready": int(dr["trap_ready"] or 0),
+                "sections": sections_by_deck.get(d_slug, []),
+            })
+
+        p9_params = list(_PHRASE9_POS_RAW) * 4
+        cursor.execute("""
+            SELECT
+                COUNT(CASE WHEN pos_raw IN (?, ?, ?, ?, ?) THEN 1 END) AS p9_total,
+                COUNT(CASE WHEN pos_raw IN (?, ?, ?, ?, ?) AND status = 'new' THEN 1 END) AS p9_new,
+                COUNT(CASE WHEN pos_raw IN (?, ?, ?, ?, ?) AND status = 'learning' THEN 1 END) AS p9_learning,
+                COUNT(CASE WHEN pos_raw IN (?, ?, ?, ?, ?) AND status = 'mastered' THEN 1 END) AS p9_mastered,
+                COUNT(CASE WHEN cross_exam_count > 1 THEN 1 END) AS cx_total,
+                COUNT(CASE WHEN cross_exam_count > 1 AND status = 'new' THEN 1 END) AS cx_new,
+                COUNT(CASE WHEN cross_exam_count > 1 AND status = 'learning' THEN 1 END) AS cx_learning,
+                COUNT(CASE WHEN cross_exam_count > 1 AND status = 'mastered' THEN 1 END) AS cx_mastered
+            FROM words
+        """, p9_params)
+        agg = cursor.fetchone()
+
+        return {
+            "decks": decks,
+            "phrase9": {
+                "total": int(agg["p9_total"] or 0) if agg else 0,
+                "new": int(agg["p9_new"] or 0) if agg else 0,
+                "learning": int(agg["p9_learning"] or 0) if agg else 0,
+                "mastered": int(agg["p9_mastered"] or 0) if agg else 0,
+            },
+            "cross_exam": {
+                "total": int(agg["cx_total"] or 0) if agg else 0,
+                "new": int(agg["cx_new"] or 0) if agg else 0,
+                "learning": int(agg["cx_learning"] or 0) if agg else 0,
+                "mastered": int(agg["cx_mastered"] or 0) if agg else 0,
+            },
+        }
 
 def update_srs_review(word_id: int, quality: int, mode: str = "flashcard") -> Dict[str, Any]:
     """Cập nhật trạng thái nhớ từ sau một lượt ôn tập: giữ SM-2 tương thích ngược và cập nhật FSRS DSR."""
