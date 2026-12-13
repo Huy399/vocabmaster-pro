@@ -653,6 +653,40 @@
               </div>
             </div>
 
+            <div class="flex flex-wrap items-center gap-2 mb-5">
+              <div id="quiz-mode-toggle" class="inline-flex flex-wrap rounded-xl bg-slate-100 dark:bg-zinc-900 p-1 border border-slate-200 dark:border-zinc-800 text-xs font-bold gap-0.5" role="group" aria-label="Chế độ trắc nghiệm">
+                <button type="button" id="quiz-mode-normal" onclick="setQuizMode('normal')" class="px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-800 text-indigo-600 dark:text-indigo-400 shadow-xs transition cursor-pointer">Thường</button>
+                <button type="button" id="quiz-mode-closest" onclick="setQuizMode('closest')" class="px-3 py-1.5 rounded-lg text-slate-500 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 transition cursor-pointer">CLOSEST</button>
+                <button type="button" id="quiz-mode-opposite" onclick="setQuizMode('opposite')" class="px-3 py-1.5 rounded-lg text-slate-500 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 transition cursor-pointer">OPPOSITE</button>
+                <button type="button" id="quiz-mode-mixed" onclick="setQuizMode('mixed')" class="px-3 py-1.5 rounded-lg text-slate-500 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 transition cursor-pointer">Trộn</button>
+              </div>
+              <span id="trap-quiz-progress" class="hidden ml-auto text-xs font-semibold text-slate-500 dark:text-zinc-400"></span>
+            </div>
+
+            <div id="trap-quiz-box" class="hidden space-y-5">
+              <div id="trap-quiz-card" class="space-y-5">
+                <div class="bg-indigo-50/70 dark:bg-zinc-900/70 p-5 sm:p-7 rounded-2xl border border-indigo-100 dark:border-zinc-800 space-y-3">
+                  <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <p id="trap-quiz-instruction" class="text-xs sm:text-sm font-semibold text-indigo-700 dark:text-indigo-300"></p>
+                    <span id="trap-quiz-real-badge" class="hidden px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-700/60"></span>
+                  </div>
+                  <div id="trap-quiz-stem" class="text-base sm:text-lg lg:text-xl text-slate-800 dark:text-zinc-100 leading-relaxed"></div>
+                </div>
+
+                <div id="trap-quiz-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4"></div>
+
+                <div id="trap-quiz-feedback" class="hidden p-4 rounded-2xl text-sm space-y-3"></div>
+
+                <div class="flex justify-center">
+                  <button id="trap-quiz-next-btn" type="button" onclick="nextTrapQuizQuestion()" class="hidden px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-2xl shadow-sm transition cursor-pointer">
+                    Câu tiếp theo
+                  </button>
+                </div>
+              </div>
+
+              <div id="trap-quiz-summary" class="hidden p-6 sm:p-8 rounded-2xl border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/60 dark:bg-zinc-900/80 space-y-4"></div>
+            </div>
+
             <div id="quiz-question-box" class="space-y-6">
               <div class="bg-indigo-50/60 dark:bg-zinc-900/60 p-6 sm:p-8 rounded-2xl border border-indigo-100 dark:border-zinc-800">
                 <p class="text-xs font-semibold uppercase text-indigo-500 dark:text-indigo-400 tracking-wider">Từ vựng cần xác định:</p>
@@ -2073,7 +2107,7 @@
   <audio id="global-tts-audio" preload="auto" class="hidden"></audio>
 
   <!-- Application Logic & UI Motion Runtime (Cache-Busted) -->
-  <script src="/static/app.js?v=20261213_exam2"></script>
+  <script src="/static/app.js?v=20261213_exam3"></script>
   <script src="/static/js/ui-motion.js?v=20261206_opt5"></script>
   <script>if (window.lucide) lucide.createIcons();</script>
 </body>

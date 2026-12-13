@@ -750,7 +750,7 @@ def get_decks_tree() -> Dict[str, Any]:
             },
         }
 
-def update_srs_review(word_id: int, quality: int, mode: str = "flashcard") -> Dict[str, Any]:
+def update_srs_review(word_id: int, quality: int, mode: str = "flashcard", trap_type: str = "") -> Dict[str, Any]:
     """Cập nhật trạng thái nhớ từ sau một lượt ôn tập: giữ SM-2 tương thích ngược và cập nhật FSRS DSR."""
     with get_db_context(write=True) as conn:
         cursor = conn.cursor()
@@ -841,9 +841,9 @@ def update_srs_review(word_id: int, quality: int, mode: str = "flashcard") -> Di
 
         # Ghi log lịch sử ôn tập
         cursor.execute("""
-            INSERT INTO review_logs (word_id, quality, mode, reviewed_at)
-            VALUES (?, ?, ?, ?)
-        """, (word_id, quality_int, mode or "flashcard", now_iso))
+            INSERT INTO review_logs (word_id, quality, mode, reviewed_at, trap_type)
+            VALUES (?, ?, ?, ?, ?)
+        """, (word_id, quality_int, mode or "flashcard", now_iso, trap_type or ""))
 
         cursor.execute("SELECT * FROM words WHERE id = ?", (word_id,))
         updated_row = _hydrate_word_row(cursor.fetchone())

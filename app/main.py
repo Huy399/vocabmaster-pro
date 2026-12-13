@@ -21,7 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.concurrency import run_in_threadpool
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +33,7 @@ from app.database import (
     check_words_saved_status
 )
 from app.vocab_import import ImportSource, detect_and_parse
+from app.exam_quiz import generate_trap_quiz_batch
 from app.parsers import (
     extract_text_from_pdf, extract_text_from_docx, extract_text_from_txt,
     extract_text_from_csv, clean_text
@@ -259,6 +260,15 @@ class ReviewPayload(BaseModel):
     word_id: int
     quality: int # 0 to 5
     mode: str = "flashcard"
+
+
+class TrapAnswerPayload(BaseModel):
+    word_id: int
+    mode: str
+    chosen_index: int = Field(..., ge=0, le=3)
+    answer_index: int = Field(..., ge=0, le=3)
+    trap_index: int = Field(..., ge=-1, le=3)
+    ms: int = Field(..., ge=0)
 
 class ManualWordPayload(BaseModel):
     word: str
@@ -628,6 +638,92 @@ def api_get_due_words(
 @app.get("/api/decks/tree")
 def api_get_decks_tree():
     return get_decks_tree()
+
+
+_TRAP_ALLOWED_MODES = {"closest", "opposite", "mixed"}
+
+
+@app.get("/api/quiz/trap")
+def api_get_trap_quiz(
+    mode: str = "mixed",
+    count: int = Query(10, ge=1, le=40),
+    deck: Optional[str] = None,
+    section: Optional[str] = None,
+    group: Optional[str] = None,
+    cross_only: bool = False,
+):
+    if mode not in _TRAP_ALLOWED_MODES:
+        raise HTTPException(status_code=422, detail="Tham số mode chỉ chấp nhận closest, opposite hoặc mixed")
+    clean_deck, clean_section, clean_group = _validate_exam_filters(deck, section, group)
+
+    pool = get_all_words(
+        deck=clean_deck,
+        section=clean_section,
+        group=clean_group,
+        cross_only=cross_only,
+    )
+    if len(pool) < 4:
+        return {
+            "questions": [],
+            "requested": count,
+            "returned": 0,
+            "reason": "not_enough_words",
+        }
+
+    from datetime import datetime, timezone
+    now_iso = datetime.now(timezone.utc).isoformat()
+    questions = generate_trap_quiz_batch(
+        pool=pool,
+        mode=mode,
+        count=count,
+        now=now_iso,
+        filters=None,
+    )
+    return {
+        "questions": questions,
+        "requested": count,
+        "returned": len(questions),
+    }
+
+
+@app.post("/api/quiz/trap/answer")
+def api_submit_trap_answer(payload: TrapAnswerPayload):
+    if payload.mode not in ("closest", "opposite"):
+        raise HTTPException(status_code=422, detail="mode phải là closest hoặc opposite")
+
+    correct = payload.chosen_index == payload.answer_index
+    if correct and payload.ms < 4000:
+        quality = 5
+        trap_type = ""
+    elif correct:
+        quality = 4
+        trap_type = ""
+    elif payload.trap_index >= 0 and payload.chosen_index == payload.trap_index:
+        quality = 1
+        trap_type = "reversal"
+    else:
+        quality = 3
+        trap_type = "distractor"
+
+    try:
+        updated = update_srs_review(
+            payload.word_id,
+            quality,
+            mode=f"trap_{payload.mode}",
+            trap_type=trap_type,
+        )
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Không tìm thấy từ vựng")
+    except Exception as e:
+        logger.error(f"Trap answer review error for word_id={payload.word_id}: {e}", exc_info=True)
+        raise HTTPException(status_code=400, detail="Không thể lưu kết quả ôn tập")
+
+    return {
+        "correct": correct,
+        "quality": quality,
+        "trap_type": trap_type,
+        "word": updated,
+    }
 
 @app.post("/api/words/review")
 def api_review_word(payload: ReviewPayload):

@@ -608,6 +608,30 @@ function handleGlobalKeydown(e) {
       else if (e.key === '5') submitSrsReview(5);
     }
   } else if (activePane.id === 'pane-quiz') {
+    if (state.quizMode && state.quizMode !== 'normal') {
+      const trapNextBtn = document.getElementById('trap-quiz-next-btn');
+      if (trapNextBtn && !trapNextBtn.classList.contains('hidden')) {
+        if (e.code === 'Enter' || e.code === 'Space') {
+          e.preventDefault();
+          nextTrapQuizQuestion();
+          return;
+        }
+      }
+      const trapButtons = document.querySelectorAll('.trap-opt-btn');
+      if (trapButtons.length > 0 && !trapButtons[0].disabled) {
+        let optIdx = -1;
+        const key = e.key.toUpperCase();
+        if (key === 'A' || key === '1') optIdx = 0;
+        else if (key === 'B' || key === '2') optIdx = 1;
+        else if (key === 'C' || key === '3') optIdx = 2;
+        else if (key === 'D' || key === '4') optIdx = 3;
+        if (optIdx >= 0 && optIdx < trapButtons.length) {
+          e.preventDefault();
+          trapButtons[optIdx].click();
+        }
+      }
+      return;
+    }
     const nextBtn = document.getElementById('quiz-next-btn');
     if (nextBtn && !nextBtn.classList.contains('hidden')) {
       if (e.code === 'Enter' || e.code === 'Space') {
@@ -1894,14 +1918,346 @@ async function submitSrsReview(quality) {
 }
 
 // ==========================================
-// 3. MULTIPLE CHOICE QUIZ MODE
+// 3. MULTIPLE CHOICE QUIZ & TRAP QUIZ MODE
 // ==========================================
+state.quizMode = 'normal';
+state.trapSession = {
+  questions: [],
+  index: 0,
+  score: 0,
+  reversals: 0,
+  wrongWords: [],
+  startedAt: 0,
+  answered: false,
+};
+
+function setQuizMode(mode) {
+  const allowed = ['normal', 'closest', 'opposite', 'mixed'];
+  state.quizMode = allowed.includes(mode) ? mode : 'normal';
+  const activeCls = ['bg-white', 'dark:bg-zinc-800', 'text-indigo-600', 'dark:text-indigo-400', 'shadow-xs'];
+  const idleCls = ['text-slate-500', 'dark:text-zinc-400'];
+
+  allowed.forEach(m => {
+    const btn = document.getElementById(`quiz-mode-${m}`);
+    if (!btn) return;
+    if (m === state.quizMode) {
+      btn.classList.add(...activeCls);
+      btn.classList.remove(...idleCls);
+    } else {
+      btn.classList.remove(...activeCls);
+      btn.classList.add(...idleCls);
+    }
+  });
+
+  initQuiz();
+}
+
 function initQuiz() {
+  const normalBox = document.getElementById('quiz-question-box');
+  const trapBox = document.getElementById('trap-quiz-box');
+  const trapProgress = document.getElementById('trap-quiz-progress');
+
+  if (state.quizMode && state.quizMode !== 'normal') {
+    if (normalBox) normalBox.classList.add('hidden');
+    if (trapBox) trapBox.classList.remove('hidden');
+    if (trapProgress) trapProgress.classList.remove('hidden');
+    startTrapQuizSession(state.quizMode);
+    return;
+  }
+
+  if (normalBox) normalBox.classList.remove('hidden');
+  if (trapBox) trapBox.classList.add('hidden');
+  if (trapProgress) trapProgress.classList.add('hidden');
+
   state.quizScore = 0;
   state.quizStreak = 0;
   document.getElementById('quiz-score').textContent = 'Điểm: 0';
   document.getElementById('quiz-streak').textContent = 'Chuỗi: 0 🔥';
   nextQuizQuestion();
+}
+
+async function startTrapQuizSession(mode) {
+  const cardEl = document.getElementById('trap-quiz-card');
+  const summaryEl = document.getElementById('trap-quiz-summary');
+  const stemEl = document.getElementById('trap-quiz-stem');
+  const optsEl = document.getElementById('trap-quiz-options');
+  const fbEl = document.getElementById('trap-quiz-feedback');
+  const nextBtn = document.getElementById('trap-quiz-next-btn');
+  const progressEl = document.getElementById('trap-quiz-progress');
+
+  if (summaryEl) summaryEl.classList.add('hidden');
+  if (cardEl) cardEl.classList.remove('hidden');
+  if (fbEl) fbEl.classList.add('hidden');
+  if (nextBtn) nextBtn.classList.add('hidden');
+  if (stemEl) stemEl.textContent = 'Đang tạo bộ câu hỏi CLOSEST / OPPOSITE...';
+  if (optsEl) optsEl.innerHTML = '';
+
+  state.quizScore = 0;
+  state.quizStreak = 0;
+  document.getElementById('quiz-score').textContent = 'Điểm: 0';
+  document.getElementById('quiz-streak').textContent = 'Chuỗi: 0 🔥';
+
+  try {
+    const baseUrl = `/api/quiz/trap?mode=${encodeURIComponent(mode)}&count=10`;
+    const res = await fetch(buildFilteredApiUrl(baseUrl));
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const questions = Array.isArray(data.questions) ? data.questions : [];
+
+    state.trapSession = {
+      questions,
+      index: 0,
+      score: 0,
+      reversals: 0,
+      wrongWords: [],
+      startedAt: Date.now(),
+      answered: false,
+    };
+
+    if (questions.length === 0) {
+      if (progressEl) progressEl.textContent = '0/0';
+      if (stemEl) {
+        const msg = data.reason === 'not_enough_words'
+          ? 'Cần ít nhất 4 từ vựng có đồng/trái nghĩa trong bộ lọc hiện tại để mở Trap Quiz.'
+          : 'Không đủ từ có dữ liệu đồng/trái nghĩa cho chế độ này.';
+        stemEl.textContent = msg;
+      }
+      if (optsEl) optsEl.innerHTML = '';
+      return;
+    }
+
+    renderTrapQuestion();
+  } catch (err) {
+    console.error('Error loading trap quiz:', err);
+    if (stemEl) stemEl.textContent = 'Không thể tải câu hỏi Trap Quiz. Vui lòng thử lại.';
+  }
+}
+
+function renderTrapQuestion() {
+  const sess = state.trapSession;
+  const cardEl = document.getElementById('trap-quiz-card');
+  const summaryEl = document.getElementById('trap-quiz-summary');
+  const instrEl = document.getElementById('trap-quiz-instruction');
+  const badgeEl = document.getElementById('trap-quiz-real-badge');
+  const stemEl = document.getElementById('trap-quiz-stem');
+  const optsEl = document.getElementById('trap-quiz-options');
+  const fbEl = document.getElementById('trap-quiz-feedback');
+  const nextBtn = document.getElementById('trap-quiz-next-btn');
+  const progressEl = document.getElementById('trap-quiz-progress');
+
+  if (!sess || sess.index >= sess.questions.length) {
+    renderTrapSummary();
+    return;
+  }
+
+  const q = sess.questions[sess.index];
+  sess.startedAt = Date.now();
+  sess.answered = false;
+
+  if (summaryEl) summaryEl.classList.add('hidden');
+  if (cardEl) cardEl.classList.remove('hidden');
+  if (fbEl) { fbEl.classList.add('hidden'); fbEl.innerHTML = ''; }
+  if (nextBtn) nextBtn.classList.add('hidden');
+  if (progressEl) progressEl.textContent = `Câu ${sess.index + 1}/${sess.questions.length}`;
+
+  const kindWord = q.mode === 'opposite' ? 'OPPOSITE' : 'CLOSEST';
+  if (instrEl) {
+    instrEl.textContent = `Mark the letter A, B, C, or D to indicate the word(s) ${kindWord} in meaning to the bold word(s) in each of the following questions.`;
+  }
+
+  if (badgeEl) {
+    if (q.is_real_exam && q.exam_label) {
+      badgeEl.textContent = `📌 ${q.exam_label}`;
+      badgeEl.classList.remove('hidden');
+    } else {
+      badgeEl.textContent = '';
+      badgeEl.classList.add('hidden');
+    }
+  }
+
+  if (stemEl) {
+    if (q.stem_html) {
+      stemEl.innerHTML = q.stem_html;
+    } else {
+      const posBadge = q.pos ? ` <span class="text-xs font-semibold text-indigo-500">(${escapeHtml(q.pos)})</span>` : '';
+      stemEl.innerHTML = `<strong class="text-2xl font-black text-indigo-900 dark:text-indigo-200">${escapeHtml(q.word || '')}</strong>${posBadge}`;
+    }
+  }
+
+  if (optsEl) {
+    optsEl.innerHTML = '';
+    const letters = ['A', 'B', 'C', 'D'];
+    (q.options || []).forEach((optText, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'trap-opt-btn uiv-glass-card w-full p-4 text-left border-2 border-slate-200 dark:border-zinc-800 hover:border-indigo-500 dark:hover:border-indigo-500 rounded-2xl font-medium text-slate-800 dark:text-zinc-100 transition flex items-center gap-3 bg-white dark:bg-zinc-900 cursor-pointer';
+      btn.innerHTML = `<span class="font-black text-indigo-600 dark:text-indigo-400">${letters[idx]}.</span><span class="trap-opt-text">${escapeHtml(optText)}</span>`;
+      btn.onclick = () => selectTrapAnswer(idx, btn);
+      optsEl.appendChild(btn);
+    });
+  }
+}
+
+async function selectTrapAnswer(chosenIdx, selectedBtn) {
+  const sess = state.trapSession;
+  if (!sess || sess.answered) return;
+  const q = sess.questions[sess.index];
+  if (!q) return;
+
+  sess.answered = true;
+  const elapsedMs = Math.max(0, Date.now() - (sess.startedAt || Date.now()));
+  const buttons = document.querySelectorAll('.trap-opt-btn');
+
+  buttons.forEach((btn, idx) => {
+    btn.disabled = true;
+    if (idx === q.answer_index) {
+      btn.classList.remove('border-slate-200', 'dark:border-zinc-800');
+      btn.classList.add('border-emerald-500', 'bg-emerald-50', 'dark:bg-emerald-950/50', 'text-emerald-800', 'dark:text-emerald-200', 'font-bold');
+    }
+  });
+
+  const isCorrect = chosenIdx === q.answer_index;
+  const isReversal = !isCorrect && q.trap_index >= 0 && chosenIdx === q.trap_index && !(q.explain && q.explain.trap_unavailable);
+
+  if (isCorrect) {
+    sess.score += 1;
+    state.quizScore += 10;
+    state.quizStreak += 1;
+    window.VocabUI?.triggerCelebrateBurst?.('#quiz-streak');
+  } else {
+    selectedBtn.classList.remove('border-slate-200', 'dark:border-zinc-800');
+    selectedBtn.classList.add('border-rose-500', 'bg-rose-50', 'dark:bg-rose-950/50', 'text-rose-800', 'dark:text-rose-200');
+    state.quizStreak = 0;
+    if (isReversal) {
+      sess.reversals += 1;
+      const chosenWord = (q.options || [])[chosenIdx] || '';
+      const relLabel = q.mode === 'closest' ? 'TRÁI' : 'ĐỒNG';
+      showToast(`⚠️ Bẫy đảo chiều: "${chosenWord}" là ${relLabel} nghĩa của "${q.word}". Đề hỏi ${q.mode.toUpperCase()}.`);
+    }
+    if (!sess.wrongWords.some(item => item.word_id === q.word_id)) {
+      sess.wrongWords.push({
+        word_id: q.word_id,
+        word: q.word,
+        meaning_vi: (q.explain && q.explain.meaning_vi) || '',
+        is_reversal: isReversal,
+      });
+    }
+  }
+
+  document.getElementById('quiz-score').textContent = `Điểm: ${state.quizScore}`;
+  document.getElementById('quiz-streak').textContent = `Chuỗi: ${state.quizStreak} 🔥`;
+
+  const fbEl = document.getElementById('trap-quiz-feedback');
+  if (fbEl) {
+    const syns = Array.isArray(q.explain?.synonyms) ? q.explain.synonyms : [];
+    const ants = Array.isArray(q.explain?.antonyms) ? q.explain.antonyms : [];
+    const meaningVi = q.explain?.meaning_vi || '';
+
+    const renderSpeakPills = (list, cls) => list.map(t =>
+      `<button type="button" data-word="${escapeHtml(t)}" onclick="speakText(this.getAttribute('data-word'))" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold ${cls} transition cursor-pointer">${escapeHtml(t)} <span aria-hidden="true">🔊</span></button>`
+    ).join('');
+
+    const headerHtml = isCorrect
+      ? `<div class="font-bold text-emerald-700 dark:text-emerald-300">✅ Chính xác! ${escapeHtml(q.word)}${meaningVi ? ` — ${escapeHtml(meaningVi)}` : ''}</div>`
+      : isReversal
+        ? `<div class="font-bold text-amber-700 dark:text-amber-300">⚠️ Dính bẫy đảo chiều! Đáp án đúng là <strong>${escapeHtml((q.options || [])[q.answer_index] || '')}</strong>.${meaningVi ? ` (${escapeHtml(q.word)}: ${escapeHtml(meaningVi)})` : ''}</div>`
+        : `<div class="font-bold text-rose-700 dark:text-rose-300">❌ Chưa chính xác! Đáp án đúng là <strong>${escapeHtml((q.options || [])[q.answer_index] || '')}</strong>.${meaningVi ? ` (${escapeHtml(q.word)}: ${escapeHtml(meaningVi)})` : ''}</div>`;
+
+    const synRow = syns.length
+      ? `<div class="flex flex-wrap items-center gap-1.5"><span class="text-xs font-bold text-emerald-700 dark:text-emerald-300 mr-1">Synonyms:</span>${renderSpeakPills(syns, 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-200')}</div>`
+      : '';
+    const antRow = ants.length
+      ? `<div class="flex flex-wrap items-center gap-1.5"><span class="text-xs font-bold text-rose-700 dark:text-rose-300 mr-1">Antonyms:</span>${renderSpeakPills(ants, 'bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200 hover:bg-rose-200')}</div>`
+      : '';
+
+    fbEl.className = `p-4 rounded-2xl text-sm space-y-2.5 border ${isCorrect ? 'bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800' : 'bg-rose-50/80 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800'}`;
+    fbEl.innerHTML = headerHtml + synRow + antRow;
+    fbEl.classList.remove('hidden');
+  }
+
+  const nextBtn = document.getElementById('trap-quiz-next-btn');
+  if (nextBtn) {
+    nextBtn.textContent = (sess.index + 1 >= sess.questions.length) ? 'Xem tổng kết' : 'Câu tiếp theo';
+    nextBtn.classList.remove('hidden');
+  }
+
+  if (q.word_id) {
+    try {
+      await fetch('/api/quiz/trap/answer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          word_id: q.word_id,
+          mode: q.mode,
+          chosen_index: chosenIdx,
+          answer_index: q.answer_index,
+          trap_index: q.trap_index,
+          ms: elapsedMs,
+        }),
+      });
+      loadStats();
+      loadExamDeckTree();
+    } catch (err) {
+      console.warn('Trap quiz answer submission failed:', err);
+    }
+  }
+}
+
+function nextTrapQuizQuestion() {
+  if (!state.trapSession) return;
+  state.trapSession.index += 1;
+  renderTrapQuestion();
+}
+
+function openWordInFlashcard(wordId) {
+  const numId = Number(wordId);
+  const idx = (state.words || []).findIndex(w => Number(w.id) === numId);
+  if (idx >= 0) {
+    state.currentCardIndex = idx;
+    switchTab('flashcards');
+    return;
+  }
+  // If filtered out, clear filter and jump
+  state.examFilter = { deck: '', section: '', group: '', crossOnly: false };
+  saveExamFilter(state.examFilter);
+  renderExamFilterBar();
+  loadWords().then(() => {
+    const newIdx = (state.words || []).findIndex(w => Number(w.id) === numId);
+    state.currentCardIndex = newIdx >= 0 ? newIdx : 0;
+    switchTab('flashcards');
+  });
+}
+
+function renderTrapSummary() {
+  const sess = state.trapSession;
+  const cardEl = document.getElementById('trap-quiz-card');
+  const summaryEl = document.getElementById('trap-quiz-summary');
+  if (!sess || !summaryEl) return;
+
+  if (cardEl) cardEl.classList.add('hidden');
+  const total = sess.questions.length;
+  const wrongListHtml = sess.wrongWords.length
+    ? `<div class="space-y-2 text-left">
+        <p class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">Từ cần ôn lại (bấm để mở Flashcard):</p>
+        <div class="flex flex-wrap gap-2">${sess.wrongWords.map(w =>
+          `<button type="button" data-word-id="${Number(w.word_id) || 0}" onclick="openWordInFlashcard(this.getAttribute('data-word-id'))" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${w.is_reversal ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border-amber-300 dark:border-amber-700' : 'bg-white dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 border-slate-200 dark:border-zinc-700 hover:border-indigo-500'}">${w.is_reversal ? '⚠️ ' : ''}${escapeHtml(w.word || '')}</button>`
+        ).join('')}</div>
+      </div>`
+    : `<p class="text-sm font-semibold text-emerald-600 dark:text-emerald-400">🎉 Tuyệt vời! Không sai câu nào và không dính bẫy đảo chiều!</p>`;
+
+  summaryEl.innerHTML = `
+    <div class="text-center space-y-2">
+      <h3 class="text-2xl font-black text-indigo-900 dark:text-indigo-200">Kết quả Trap Quiz</h3>
+      <p class="text-lg font-bold text-slate-700 dark:text-zinc-200">Đúng <span class="text-emerald-600 dark:text-emerald-400">${sess.score}/${total}</span> câu · Điểm: <span class="text-indigo-600 dark:text-indigo-400">${state.quizScore}</span></p>
+      <p class="text-sm font-semibold ${sess.reversals > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-zinc-400'}">Số lần dính bẫy đảo chiều: <strong>${sess.reversals}</strong></p>
+    </div>
+    ${wrongListHtml}
+    <div class="flex justify-center pt-2">
+      <button type="button" onclick="startTrapQuizSession(state.quizMode)" class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-2xl shadow-sm transition cursor-pointer">Chơi lượt mới</button>
+    </div>
+  `;
+  summaryEl.classList.remove('hidden');
+  if (sess.score === total && total > 0) triggerConfetti();
 }
 
 function nextQuizQuestion() {
