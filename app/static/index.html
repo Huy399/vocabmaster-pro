@@ -1972,6 +1972,25 @@
     </div>
   </div>
 
+  <!-- Import Report Summary Modal -->
+  <div id="modal-import-report" role="dialog" aria-modal="true" aria-labelledby="import-report-title" class="fixed inset-0 bg-slate-900/60 dark:bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="uiv-modal-panel bg-white dark:bg-[#0d0d0d] w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden border border-slate-200 dark:border-zinc-800">
+      <div class="p-5 sm:p-6 border-b border-slate-100 dark:border-zinc-800 flex justify-between items-center">
+        <div class="flex items-center space-x-2.5">
+          <div class="p-2 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 rounded-xl">
+            <i data-lucide="file-check-2" class="w-5 h-5"></i>
+          </div>
+          <h3 id="import-report-title" class="font-bold text-lg text-slate-800 dark:text-zinc-100">Báo cáo nhập từ vựng</h3>
+        </div>
+        <button onclick="closeImportReportModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-zinc-300 p-1 rounded-lg transition cursor-pointer" aria-label="Đóng báo cáo nhập"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="import-report-body" class="p-5 sm:p-6 space-y-4 max-h-[70vh] overflow-y-auto text-sm text-slate-700 dark:text-zinc-200"></div>
+      <div class="px-5 sm:px-6 py-4 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-end gap-2">
+        <button onclick="closeImportReportModal()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-xl transition cursor-pointer">Đóng</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Premade Decks Modal -->
   <div id="premade-modal" role="dialog" aria-modal="true" aria-labelledby="premade-modal-title" class="fixed inset-0 bg-slate-900/60 dark:bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4 opacity-0 transition-opacity duration-300">
     <div class="uiv-modal-panel bg-white dark:bg-[#0d0d0d] w-full max-w-md rounded-3xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-300 border border-slate-200 dark:border-zinc-800">
@@ -2032,7 +2051,7 @@
   <audio id="global-tts-audio" preload="auto" class="hidden"></audio>
 
   <!-- Application Logic & UI Motion Runtime (Cache-Busted) -->
-  <script src="/static/app.js?v=20261206_topics1"></script>
+  <script src="/static/app.js?v=20261213_exam1"></script>
   <script src="/static/js/ui-motion.js?v=20261206_opt5"></script>
   <script>if (window.lucide) lucide.createIcons();</script>
 </body>

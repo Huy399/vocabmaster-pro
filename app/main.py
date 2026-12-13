@@ -27,11 +27,12 @@ logger = logging.getLogger(__name__)
 
 import app.database as app_db
 from app.database import (
-    init_db, save_document, save_words, get_all_words, count_words, get_due_words,
+    init_db, save_document, save_words, save_exam_words, get_all_words, count_words, get_due_words,
     update_srs_review, get_stats, delete_word_by_id, clear_all_words_db,
     get_all_documents, get_document_by_id, delete_document_by_id, clear_all_documents_db,
     check_words_saved_status
 )
+from app.vocab_import import ImportSource, detect_and_parse
 from app.parsers import (
     extract_text_from_pdf, extract_text_from_docx, extract_text_from_txt,
     extract_text_from_csv, clean_text
@@ -392,6 +393,52 @@ async def upload_document(
     content = b"".join(chunks)
 
     # Offload việc bóc tách văn bản, tính toán CPU và ghi DB sang threadpool để không chặn event loop
+    def _build_import_source(raw_text_val: str) -> ImportSource:
+        src_lines = [ln for ln in (raw_text_val or "").splitlines() if ln.strip()]
+        src_tables: List[List[List[str]]] = []
+        src_csv_rows = None
+
+        if ext == ".docx":
+            try:
+                import docx as _docx
+                doc = _docx.Document(io.BytesIO(content))
+                for tbl in doc.tables:
+                    t_rows: List[List[str]] = []
+                    for row in tbl.rows:
+                        seen_cells = set()
+                        cells_text: List[str] = []
+                        for cell in row.cells:
+                            if cell._tc not in seen_cells:
+                                seen_cells.add(cell._tc)
+                                cells_text.append(cell.text.strip().replace("\n", " "))
+                        if any(cells_text):
+                            t_rows.append(cells_text)
+                    if t_rows:
+                        src_tables.append(t_rows)
+            except Exception as tbl_err:
+                logger.debug(f"DOCX table inspection for import adapter failed: {tbl_err}")
+        elif ext == ".csv":
+            try:
+                decoded_csv = extract_text_from_txt(content)
+                if decoded_csv and decoded_csv.strip():
+                    src_lines = [ln for ln in decoded_csv.splitlines() if ln.strip()]
+                    sample = decoded_csv[:4096]
+                    try:
+                        dialect = csv.Sniffer().sniff(sample, delimiters=[",", ";", "\t", "|"])
+                    except Exception:
+                        dialect = "excel"
+                    src_csv_rows = list(csv.DictReader(io.StringIO(decoded_csv), dialect=dialect))
+            except Exception as csv_err:
+                logger.debug(f"CSV DictReader inspection for import adapter failed: {csv_err}")
+
+        return ImportSource(
+            filename=filename,
+            ext=ext,
+            lines=src_lines,
+            tables=src_tables,
+            csv_rows=src_csv_rows,
+        )
+
     def _sync_process_upload():
         # Kiểm tra Magic Bytes chống tải file giả mạo định dạng
         if ext == ".pdf":
@@ -427,6 +474,28 @@ async def upload_document(
             raise HTTPException(status_code=400, detail="Không tìm thấy nội dung văn bản hợp lệ trong tài liệu tải lên.")
 
         word_count = len(cleaned.split())
+
+        # Thử nhận diện bộ nhập có cấu trúc (exam_card / table / csv / inline) trước khi rơi về engine cũ
+        import_src = _build_import_source(raw_text)
+        adapter_name, structured_entries, import_report = detect_and_parse(import_src)
+        if adapter_name is not None and structured_entries:
+            doc_id = save_document(filename, file_type, cleaned, word_count)
+            saved_words = save_exam_words(doc_id, structured_entries)
+            return {
+                "success": True,
+                "document_id": doc_id,
+                "filename": filename,
+                "word_count": word_count,
+                "extracted_count": len(saved_words),
+                "words": saved_words,
+                "extraction_mode": "offline",
+                "ai_provider": eff_provider,
+                "ai_model": effective_model,
+                "structured_import": True,
+                "adapter": adapter_name,
+                "import_report": import_report,
+            }
+
         doc_id = save_document(filename, file_type, cleaned, word_count)
 
         # Xử lý giới hạn: "all" hoặc <= 0 nghĩa là trích xuất TOÀN BỘ từ vựng có trong file

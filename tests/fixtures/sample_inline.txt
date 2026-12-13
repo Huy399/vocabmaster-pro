@@ -1,0 +1,41 @@
+Lesson 3
+
+1. resilient (adj) /rɪˈzɪl.i.ənt/: kiên cường, bền bỉ
+Syn: tough, hardy, adaptable
+Ant: fragile, vulnerable
+Example: Resilient teams adapt quickly when project scopes shift unexpectedly.
+
+2. candid (adj) /ˈkæn.dɪd/: thẳng thắn, chân thật
+Syn: frank, honest, outspoken
+Ant: evasive, guarded
+Example: She gave a candid assessment of the quarterly results.
+
+3. bolster (v) /ˈbəʊl.stər/: củng cố, tăng cường
+Syn: strengthen, reinforce, support
+Ant: undermine, weaken
+Example: Fresh evidence helped bolster their argument in the debate.
+
+4. austere (adj) /ɔːˈstɪər/: giản dị, khắc khổ
+Syn: stark, plain, severe
+Ant: lavish, ornate
+Example: The studio had an austere design with bare concrete walls.
+
+5. hamper (v) /ˈhæm.pər/: cản trở, gây trở ngại
+Syn: hinder, impede, obstruct
+Ant: facilitate, assist
+Example: Heavy snowfall continued to hamper rescue operations.
+
+6. lucid (adj) /ˈluː.sɪd/: rõ ràng, minh bạch
+Syn: clear, intelligible, transparent
+Ant: obscure, confusing
+Example: His lucid explanation made the complex proof easy to follow.
+
+7. fervent (adj) /ˈfɜː.vənt/: nồng nhiệt, tha thiết
+Syn: ardent, passionate, zealous
+Ant: apathetic, indifferent
+Example: They remained fervent supporters of community education.
+
+8. prudent (adj) /ˈpruː.dənt/: thận trọng, khôn ngoan
+Syn: cautious, sensible, judicious
+Ant: reckless, imprudent
+Example: It is prudent to keep an offline backup before running migrations.

@@ -34,9 +34,12 @@ def safe_json_loads(data: Any) -> list:
 
 
 def _hydrate_word_row(row: sqlite3.Row) -> Dict[str, Any]:
-    """Chuyển đổi SQLite row thành dict chuẩn hóa kèm distractors và cờ is_leech."""
+    """Chuyển đổi SQLite row thành dict chuẩn hóa kèm distractors, metadata đề thi và cờ is_leech."""
     d = dict(row)
     d["distractors"] = safe_json_loads(d.get("distractors"))
+    d["synonyms"] = safe_json_loads(d.get("synonyms"))
+    d["antonyms"] = safe_json_loads(d.get("antonyms"))
+    d["exam_refs"] = safe_json_loads(d.get("exam_refs"))
     d["is_leech"] = detect_leech(int(d.get("lapses") or 0))
     return d
 
@@ -179,10 +182,27 @@ def init_db():
             ("lapses", "ALTER TABLE words ADD COLUMN lapses INTEGER DEFAULT 0;"),
             ("srs_state", "ALTER TABLE words ADD COLUMN srs_state INTEGER DEFAULT 0;"),
             ("last_reviewed_at", "ALTER TABLE words ADD COLUMN last_reviewed_at TEXT DEFAULT '';"),
+            ("synonyms", "ALTER TABLE words ADD COLUMN synonyms TEXT DEFAULT '[]';"),
+            ("antonyms", "ALTER TABLE words ADD COLUMN antonyms TEXT DEFAULT '[]';"),
+            ("exam_refs", "ALTER TABLE words ADD COLUMN exam_refs TEXT DEFAULT '[]';"),
+            ("exam_note", "ALTER TABLE words ADD COLUMN exam_note TEXT DEFAULT '';"),
+            ("exam_role", "ALTER TABLE words ADD COLUMN exam_role TEXT DEFAULT '';"),
+            ("exam_anchor", "ALTER TABLE words ADD COLUMN exam_anchor TEXT DEFAULT '';"),
+            ("pos_raw", "ALTER TABLE words ADD COLUMN pos_raw TEXT DEFAULT '';"),
+            ("cross_exam_count", "ALTER TABLE words ADD COLUMN cross_exam_count INTEGER DEFAULT 1;"),
         )
         for col_name, ddl_sql in migrations:
             if col_name not in columns:
                 cursor.execute(ddl_sql)
+
+        # Migration cho review_logs: bổ sung cột trap_type
+        cursor.execute("PRAGMA table_info(review_logs);")
+        review_log_columns = {row["name"] for row in cursor.fetchall()}
+        if "trap_type" not in review_log_columns:
+            cursor.execute("ALTER TABLE review_logs ADD COLUMN trap_type TEXT DEFAULT '';")
+
+        # Chỉ mục trên cột mới phải tạo SAU vòng migration
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_words_pos_raw ON words(pos_raw);")
 
 def save_document(filename: str, file_type: str, text_content: str, word_count: int = 0) -> int:
     with get_db_context(write=True) as conn:
@@ -249,6 +269,236 @@ def save_words(document_id: Optional[int], words_data: List[Dict[str, Any]]) -> 
                 saved_words.append(_hydrate_word_row(row))
 
         return saved_words
+
+
+def _merge_ci_unique(existing: List[str], incoming: List[str]) -> List[str]:
+    """Union two string lists preserving order and deduplicating case-insensitively."""
+    seen = set()
+    merged: List[str] = []
+    for item in list(existing or []) + list(incoming or []):
+        s = str(item or "").strip()
+        if not s:
+            continue
+        sl = s.lower()
+        if sl not in seen:
+            seen.add(sl)
+            merged.append(s)
+    return merged
+
+
+def _merge_exam_refs(existing_refs: List[Dict[str, Any]], incoming_refs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Union exam_refs by (deck, section) without duplicating elements."""
+    by_key: Dict[tuple, Dict[str, Any]] = {}
+    order: List[tuple] = []
+
+    def _add(ref: Dict[str, Any]) -> None:
+        if not isinstance(ref, dict):
+            return
+        deck = str(ref.get("deck") or "").strip()
+        if not deck:
+            return
+        section = str(ref.get("section") or "").strip()
+        key = (deck, section)
+        if key not in by_key:
+            order.append(key)
+            copy_ref = dict(ref)
+            copy_ref["deck"] = deck
+            copy_ref["section"] = section
+            copy_ref["questions"] = _merge_ci_unique([], ref.get("questions") or [])
+            copy_ref["also_in"] = _merge_ci_unique([], ref.get("also_in") or [])
+            by_key[key] = copy_ref
+        else:
+            cur = by_key[key]
+            cur["questions"] = _merge_ci_unique(cur.get("questions") or [], ref.get("questions") or [])
+            cur["also_in"] = _merge_ci_unique(cur.get("also_in") or [], ref.get("also_in") or [])
+            for field in ("deck_label", "section_label", "location"):
+                if not cur.get(field) and ref.get(field):
+                    cur[field] = ref[field]
+            if cur.get("source_doc_id") is None and ref.get("source_doc_id") is not None:
+                cur["source_doc_id"] = ref["source_doc_id"]
+            if not cur.get("enriched") and ref.get("enriched"):
+                cur["enriched"] = ref["enriched"]
+
+    for r in existing_refs or []:
+        _add(r)
+    for r in incoming_refs or []:
+        _add(r)
+
+    return [by_key[k] for k in order]
+
+
+def _compute_cross_exam_count(exam_refs: List[Dict[str, Any]]) -> int:
+    """Count distinct decks across ref.deck and ref.also_in."""
+    decks = set()
+    for ref in exam_refs or []:
+        if not isinstance(ref, dict):
+            continue
+        d = str(ref.get("deck") or "").strip()
+        if d:
+            decks.add(d)
+        for other in ref.get("also_in") or []:
+            o = str(other or "").strip()
+            if o:
+                decks.add(o)
+    return max(1, len(decks))
+
+
+def save_exam_words(document_id: Optional[int], entries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """
+    Lưu danh sách từ vựng từ bộ nhập có cấu trúc trong một transaction duy nhất.
+    - Từ mới: INSERT đầy đủ cột cũ (giá trị mặc định như save_words) + cột mới.
+    - Từ đã tồn tại: hợp nhất exam_refs theo (deck, section), hợp nhất synonyms/antonyms,
+      tính lại cross_exam_count, chỉ điền các trường văn bản đang rỗng và tuyệt đối không đổi SRS.
+    """
+    if not entries:
+        return []
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    processed_words: List[str] = []
+    seen_words = set()
+
+    with get_db_context(write=True) as conn:
+        cursor = conn.cursor()
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            word = (entry.get("word") or "").strip().lower()
+            if not word:
+                continue
+
+            ipa = (entry.get("ipa") or "").strip()
+            pos = (entry.get("pos") or "").strip()
+            pos_raw = (entry.get("pos_raw") or "").strip()
+            meaning_vi = (entry.get("meaning_vi") or "").strip()
+            example_sentence = (entry.get("example_sentence") or "").strip()
+            example_vi = (entry.get("example_vi") or "").strip()
+            cefr_level = (entry.get("cefr_level") or "B1").strip() or "B1"
+            exam_note = (entry.get("exam_note") or "").strip()
+            exam_role = (entry.get("exam_role") or "").strip()
+            exam_anchor = (entry.get("exam_anchor") or "").strip().lower()
+            raw_distractors = entry.get("distractors")
+            distractors_list = raw_distractors if isinstance(raw_distractors, list) else []
+            raw_syns = entry.get("synonyms") if isinstance(entry.get("synonyms"), list) else []
+            raw_ants = entry.get("antonyms") if isinstance(entry.get("antonyms"), list) else []
+
+            incoming_refs: List[Dict[str, Any]] = []
+            for ref in (entry.get("exam_refs") or []):
+                if isinstance(ref, dict):
+                    rcopy = dict(ref)
+                    if document_id is not None and rcopy.get("source_doc_id") is None:
+                        rcopy["source_doc_id"] = document_id
+                    incoming_refs.append(rcopy)
+
+            cursor.execute("SELECT * FROM words WHERE word = ?", (word,))
+            existing_row = cursor.fetchone()
+
+            if existing_row is None:
+                merged_refs = _merge_exam_refs([], incoming_refs)
+                merged_syns = _merge_ci_unique([], raw_syns)
+                merged_ants = _merge_ci_unique([], raw_ants)
+                cross_count = _compute_cross_exam_count(merged_refs)
+
+                cursor.execute("""
+                    INSERT INTO words (
+                        document_id, word, ipa, pos, meaning_vi, example_sentence, example_vi,
+                        distractors, cefr_level, interval, repetitions, ease_factor,
+                        due_date, status, created_at,
+                        synonyms, antonyms, exam_refs, exam_note, exam_role, exam_anchor,
+                        pos_raw, cross_exam_count
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, 2.5, ?, 'new', ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, (
+                    document_id,
+                    word,
+                    ipa,
+                    pos,
+                    meaning_vi,
+                    example_sentence,
+                    example_vi,
+                    json.dumps(distractors_list, ensure_ascii=False),
+                    cefr_level,
+                    now_iso,
+                    now_iso,
+                    json.dumps(merged_syns, ensure_ascii=False),
+                    json.dumps(merged_ants, ensure_ascii=False),
+                    json.dumps(merged_refs, ensure_ascii=False),
+                    exam_note,
+                    exam_role,
+                    exam_anchor,
+                    pos_raw,
+                    cross_count,
+                ))
+            else:
+                cur = dict(existing_row)
+                cur_refs = safe_json_loads(cur.get("exam_refs"))
+                cur_syns = safe_json_loads(cur.get("synonyms"))
+                cur_ants = safe_json_loads(cur.get("antonyms"))
+                cur_distractors = safe_json_loads(cur.get("distractors"))
+
+                merged_refs = _merge_exam_refs(cur_refs, incoming_refs)
+                merged_syns = _merge_ci_unique(cur_syns, raw_syns)
+                merged_ants = _merge_ci_unique(cur_ants, raw_ants)
+                cross_count = _compute_cross_exam_count(merged_refs)
+
+                new_meaning_vi = cur.get("meaning_vi") or meaning_vi
+                new_ipa = cur.get("ipa") or ipa
+                new_pos = cur.get("pos") or pos
+                new_example = cur.get("example_sentence") or example_sentence
+                new_example_vi = cur.get("example_vi") or example_vi
+                new_exam_note = cur.get("exam_note") or exam_note
+                new_exam_role = cur.get("exam_role") or exam_role
+                new_exam_anchor = cur.get("exam_anchor") or exam_anchor
+                new_pos_raw = cur.get("pos_raw") or pos_raw
+                new_distractors = cur_distractors if cur_distractors else distractors_list
+
+                cursor.execute("""
+                    UPDATE words
+                    SET meaning_vi = ?,
+                        ipa = ?,
+                        pos = ?,
+                        example_sentence = ?,
+                        example_vi = ?,
+                        distractors = ?,
+                        synonyms = ?,
+                        antonyms = ?,
+                        exam_refs = ?,
+                        exam_note = ?,
+                        exam_role = ?,
+                        exam_anchor = ?,
+                        pos_raw = ?,
+                        cross_exam_count = ?
+                    WHERE id = ?
+                """, (
+                    new_meaning_vi,
+                    new_ipa,
+                    new_pos,
+                    new_example,
+                    new_example_vi,
+                    json.dumps(new_distractors, ensure_ascii=False),
+                    json.dumps(merged_syns, ensure_ascii=False),
+                    json.dumps(merged_ants, ensure_ascii=False),
+                    json.dumps(merged_refs, ensure_ascii=False),
+                    new_exam_note,
+                    new_exam_role,
+                    new_exam_anchor,
+                    new_pos_raw,
+                    cross_count,
+                    cur["id"],
+                ))
+
+            if word not in seen_words:
+                seen_words.add(word)
+                processed_words.append(word)
+
+        by_word: Dict[str, Dict[str, Any]] = {}
+        for i in range(0, len(processed_words), 500):
+            chunk = processed_words[i:i + 500]
+            placeholders = ",".join(["?"] * len(chunk))
+            cursor.execute(f"SELECT * FROM words WHERE word IN ({placeholders})", chunk)
+            for row in cursor.fetchall():
+                hydrated = _hydrate_word_row(row)
+                by_word[hydrated["word"]] = hydrated
+
+        return [by_word[w] for w in processed_words if w in by_word]
 
 def get_all_words(
     filter_status: Optional[str] = None,

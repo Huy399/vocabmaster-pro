@@ -510,6 +510,9 @@ function closeAllModals() {
 
   const premade = document.getElementById('premade-modal');
   if (premade && !premade.classList.contains('hidden')) closePremadeModal();
+
+  const importReport = document.getElementById('modal-import-report');
+  if (importReport && !importReport.classList.contains('hidden')) closeImportReportModal();
 }
 
 // ==========================================
@@ -529,7 +532,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (voiceInput) voiceInput.value = state.ttsVoice;
 
   // Backdrop click listeners for all modals
-  ['modal-upload', 'modal-settings', 'modal-add-word', 'premade-modal'].forEach(modalId => {
+  ['modal-upload', 'modal-settings', 'modal-add-word', 'premade-modal', 'modal-import-report'].forEach(modalId => {
     const modal = document.getElementById(modalId);
     if (modal) {
       modal.addEventListener('click', (e) => {
@@ -538,6 +541,7 @@ document.addEventListener('DOMContentLoaded', () => {
           else if (modalId === 'modal-settings') closeSettingsModal();
           else if (modalId === 'modal-add-word') closeAddWordModal();
           else if (modalId === 'premade-modal') closePremadeModal();
+          else if (modalId === 'modal-import-report') closeImportReportModal();
         }
       });
     }
@@ -565,7 +569,7 @@ function handleGlobalKeydown(e) {
   if (e.ctrlKey || e.altKey || e.metaKey) return;
 
   // If any modal is open, ignore learning shortcuts
-  const openModal = document.querySelector('#modal-upload:not(.hidden), #modal-settings:not(.hidden), #modal-add-word:not(.hidden), #premade-modal:not(.hidden)');
+  const openModal = document.querySelector('#modal-upload:not(.hidden), #modal-settings:not(.hidden), #modal-add-word:not(.hidden), #premade-modal:not(.hidden), #modal-import-report:not(.hidden)');
   if (openModal) return;
 
   const activePane = document.querySelector('.tab-pane:not(.hidden)');
@@ -3574,6 +3578,69 @@ function closeUploadModal() {
   restoreModalFocusTrigger();
 }
 
+function showImportReportModal(uploadData) {
+  const modal = document.getElementById('modal-import-report');
+  const body = document.getElementById('import-report-body');
+  if (!modal || !body || !uploadData || !uploadData.import_report) return;
+
+  const r = uploadData.import_report;
+  const total = Number(r.total) || 0;
+  const trapReady = Number(r.trap_ready) || 0;
+  const phraseCount = Number(r.phrase_count) || 0;
+  const adapterName = escapeHtml(r.adapter || uploadData.adapter || 'structured');
+  const deckEntries = Object.entries(r.decks || {});
+  const warnings = Array.isArray(r.warnings) ? r.warnings : [];
+
+  const decksHtml = deckEntries.length
+    ? `<div class="flex flex-wrap gap-1.5 pt-1">${deckEntries.map(([slug, cnt]) =>
+        `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/50">${escapeHtml(slug)} (${Number(cnt) || 0})</span>`
+      ).join('')}</div>`
+    : '';
+
+  const warningsHtml = warnings.length
+    ? `<details class="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 p-3">
+        <summary class="cursor-pointer text-xs font-bold text-amber-800 dark:text-amber-300">Cảnh báo nhập (${warnings.length})</summary>
+        <ul class="mt-2 space-y-1 text-xs text-amber-900 dark:text-amber-200 list-disc pl-4">
+          ${warnings.map(w => `<li>${escapeHtml(w)}</li>`).join('')}
+        </ul>
+      </details>`
+    : '';
+
+  const firstDeckSlug = deckEntries.length ? deckEntries[0][0] : '';
+  const enrichHtml = (trapReady < total && firstDeckSlug)
+    ? `<div class="pt-2 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-2">
+        <span class="text-xs text-slate-500 dark:text-zinc-400">Còn ${total - trapReady} từ thiếu đồng/trái nghĩa cho chế độ Bẫy.</span>
+        <button id="btn-enrich-thesaurus-modal" type="button" data-deck="${escapeHtml(firstDeckSlug)}" onclick="if(typeof enrichDeckThesaurus==='function') enrichDeckThesaurus(this.getAttribute('data-deck'))" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-xl transition cursor-pointer whitespace-nowrap">Bổ sung đồng/trái nghĩa</button>
+      </div>`
+    : '';
+
+  body.innerHTML = `
+    <p class="font-semibold text-slate-800 dark:text-zinc-100">
+      Đã nhập <span class="text-indigo-600 dark:text-indigo-400 font-black">${total}</span> từ
+      (adapter: <span class="font-mono text-xs px-1.5 py-0.5 rounded bg-slate-100 dark:bg-zinc-800">${adapterName}</span>)
+      · <span class="text-emerald-600 dark:text-emerald-400 font-bold">${trapReady}</span> từ đủ dữ liệu cho chế độ Bẫy
+      · <span class="text-violet-600 dark:text-violet-400 font-bold">${phraseCount}</span> cụm từ
+    </p>
+    ${decksHtml}
+    ${warningsHtml}
+    ${enrichHtml}
+  `;
+
+  captureModalFocusTrigger();
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+  refreshIcons(modal);
+  focusModalSafely(modal);
+}
+
+function closeImportReportModal() {
+  const modal = document.getElementById('modal-import-report');
+  if (!modal) return;
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+  restoreModalFocusTrigger();
+}
+
 function handleFileSelect(e) {
   const file = e.target.files[0];
   if (!file) return;
@@ -3615,17 +3682,25 @@ async function startUpload() {
     if (!res.ok) throw new Error(data.detail || 'Lỗi xử lý file');
 
     closeUploadModal();
-    const usedMode = data.extraction_mode === 'ai'
-      ? `AI (${data.ai_provider || state.aiProvider}/${data.ai_model || state.aiModel})`
-      : 'Smart NLP Offline';
-    if (data.ai_warning) {
-      showToast(`⚠️ Trích xuất ${data.extracted_count} từ bằng ${usedMode} — ${data.ai_warning}`);
+    if (data.import_report) {
+      const r = data.import_report;
+      const summary = `Đã nhập ${r.total || data.extracted_count || 0} từ (adapter: ${r.adapter || data.adapter || 'structured'}) · ${r.trap_ready || 0} từ đủ dữ liệu cho chế độ Bẫy · ${r.phrase_count || 0} cụm từ`;
+      showToast(summary);
+      showImportReportModal(data);
     } else {
-      showToast(`🎉 Trích xuất ${usedMode} thành công ${data.extracted_count} từ vựng từ ${data.filename}!`);
+      const usedMode = data.extraction_mode === 'ai'
+        ? `AI (${data.ai_provider || state.aiProvider}/${data.ai_model || state.aiModel})`
+        : 'Smart NLP Offline';
+      if (data.ai_warning) {
+        showToast(`⚠️ Trích xuất ${data.extracted_count} từ bằng ${usedMode} — ${data.ai_warning}`);
+      } else {
+        showToast(`🎉 Trích xuất ${usedMode} thành công ${data.extracted_count} từ vựng từ ${data.filename}!`);
+      }
     }
     triggerConfetti();
 
     // Reload all data
+    if (typeof loadExamDeckTree === 'function') await loadExamDeckTree();
     await loadWords();
     await loadStats();
     await loadDocuments();
