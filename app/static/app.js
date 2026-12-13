@@ -4490,6 +4490,37 @@ function closeImportReportModal() {
   restoreModalFocusTrigger();
 }
 
+async function enrichDeckThesaurus(deckSlug) {
+  if (!deckSlug) return;
+  const btn = document.getElementById('btn-enrich-thesaurus-modal');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Đang bổ sung...';
+  }
+  try {
+    const res = await fetch('/api/words/enrich-thesaurus', {
+      method: 'POST',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, buildAiHeaders()),
+      body: JSON.stringify({ deck: deckSlug, limit: 30 }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+    showToast(`✅ Đã bổ sung đồng/trái nghĩa cho ${Number(data.enriched_count) || 0} từ trong bộ ${deckSlug}.`);
+    await loadExamDeckTree();
+    await loadWords();
+    if (btn) {
+      btn.textContent = `Đã bổ sung (${Number(data.enriched_count) || 0})`;
+    }
+  } catch (err) {
+    console.error('Enrich thesaurus failed:', err);
+    showToast(`⚠️ Không thể bổ sung đồng/trái nghĩa: ${err.message}`);
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Bổ sung đồng/trái nghĩa';
+    }
+  }
+}
+
 function handleFileSelect(e) {
   const file = e.target.files[0];
   if (!file) return;
@@ -5636,11 +5667,17 @@ function exportWordsToCSV() {
     return;
   }
   
-  let csvContent = "Word,Meaning,IPA,Part of Speech,Sentence,CEFR Level\n";
+  let csvContent = "Word,Meaning,IPA,Part of Speech,Sentence,CEFR Level,Synonyms,Antonyms,Exam\n";
   
   state.words.forEach(w => {
     const esc = (t) => `"${decodeHtmlEntities(t || '').replace(/"/g, '""')}"`;
-    csvContent += `${esc(w.word)},${esc(w.meaning_vi)},${esc(w.ipa)},${esc(w.pos)},${esc(w.example_sentence)},${esc(w.cefr_level || 'B1')}\n`;
+    const synsStr = Array.isArray(w.synonyms) ? w.synonyms.join(', ') : '';
+    const antsStr = Array.isArray(w.antonyms) ? w.antonyms.join(', ') : '';
+    const examTags = (Array.isArray(w.exam_refs) ? w.exam_refs : [])
+      .filter(r => r && r.deck)
+      .map(r => ['Exam', r.deck, r.section].filter(Boolean).join('::'))
+      .join(' ');
+    csvContent += `${esc(w.word)},${esc(w.meaning_vi)},${esc(w.ipa)},${esc(w.pos)},${esc(w.example_sentence)},${esc(w.cefr_level || 'B1')},${esc(synsStr)},${esc(antsStr)},${esc(examTags)}\n`;
   });
   
   // Thêm BOM \uFEFF để Excel / Anki nhận dạng UTF-8 tiếng Việt chuẩn xác

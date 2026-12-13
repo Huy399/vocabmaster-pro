@@ -133,3 +133,76 @@ def test_invalid_filter_params_return_422_and_unknown_deck_200(api_env):
     assert res_empty.status_code == 200
     assert res_empty.json()["words"] == []
     assert res_empty.json()["count"] == 0
+
+
+def test_stats_includes_trap_reversal_rate_and_exam_progress(api_env):
+    client = api_env
+    # Before any trap reviews: trap_reversal_rate == 0
+    s0 = client.get("/api/stats").json()
+    assert s0["trap_reversal_rate"] == 0
+    assert "exam_progress" in s0
+    assert "total_words" in s0  # existing keys preserved
+
+    _upload_fixture(client, UNIT5_DOCX)
+    s1 = client.get("/api/stats").json()
+    assert len(s1["exam_progress"]["decks"]) == 3
+
+    # Run 2 trap answers: 1 reversal, 1 correct -> rate = 0.5
+    q_data = client.get("/api/quiz/trap?mode=closest&count=5").json()
+    q = next(item for item in q_data["questions"] if item["trap_index"] >= 0)
+    r1 = client.post("/api/quiz/trap/answer", json={
+        "word_id": q["word_id"],
+        "mode": q["mode"],
+        "chosen_index": q["trap_index"],
+        "answer_index": q["answer_index"],
+        "trap_index": q["trap_index"],
+        "ms": 2000,
+    })
+    assert r1.status_code == 200
+    r2 = client.post("/api/quiz/trap/answer", json={
+        "word_id": q["word_id"],
+        "mode": q["mode"],
+        "chosen_index": q["answer_index"],
+        "answer_index": q["answer_index"],
+        "trap_index": q["trap_index"],
+        "ms": 2000,
+    })
+    assert r2.status_code == 200
+
+    s2 = client.get("/api/stats").json()
+    assert s2["trap_reversal_rate"] == pytest.approx(0.5, abs=1e-4)
+
+
+def test_enrich_thesaurus_offline_monkeypatch(api_env, monkeypatch):
+    import app.main as main_mod
+
+    client = api_env
+    _upload_fixture(client, TABLE_DOCX)
+
+    # Validate bad deck / limit > 50 -> 422
+    assert client.post("/api/words/enrich-thesaurus", json={"deck": "../bad", "limit": 10}).status_code == 422
+    assert client.post("/api/words/enrich-thesaurus", json={"deck": "unit-7", "limit": 51}).status_code == 422
+
+    # In sample_table.docx, 'catalyst' in unit-7 has synonyms=['trigger','stimulus','spark'] and antonyms=[]
+    def fake_fetch_thesaurus(word, **kwargs):
+        return {
+            "word": word,
+            "synonyms": [{"word": "should_not_overwrite"}],
+            "antonyms": [{"word": "inhibitor"}, {"word": "deterrent"}],
+        }
+
+    monkeypatch.setattr(main_mod, "fetch_thesaurus", fake_fetch_thesaurus)
+
+    res = client.post("/api/words/enrich-thesaurus", json={"deck": "unit-7", "limit": 10})
+    assert res.status_code == 200
+    body = res.json()
+    assert body["enriched_count"] == 1
+
+    words = client.get("/api/words?deck=unit-7").json()["words"]
+    cat = next(w for w in words if w["word"] == "catalyst")
+    # Existing synonyms preserved, empty antonyms populated
+    assert cat["synonyms"] == ["trigger", "stimulus", "spark"]
+    assert cat["antonyms"] == ["inhibitor", "deterrent"]
+    ref = next(r for r in cat["exam_refs"] if r["deck"] == "unit-7")
+    assert ref.get("enriched") == "thesaurus"
+

@@ -262,3 +262,35 @@ def test_trap_quiz_api_validation_small_pool_and_reversal_logging(tmp_path, monk
     assert log["trap_type"] == "reversal"
     assert log["mode"] == f"trap_{q_with_trap['mode']}"
 
+
+def test_performance_parse_and_trap_quiz_40(tmp_path, monkeypatch):
+    import time
+
+    with open(UNIT5_DOCX, "rb") as f:
+        raw_bytes = f.read()
+
+    t0 = time.perf_counter()
+    lines = [l for l in extract_text_from_docx(raw_bytes).splitlines() if l.strip()]
+    parsed = parse_exam_vocab(lines)
+    parse_elapsed = time.perf_counter() - t0
+    assert len(parsed) == 223
+    assert parse_elapsed < 1.0, f"Parse took {parse_elapsed:.3f}s (>= 1.0s)"
+
+    temp_db = str(tmp_path / "perf.db")
+    monkeypatch.setattr(db, "DB_PATH", temp_db)
+    db.init_db()
+    doc_id = db.save_document("unit5_exam.docx", "docx", "perf", 223)
+    db.save_exam_words(doc_id, parsed)
+
+    client = TestClient(app)
+    # Warm up connection/routing once
+    client.get("/api/quiz/trap?mode=mixed&count=5")
+
+    t1 = time.perf_counter()
+    res = client.get("/api/quiz/trap?mode=mixed&count=40")
+    quiz_elapsed_ms = (time.perf_counter() - t1) * 1000.0
+    assert res.status_code == 200
+    assert res.json()["returned"] == 40
+    assert quiz_elapsed_ms < 150.0, f"GET /api/quiz/trap?count=40 took {quiz_elapsed_ms:.1f}ms (>= 150ms)"
+
+

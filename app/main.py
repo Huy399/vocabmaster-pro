@@ -28,7 +28,8 @@ logger = logging.getLogger(__name__)
 import app.database as app_db
 from app.database import (
     init_db, save_document, save_words, save_exam_words, get_all_words, count_words, get_due_words,
-    get_decks_tree, update_srs_review, get_stats, delete_word_by_id, clear_all_words_db,
+    get_decks_tree, get_trap_reversal_rate, enrich_word_thesaurus,
+    update_srs_review, get_stats, delete_word_by_id, clear_all_words_db,
     get_all_documents, get_document_by_id, delete_document_by_id, clear_all_documents_db,
     check_words_saved_status
 )
@@ -269,6 +270,11 @@ class TrapAnswerPayload(BaseModel):
     answer_index: int = Field(..., ge=0, le=3)
     trap_index: int = Field(..., ge=-1, le=3)
     ms: int = Field(..., ge=0)
+
+
+class EnrichThesaurusPayload(BaseModel):
+    deck: str
+    limit: int = Field(20, ge=1, le=50)
 
 class ManualWordPayload(BaseModel):
     word: str
@@ -813,12 +819,103 @@ def api_clear_all_words(x_admin_key: Optional[str] = Header(None, alias="X-Admin
     clear_all_words_db()
     return {"success": True, "message": "Đã xóa toàn bộ từ vựng"}
 
+@app.post("/api/words/enrich-thesaurus")
+def api_enrich_thesaurus(
+    payload: EnrichThesaurusPayload,
+    x_gemini_api_key: Optional[str] = Header(None, alias="X-Gemini-API-Key"),
+    x_ai_api_key: Optional[str] = Header(None, alias="X-AI-API-Key"),
+    x_ai_provider: Optional[str] = Header(None, alias="X-AI-Provider"),
+    x_ai_model: Optional[str] = Header(None, alias="X-AI-Model"),
+    x_ai_base_url: Optional[str] = Header(None, alias="X-AI-Base-URL"),
+):
+    """Tùy chọn bổ sung đồng/trái nghĩa còn thiếu cho một deck bằng fetch_thesaurus (chỉ ghi cột rỗng)."""
+    if not payload.deck or not _EXAM_DECK_RE.match(payload.deck):
+        raise HTTPException(status_code=422, detail="Tham số deck không hợp lệ")
+
+    eff_provider, effective_key, effective_model, effective_base_url = _extract_ai_request_config(
+        x_ai_api_key=x_ai_api_key,
+        x_gemini_api_key=x_gemini_api_key,
+        x_ai_provider=x_ai_provider,
+        x_ai_model=x_ai_model,
+        x_ai_base_url=x_ai_base_url,
+    )
+
+    deck_words = get_all_words(deck=payload.deck)
+    candidates = [
+        w for w in deck_words
+        if (not w.get("synonyms") or not w.get("antonyms"))
+    ][:payload.limit]
+
+    enriched_count = 0
+    for w in candidates:
+        word_text = (w.get("word") or "").strip().lower()
+        if not word_text:
+            continue
+        try:
+            res = fetch_thesaurus(
+                word_text,
+                gemini_api_key=effective_key,
+                gemini_model=effective_model,
+                context=(w.get("example_sentence") or "").strip()[:300] or None,
+                ai_provider=eff_provider,
+                ai_model=effective_model,
+                ai_base_url=effective_base_url,
+            )
+        except Exception as e:
+            logger.warning(f"Enrich thesaurus failed for '{word_text}': {e}")
+            continue
+
+        def _extract_terms(items):
+            out = []
+            for it in (items or []):
+                val = it.get("word") if isinstance(it, dict) else str(it or "")
+                val = str(val or "").strip()
+                if val and val.lower() != word_text:
+                    out.append(val)
+            return out
+
+        fetched_syns = _extract_terms(res.get("synonyms")) if isinstance(res, dict) else []
+        fetched_ants = _extract_terms(res.get("antonyms")) if isinstance(res, dict) else []
+
+        # Avoid overlap with existing opposite side or between fetched sets
+        existing_syns_low = {s.lower() for s in (w.get("synonyms") or [])}
+        existing_ants_low = {a.lower() for a in (w.get("antonyms") or [])}
+        clean_syns = [s for s in fetched_syns if s.lower() not in existing_ants_low]
+        clean_ants = [a for a in fetched_ants if a.lower() not in existing_syns_low and a.lower() not in {s.lower() for s in clean_syns}]
+
+        if enrich_word_thesaurus(w["id"], payload.deck, clean_syns, clean_ants):
+            enriched_count += 1
+
+    return {
+        "success": True,
+        "deck": payload.deck,
+        "checked": len(candidates),
+        "enriched_count": enriched_count,
+    }
+
+
 @app.get("/api/stats")
 def api_get_stats():
     stats = get_stats()
     due_reviews_count = stats.get("due_reviews", 0)
     stats["reviews_due"] = due_reviews_count
     stats["due_reviews"] = due_reviews_count
+    stats["trap_reversal_rate"] = get_trap_reversal_rate()
+    tree = get_decks_tree()
+    stats["exam_progress"] = {
+        "decks": [
+            {
+                "deck": d["deck"],
+                "label": d["label"],
+                "total": d["total"],
+                "mastered": d["mastered"],
+                "trap_ready": d["trap_ready"],
+            }
+            for d in tree.get("decks", [])
+        ],
+        "phrase9": tree.get("phrase9", {"total": 0, "new": 0, "learning": 0, "mastered": 0}),
+        "cross_exam": tree.get("cross_exam", {"total": 0, "new": 0, "learning": 0, "mastered": 0}),
+    }
     return stats
 
 @app.get("/api/documents")

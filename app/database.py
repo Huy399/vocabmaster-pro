@@ -874,6 +874,75 @@ def get_stats() -> Dict[str, Any]:
         row["due_reviews"] = session_due
         return row
 
+
+def get_trap_reversal_rate() -> float:
+    """Tính tỉ lệ dính bẫy đảo chiều (trap_type='reversal' / tổng log trap). Trả 0.0 nếu chưa có."""
+    with get_db_context(write=False) as conn:
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT
+                COUNT(CASE WHEN trap_type = ? THEN 1 END) AS rev_cnt,
+                COUNT(*) AS total_trap
+            FROM review_logs
+            WHERE mode LIKE ?
+        """, ("reversal", "trap_%"))
+        row = cursor.fetchone()
+        if not row or not row["total_trap"]:
+            return 0.0
+        return round(float(row["rev_cnt"]) / float(row["total_trap"]), 4)
+
+
+def enrich_word_thesaurus(
+    word_id: int,
+    deck: str,
+    synonyms: List[str],
+    antonyms: List[str],
+) -> bool:
+    """
+    Chỉ ghi synonyms/antonyms vào cột đang rỗng của từ, đồng thời gắn 'enriched': 'thesaurus'
+    vào phần tử exam_refs ứng với `deck`.
+    """
+    with get_db_context(write=True) as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT synonyms, antonyms, exam_refs FROM words WHERE id = ?", (word_id,))
+        row = cursor.fetchone()
+        if not row:
+            return False
+
+        cur_syns = safe_json_loads(row["synonyms"])
+        cur_ants = safe_json_loads(row["antonyms"])
+        cur_refs = safe_json_loads(row["exam_refs"])
+
+        updated_syns = cur_syns if cur_syns else _merge_ci_unique([], synonyms)
+        updated_ants = cur_ants if cur_ants else _merge_ci_unique([], antonyms)
+
+        if updated_syns == cur_syns and updated_ants == cur_ants:
+            return False
+
+        new_refs = []
+        for ref in cur_refs:
+            if isinstance(ref, dict):
+                rc = dict(ref)
+                if rc.get("deck") == deck:
+                    rc["enriched"] = "thesaurus"
+                new_refs.append(rc)
+            else:
+                new_refs.append(ref)
+
+        cursor.execute("""
+            UPDATE words
+            SET synonyms = ?,
+                antonyms = ?,
+                exam_refs = ?
+            WHERE id = ?
+        """, (
+            json.dumps(updated_syns, ensure_ascii=False),
+            json.dumps(updated_ants, ensure_ascii=False),
+            json.dumps(new_refs, ensure_ascii=False),
+            word_id,
+        ))
+        return True
+
 def delete_word_by_id(word_id: int) -> bool:
     with get_db_context(write=True) as conn:
         cursor = conn.cursor()

@@ -8,7 +8,18 @@ Hệ thống Web Application hoàn chỉnh giúp tự động hóa quá trình h
 
 ### 1. Cơ chế trích xuất từ vựng kép (Hybrid Extraction) & Nhập/Xuất dữ liệu
 * **Chế độ Offline Smart NLP (Mặc định)**: Tự động quét và trích xuất từ vựng từ file PDF, DOCX, TXT với từ điển Anh–Việt tích hợp (`app/dict_av.db`, `app/offline_dict.json`), tìm câu ngữ cảnh thực tế, lọc stop words và gắn phiên âm IPA + cấp độ CEFR. Hoạt động 100% không cần API key.
-* **Nhập CSV & Xuất Anki**: Hỗ trợ nhập danh sách từ vựng trực tiếp từ file `.csv` và xuất kho từ vựng ra file CSV tương thích Anki.
+* **Nhập CSV & Xuất Anki**: Hỗ trợ nhập danh sách từ vựng trực tiếp từ file `.csv` và xuất kho từ vựng ra file CSV tương thích Anki (kèm các cột `Synonyms`, `Antonyms`, `Exam` ở cuối).
+* **Nhập bộ từ vựng đề thi (định dạng thẻ dọc & đa định dạng)**:
+  * Tự động nhận diện 4 định dạng có cấu trúc qua lớp adapter tổng quát (`app/vocab_import/`):
+    1. **Thẻ dọc đề thi (`exam_card`)**: file `.docx` / `.txt` có tiêu đề mã đề, phân mục phần đọc, dòng đầu dạng `1. word   /ipa/   (pos)`, kèm các dòng `Nghĩa tiếng Việt:`, `Vị trí: ... • Ngữ cảnh: ...`, `Đồng nghĩa (Synonyms):`, `Trái nghĩa (Antonyms):`.
+    2. **Bảng Word (`table`)**: file `.docx` chứa bảng có hàng tiêu đề (ví dụ `Từ vựng | Loại từ | Phiên âm | Nghĩa | Đồng nghĩa | Trái nghĩa | Unit`).
+    3. **CSV mở rộng (`csv`)**: file `.csv` có cột đồng nghĩa/trái nghĩa/bộ đề (`term/word`, `meaning`, `synonyms`, `antonyms`, `deck`, `section`). File CSV tối giản chỉ có `word,meaning` vẫn đi qua engine cũ để giữ nguyên hành vi.
+    4. **Danh sách nội tuyến (`inline`)**: file `.txt` dạng `1. word (pos) /ipa/: nghĩa` kèm dòng `Syn:` / `Ant:` / `Example:` và tiêu đề `#`, `Unit`, `Lesson`, `Đề`.
+  * **Báo cáo sau nhập & bảo toàn SRS**: hiển thị tóm tắt số từ, adapter nhận diện, số từ sẵn sàng cho chế độ Bẫy, số cụm từ và cảnh báo. Nhập lặp lại sẽ hợp nhất `exam_refs` và đồng/trái nghĩa mà không nhân bản từ hay reset tiến độ SM-2/FSRS.
+  * **Thanh lọc Smart Deck dùng chung**: tự sinh động theo dữ liệu thực tế từ `GET /api/decks/tree` (lọc theo Bộ đề, Phần, `🧩 Cụm từ`, `🔥 Lặp nhiều bộ`), lưu trạng thái trong `localStorage["vm.examFilter"]` và áp dụng đồng bộ trên các tab học tập.
+  * **Collocation Cloze (`Cụm từ 9+`) ở Tab 4**: đục lỗ thông minh theo loại cụm từ (`phr.v` đục tiểu từ cuối, `idiom` đục từ cuối không phải từ dừng, `n.p`/`adj.p`/`v.p` đục từ đầu không phải từ dừng), chấp nhận biến thể chính tả Anh–Anh / Anh–Mỹ (`ise/ize`, `yse/yze`, `our/or`).
+  * **Trap Quiz (`CLOSEST / OPPOSITE / Trộn`) ở Tab 3**: trắc nghiệm đồng/trái nghĩa kiểu đề THPT Quốc gia có bẫy đảo chiều (đáp án trái chiều), câu thật trong đề (`📌`), phím tắt `A-D`/`1-4`, phạt SRS `quality=1` (`trap_type='reversal'`) khi dính bẫy và tổng kết cuối phiên.
+  * **Bổ sung đồng/trái nghĩa tùy chọn (`POST /api/words/enrich-thesaurus`)**: tắt mặc định, chỉ kích hoạt khi bấm nút trong báo cáo nhập đối với các từ còn thiếu đồng/trái nghĩa.
 * **Chế độ AI Đa Nhà Cung Cấp (Tùy chọn)**: Hỗ trợ **Google Gemini** (mặc định `gemini-3.8-flash`, cùng dòng `gemini-4-*`), **OpenAI**, **Groq**, **OpenRouter**, **DeepSeek** và **Custom / Local (Ollama, LM Studio)** trong mục **Cài đặt** trên giao diện web (chọn nhà cung cấp, chọn/nhập hoặc bấm **Làm mới** để tải danh sách model mới nhất trực tiếp từ API, nhập API Key hoặc Base URL, kiểm tra kết nối; khóa API chỉ lưu cục bộ trong `localStorage` của trình duyệt) để phân tích ngữ cảnh chuyên sâu và bóc tách từ vựng học thuật.
 
 ### 2. Chín (9) tab học tập & công cụ tích hợp
