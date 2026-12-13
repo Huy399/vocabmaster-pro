@@ -37,17 +37,26 @@ _VN_DIACRITIC_RE = re.compile(
     r"[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ\u0300-\u036f]",
     re.IGNORECASE,
 )
+_TYPO_APOSTROPHE_RE = re.compile(r"[\u2018\u2019\u02bc\u0060\u00b4]")
+_TYPO_DASH_RE = re.compile(r"[\u2010\u2011\u2012\u2013\u2014\u2015]")
+_IMPORT_SINGLE_WORD_RE = re.compile(r"^[A-Za-z][A-Za-z'\-]{1,49}$")
+
+
+def _normalize_word_punctuation(word: str) -> str:
+    s = _TYPO_APOSTROPHE_RE.sub("'", word)
+    s = _TYPO_DASH_RE.sub("-", s)
+    return re.sub(r"\s+", " ", s.strip())
 
 
 def is_valid_import_word(word: str) -> bool:
     """
     Validate headword or multi-word phrase/idiom for structured vocabulary import.
-    Delegates single/standard words to is_valid_vocab_word and supports multi-word phrases
-    with spaces, hyphens, apostrophes, and slashes.
+    Allows valid structured single words (including ones like 'unite'/'work'/'table'
+    that prose-noise extraction filters out) and multi-word phrases/idioms.
     """
     if not word or not isinstance(word, str):
         return False
-    w = re.sub(r"\s+", " ", word.strip())
+    w = _normalize_word_punctuation(word)
     if not w or len(w) < 2 or len(w) > 80:
         return False
     if "<" in w or ">" in w:
@@ -56,9 +65,6 @@ def is_valid_import_word(word: str) -> bool:
         return False
     if not re.search(r"[A-Za-z]", w):
         return False
-    if " " not in w:
-        return is_valid_vocab_word(w)
-    # Multi-word phrase / collocation / idiom
     wl = w.lower()
     if "synonym" in wl or "antonym" in wl:
         return False
@@ -66,6 +72,11 @@ def is_valid_import_word(word: str) -> bool:
         return False
     if not re.search(r"[aeiouy]", wl):
         return False
+    if " " not in w:
+        if is_valid_vocab_word(w):
+            return True
+        return bool(_IMPORT_SINGLE_WORD_RE.match(w))
+    # Multi-word phrase / collocation / idiom
     return bool(re.match(r"^[A-Za-z][A-Za-z0-9\s'\-/().,]+$", w))
 
 
@@ -134,7 +145,7 @@ def normalize_entry(raw: Dict[str, Any], default_cefr: str = "B1") -> Optional[D
     if not isinstance(raw, dict):
         return None
 
-    word = re.sub(r"\s+", " ", str(raw.get("word") or "").strip())
+    word = _normalize_word_punctuation(str(raw.get("word") or ""))
     if not is_valid_import_word(word):
         return None
 

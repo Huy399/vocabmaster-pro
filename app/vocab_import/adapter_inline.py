@@ -12,7 +12,7 @@ from app.vocab_import.labels import (
 from app.vocab_import.schema import normalize_entry
 
 INLINE_RE = re.compile(
-    r"^\s*(?:\d+[.)]\s*)?([A-Za-z][A-Za-z'\- ]{0,40}?)\s*(?:\(([^)]{1,15})\))?\s*(/[^/]+/|\[[^\]]+\])?\s*[:\-–]\s*(.+)$"
+    r"^\s*(?:\d+[.)]\s*)?([A-Za-z][A-Za-z'\- ]{0,40}?)\s*(?:\(([^)]{1,15})\))?\s*(/[^/]+/|\[[^\]]+\])?(?:\s*:\s*|\s+[\-–]\s+)(.+)$"
 )
 
 DECK_HEADING_RE = re.compile(
@@ -91,9 +91,14 @@ class InlineAdapter:
             if not stripped:
                 continue
 
-            # 1. Check labeled continuation line first (Syn:, Ant:, Example:, etc.)
+            # 1. Check labeled continuation / section line first (Syn:, Ant:, Example:, Section:, etc.)
             label_key, label_val = parse_labeled_line(stripped)
             if label_key is not None:
+                if label_key == "section":
+                    _flush()
+                    current_section_slug = slugify_section(label_val)
+                    current_section_label = label_val[:60]
+                    continue
                 if current is not None:
                     if label_key == "synonyms":
                         current["synonyms"].extend(split_term_list(label_val))
@@ -112,10 +117,6 @@ class InlineAdapter:
                         current["cefr_level"] = label_val
                     elif label_key == "location":
                         current["exam_refs"][0]["location"] = label_val
-                    elif label_key == "section":
-                        sec_slug = slugify_section(label_val)
-                        current["exam_refs"][0]["section"] = sec_slug
-                        current["exam_refs"][0]["section_label"] = label_val[:60]
                 continue
 
             # 2. Check deck heading (# Title, Unit x, Lesson x, Đề x)

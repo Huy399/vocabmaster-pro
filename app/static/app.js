@@ -1979,6 +1979,8 @@ function initQuiz() {
 async function startTrapQuizSession(mode) {
   const cardEl = document.getElementById('trap-quiz-card');
   const summaryEl = document.getElementById('trap-quiz-summary');
+  const instrEl = document.getElementById('trap-quiz-instruction');
+  const badgeEl = document.getElementById('trap-quiz-real-badge');
   const stemEl = document.getElementById('trap-quiz-stem');
   const optsEl = document.getElementById('trap-quiz-options');
   const fbEl = document.getElementById('trap-quiz-feedback');
@@ -1987,6 +1989,8 @@ async function startTrapQuizSession(mode) {
 
   if (summaryEl) summaryEl.classList.add('hidden');
   if (cardEl) cardEl.classList.remove('hidden');
+  if (instrEl) instrEl.textContent = '';
+  if (badgeEl) { badgeEl.textContent = ''; badgeEl.classList.add('hidden'); }
   if (fbEl) fbEl.classList.add('hidden');
   if (nextBtn) nextBtn.classList.add('hidden');
   if (stemEl) stemEl.textContent = 'Đang tạo bộ câu hỏi CLOSEST / OPPOSITE...';
@@ -4455,11 +4459,11 @@ function showImportReportModal(uploadData) {
       </details>`
     : '';
 
-  const firstDeckSlug = deckEntries.length ? deckEntries[0][0] : '';
-  const enrichHtml = (trapReady < total && firstDeckSlug)
+  const allDeckSlugs = deckEntries.map(([slug]) => slug).filter(Boolean);
+  const enrichHtml = (trapReady < total && allDeckSlugs.length > 0)
     ? `<div class="pt-2 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-2">
         <span class="text-xs text-slate-500 dark:text-zinc-400">Còn ${total - trapReady} từ thiếu đồng/trái nghĩa cho chế độ Bẫy.</span>
-        <button id="btn-enrich-thesaurus-modal" type="button" data-deck="${escapeHtml(firstDeckSlug)}" onclick="if(typeof enrichDeckThesaurus==='function') enrichDeckThesaurus(this.getAttribute('data-deck'))" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-xl transition cursor-pointer whitespace-nowrap">Bổ sung đồng/trái nghĩa</button>
+        <button id="btn-enrich-thesaurus-modal" type="button" data-decks="${escapeHtml(JSON.stringify(allDeckSlugs))}" onclick="if(typeof enrichDeckThesaurus==='function') enrichDeckThesaurus(this.getAttribute('data-decks'))" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-xl transition cursor-pointer whitespace-nowrap">Bổ sung đồng/trái nghĩa</button>
       </div>`
     : '';
 
@@ -4490,26 +4494,47 @@ function closeImportReportModal() {
   restoreModalFocusTrigger();
 }
 
-async function enrichDeckThesaurus(deckSlug) {
-  if (!deckSlug) return;
+async function enrichDeckThesaurus(decksInput) {
+  if (!decksInput) return;
+  let deckSlugs = [];
+  if (Array.isArray(decksInput)) {
+    deckSlugs = decksInput.filter(Boolean);
+  } else {
+    try {
+      const parsed = JSON.parse(decksInput);
+      deckSlugs = Array.isArray(parsed) ? parsed.filter(Boolean) : [String(decksInput)];
+    } catch (e) {
+      deckSlugs = [String(decksInput)];
+    }
+  }
+  if (deckSlugs.length === 0) return;
+
   const btn = document.getElementById('btn-enrich-thesaurus-modal');
   if (btn) {
     btn.disabled = true;
     btn.textContent = 'Đang bổ sung...';
   }
   try {
-    const res = await fetch('/api/words/enrich-thesaurus', {
-      method: 'POST',
-      headers: Object.assign({ 'Content-Type': 'application/json' }, buildAiHeaders()),
-      body: JSON.stringify({ deck: deckSlug, limit: 30 }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
-    showToast(`✅ Đã bổ sung đồng/trái nghĩa cho ${Number(data.enriched_count) || 0} từ trong bộ ${deckSlug}.`);
+    let totalEnriched = 0;
+    let remainingBudget = 50;
+    for (const slug of deckSlugs) {
+      if (remainingBudget <= 0) break;
+      const res = await fetch('/api/words/enrich-thesaurus', {
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, buildAiHeaders()),
+        body: JSON.stringify({ deck: slug, limit: Math.min(30, remainingBudget) }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+      const cnt = Number(data.enriched_count) || 0;
+      totalEnriched += cnt;
+      remainingBudget -= Math.max(cnt, Number(data.checked) || 0);
+    }
+    showToast(`✅ Đã bổ sung đồng/trái nghĩa cho ${totalEnriched} từ.`);
     await loadExamDeckTree();
     await loadWords();
     if (btn) {
-      btn.textContent = `Đã bổ sung (${Number(data.enriched_count) || 0})`;
+      btn.textContent = `Đã bổ sung (${totalEnriched})`;
     }
   } catch (err) {
     console.error('Enrich thesaurus failed:', err);

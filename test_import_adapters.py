@@ -205,3 +205,45 @@ def test_upload_endpoint_routes_structured_and_minimal_csv(tmp_path, monkeypatch
     assert body4.get("structured_import") is not True
     assert "import_report" not in body4
 
+
+def test_inline_adapter_handles_hyphenated_words_and_section_headings():
+    lines = [
+        "Unit 8",
+        "Section: Reading 1",
+        "1. well-known (adj) /ˌwelˈnəʊn/: nổi tiếng",
+        "Syn: famous, renowned",
+        "Ant: obscure, unknown",
+        "2. long-term (adj): dài hạn",
+        "Syn: enduring, lasting",
+        "3. up-to-date (adj): cập nhật",
+        "Syn: modern, current",
+        "4. self-reliant (adj): tự lực",
+        "Syn: independent, autonomous",
+        "5. cost-effective (adj): hiệu quả chi phí",
+        "Syn: economical, efficient",
+    ]
+    src = ImportSource(filename="hyphens.txt", ext=".txt", lines=lines)
+    adapter, entries, _ = detect_and_parse(src)
+    assert adapter == "inline"
+    assert len(entries) == 5
+    words = [e["word"] for e in entries]
+    assert words == ["well-known", "long-term", "up-to-date", "self-reliant", "cost-effective"]
+    assert entries[0]["meaning_vi"] == "nổi tiếng"
+    for e in entries:
+        assert e["exam_refs"][0]["deck"] == "unit-8"
+        assert e["exam_refs"][0]["section"] == "reading_1"
+
+
+def test_normalize_entry_preserves_common_words_and_unicode_punctuation():
+    # Words like 'unite', 'work', 'level', 'table' must NOT be dropped in structured imports
+    for w in ("unite", "unity", "work", "level", "table", "figure"):
+        res = normalize_entry({"word": w, "meaning_vi": "nghĩa mẫu"})
+        assert res is not None, f"Structured import wrongly dropped valid word: {w}"
+        assert res["word"] == w
+
+    # Typographic apostrophe/dash in Word phrases should normalize cleanly
+    phrase = normalize_entry({"word": "keep one\u2019s head \u2013 calm", "meaning_vi": "giữ bình tĩnh"})
+    assert phrase is not None
+    assert phrase["word"] == "keep one's head - calm"
+
+
