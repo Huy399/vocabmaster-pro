@@ -9,12 +9,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,600&display=swap" rel="stylesheet">
   <!-- Compiled Local Tailwind CSS, Core & Bundled UIverse Stylesheets -->
-  <link rel="stylesheet" href="/static/css/tailwind.min.css?v=20261206_opt5">
-  <link rel="stylesheet" href="/static/style.css?v=20261206_opt5">
-  <link rel="stylesheet" href="/static/css/uiverse-bundle.min.css?v=20261206_opt5">
+  <link rel="stylesheet" href="/static/css/tailwind.min.css?v=20261221_p1">
+  <link rel="stylesheet" href="/static/style.css?v=20261221_p1">
+  <link rel="stylesheet" href="/static/css/uiverse-bundle.min.css?v=20261221_p1">
   <!-- Local Vendored Icons & Celebration Effects -->
-  <script src="/static/vendor/lucide.min.js?v=20261206_opt5"></script>
-  <script src="/static/vendor/confetti.browser.min.js?v=20261206_opt5" defer></script>
+  <script src="/static/vendor/lucide.min.js?v=20261221_p1"></script>
+  <script src="/static/vendor/confetti.browser.min.js?v=20261221_p1" defer></script>
   <script>
     // Anti-flash inline theme, performance mode, font & background loader
     (function() {
@@ -53,7 +53,8 @@
           document.documentElement.classList.remove('dark');
         }
         document.documentElement.setAttribute('data-theme', color);
-        if (localStorage.getItem('vocabmaster_bg_url')) {
+        const bgUrl = (localStorage.getItem('vocabmaster_bg_url') || '').trim();
+        if (bgUrl && (bgUrl.startsWith('/static/') || bgUrl.startsWith('/uploads/') || bgUrl.startsWith('https://')) && !/["'()\\\s\x00-\x1F\x7F]/.test(bgUrl)) {
           document.documentElement.classList.add('has-custom-bg');
         }
       } catch (e) {}
@@ -75,7 +76,7 @@
         <div class="min-w-0">
           <div class="flex items-center space-x-1.5">
             <h1 class="text-base sm:text-xl font-black bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent leading-none whitespace-nowrap">VocabMaster</h1>
-            <span class="pro-badge text-[10px] font-black px-1.5 py-0.5 rounded-md bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-xs tracking-wider uppercase flex-shrink-0">Pro</span>
+            <span class="pro-badge text-[10px] font-black px-1.5 py-0.5 rounded-md bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-sm tracking-wider uppercase flex-shrink-0">Pro</span>
           </div>
           <p class="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5 hidden sm:block truncate">Học từ vựng &amp; Dịch ngữ cảnh AI từ PDF/Word/CSV</p>
         </div>
@@ -279,7 +280,7 @@
             <div class="tab-title text-sm font-semibold truncate text-slate-700 dark:text-slate-200">7. Dịch thuật &amp; Phân tích AI</div>
             <div class="tab-subtext text-xs text-slate-400 dark:text-slate-400 truncate">Dịch câu &amp; bóc tách từ vựng</div>
           </div>
-          <span class="pro-badge text-[10px] font-black px-1.5 py-0.5 rounded-md text-white shadow-xs uppercase">PRO</span>
+          <span class="pro-badge text-[10px] font-black px-1.5 py-0.5 rounded-md text-white shadow-sm uppercase">PRO</span>
         </button>
 
         <button onclick="switchTab('topics')" id="tab-btn-topics" role="tab" aria-selected="false" class="tab-btn w-full text-left p-2.5 rounded-2xl flex items-center space-x-3 transition-all duration-300 group cursor-pointer" aria-label="Tìm theo chủ đề Kho 208k từ Anh / Việt">
@@ -529,6 +530,10 @@
               <!-- Cloze/Spelling Input Zone (Hidden by default) -->
               <div id="srs-typing-zone" class="hidden text-center mt-4 space-y-3">
                 <p id="srs-cloze-hint" class="text-sm sm:text-base italic text-slate-600 dark:text-zinc-400 hidden"></p>
+                <div id="srs-cloze-prompt" class="hidden max-w-xl mx-auto p-4 rounded-2xl bg-indigo-50/70 dark:bg-zinc-900/70 border border-indigo-100 dark:border-zinc-800 space-y-1.5 text-left">
+                  <p id="srs-cloze-sentence" class="text-sm sm:text-base italic text-slate-700 dark:text-zinc-200 leading-relaxed"></p>
+                  <p id="srs-cloze-meaning" class="text-xs sm:text-sm font-semibold text-indigo-700 dark:text-indigo-400"></p>
+                </div>
                 <div class="flex flex-col sm:flex-row items-center justify-center gap-2.5 max-w-md sm:max-w-lg mx-auto">
                   <!-- UIverse #22: Center-Expanding Focus Bar Input -->
                   <div class="uiv-focus-bar-wrap flex-1 min-w-0 w-full">
@@ -655,7 +660,7 @@
 
             <div class="flex flex-wrap items-center gap-2 mb-5">
               <div id="quiz-mode-toggle" class="inline-flex flex-wrap rounded-xl bg-slate-100 dark:bg-zinc-900 p-1 border border-slate-200 dark:border-zinc-800 text-xs font-bold gap-0.5" role="group" aria-label="Chế độ trắc nghiệm">
-                <button type="button" id="quiz-mode-normal" onclick="setQuizMode('normal')" class="px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-800 text-indigo-600 dark:text-indigo-400 shadow-xs transition cursor-pointer">Thường</button>
+                <button type="button" id="quiz-mode-normal" onclick="setQuizMode('normal')" class="px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-800 text-indigo-600 dark:text-indigo-400 shadow-sm transition cursor-pointer">Thường</button>
                 <button type="button" id="quiz-mode-closest" onclick="setQuizMode('closest')" class="px-3 py-1.5 rounded-lg text-slate-500 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 transition cursor-pointer">CLOSEST</button>
                 <button type="button" id="quiz-mode-opposite" onclick="setQuizMode('opposite')" class="px-3 py-1.5 rounded-lg text-slate-500 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 transition cursor-pointer">OPPOSITE</button>
                 <button type="button" id="quiz-mode-mixed" onclick="setQuizMode('mixed')" class="px-3 py-1.5 rounded-lg text-slate-500 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 transition cursor-pointer">Trộn</button>
@@ -734,7 +739,7 @@
               </div>
               <div class="flex items-center gap-3 flex-wrap">
                 <div id="fill-mode-toggle" class="inline-flex rounded-xl bg-slate-100 dark:bg-zinc-900 p-1 border border-slate-200 dark:border-zinc-800 text-xs font-bold" role="group" aria-label="Chế độ điền từ">
-                  <button type="button" id="fill-mode-normal" onclick="setFillMode('normal')" class="px-3 py-1 rounded-lg bg-white dark:bg-zinc-800 text-indigo-600 dark:text-indigo-400 shadow-xs transition cursor-pointer">Câu thường</button>
+                  <button type="button" id="fill-mode-normal" onclick="setFillMode('normal')" class="px-3 py-1 rounded-lg bg-white dark:bg-zinc-800 text-indigo-600 dark:text-indigo-400 shadow-sm transition cursor-pointer">Câu thường</button>
                   <button type="button" id="fill-mode-phrase9" onclick="setFillMode('phrase9')" class="px-3 py-1 rounded-lg text-slate-500 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 transition cursor-pointer">Cụm từ 9+</button>
                 </div>
                 <span id="fill-counter" class="text-xs sm:text-sm font-semibold text-slate-400 dark:text-zinc-500">Câu 1/1</span>
@@ -935,6 +940,9 @@
               <p class="text-base font-bold text-slate-700 dark:text-zinc-200">Đang tra cứu từ điển và tổng hợp từ đồng/trái nghĩa...</p>
               <p class="text-xs text-slate-400 dark:text-zinc-500">Đang dịch nghĩa tiếng Việt và phân tích mạng lưới ngữ nghĩa</p>
             </div>
+
+            <!-- Error State -->
+            <div id="thesaurus-error-state" class="hidden"></div>
 
             <!-- Result Container -->
             <div id="thesaurus-result-container" class="hidden space-y-6">
@@ -1173,7 +1181,7 @@
                   <div>
                     <div class="flex items-center space-x-2">
                       <h2 class="text-xl sm:text-2xl font-black text-slate-800 dark:text-zinc-100 tracking-tight">Dịch Thuật &amp; Phân Tích Câu AI</h2>
-                      <span class="pro-badge text-[10px] font-black px-2 py-0.5 rounded-full text-white shadow-xs uppercase">VocabMaster Pro</span>
+                      <span class="pro-badge text-[10px] font-black px-2 py-0.5 rounded-full text-white shadow-sm uppercase">VocabMaster Pro</span>
                     </div>
                     <p class="text-xs sm:text-sm text-slate-400 dark:text-zinc-400 mt-0.5">Dịch ngữ cảnh câu &amp; đoạn văn, nghe phát âm và tự động bóc tách từ vựng trọng tâm kèm nghĩa 108K từ điển</p>
                   </div>
@@ -1555,7 +1563,7 @@
 
   <!-- UPLOAD MODAL -->
   <div id="modal-upload" role="dialog" aria-modal="true" aria-labelledby="modal-upload-title" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
-    <div class="uiv-modal-panel bg-white dark:bg-zinc-900 border border-transparent dark:border-zinc-800 w-full max-w-lg rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5 animate-in fade-in zoom-in duration-200">
+    <div class="uiv-modal-panel bg-white dark:bg-zinc-900 border border-transparent dark:border-zinc-800 w-full max-w-lg rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5 transition-all duration-200">
       <div class="flex items-center justify-between">
         <div class="flex items-center space-x-2.5">
           <div class="p-2.5 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 rounded-xl">
@@ -1574,13 +1582,13 @@
       <!-- Drag and drop zone -->
       <div id="drop-zone" role="button" tabindex="0" aria-label="Chọn hoặc kéo thả file tài liệu để tải lên" class="border-2 border-dashed border-indigo-200 dark:border-indigo-900/60 hover:border-indigo-500 dark:hover:border-indigo-400 rounded-2xl p-7 text-center bg-indigo-50/30 dark:bg-indigo-950/20 cursor-pointer transition-all duration-200 relative group" onclick="document.getElementById('file-input').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('file-input').click();}">
         <input type="file" id="file-input" class="hidden" accept=".pdf,.docx,.txt,.csv" onchange="handleFileSelect(event)">
-        <div id="drop-icon-box" class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300 flex items-center justify-center transition-transform group-hover:scale-105 shadow-2xs">
+        <div id="drop-icon-box" class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300 flex items-center justify-center transition-transform group-hover:scale-105 shadow-sm">
           <i data-lucide="file-up" class="w-6 h-6"></i>
         </div>
         <p id="drop-text" class="text-sm font-semibold text-slate-700 dark:text-zinc-200">Kéo thả file vào đây hoặc <span class="text-indigo-600 dark:text-indigo-400 underline font-bold">chọn từ máy tính</span></p>
         <p class="text-xs text-slate-400 dark:text-zinc-500 mt-1">Hỗ trợ đầy đủ các định dạng văn bản (tối đa 25MB)</p>
         <div class="flex items-center justify-center gap-2 mt-3.5 flex-wrap">
-          <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-black bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60 shadow-2xs">
+          <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-black bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60 shadow-sm">
             <i data-lucide="file-text" class="w-3 h-3 mr-1 inline text-rose-600"></i>PDF
           </span>
           <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-900/60">
@@ -2107,8 +2115,8 @@
   <audio id="global-tts-audio" preload="auto" class="hidden"></audio>
 
   <!-- Application Logic & UI Motion Runtime (Cache-Busted) -->
-  <script src="/static/app.js?v=20261213_exam5"></script>
-  <script src="/static/js/ui-motion.js?v=20261206_opt5"></script>
+  <script src="/static/app.js?v=20261221_p1"></script>
+  <script src="/static/js/ui-motion.js?v=20261221_p1"></script>
   <script>if (window.lucide) lucide.createIcons();</script>
 </body>
 </html>

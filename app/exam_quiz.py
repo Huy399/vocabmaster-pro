@@ -74,18 +74,78 @@ def pick_cloze_token(phrase: str, pos_raw: str) -> Dict[str, Any]:
     }
 
 
+_UK_TO_US_SPELLING: Dict[str, str] = {
+    "colour": "color", "colours": "colors", "coloured": "colored", "colouring": "coloring",
+    "colourful": "colorful", "colourless": "colorless",
+    "labour": "labor", "labours": "labors", "laboured": "labored", "labouring": "laboring",
+    "labourer": "laborer", "labourers": "laborers",
+    "favour": "favor", "favours": "favors", "favoured": "favored", "favouring": "favoring",
+    "favourite": "favorite", "favourites": "favorites", "favourable": "favorable", "unfavourable": "unfavorable",
+    "honour": "honor", "honours": "honors", "honoured": "honored", "honouring": "honoring",
+    "honourable": "honorable", "dishonour": "dishonor",
+    "humour": "humor", "humours": "humors", "humoured": "humored", "humourless": "humorless",
+    "neighbour": "neighbor", "neighbours": "neighbors", "neighbourhood": "neighborhood",
+    "neighbourhoods": "neighborhoods", "neighbouring": "neighboring",
+    "behaviour": "behavior", "behaviours": "behaviors", "behavioural": "behavioral",
+    "flavour": "flavor", "flavours": "flavors", "flavoured": "flavored", "flavouring": "flavoring",
+    "harbour": "harbor", "harbours": "harbors", "harboured": "harbored", "harbouring": "harboring",
+    "rumour": "rumor", "rumours": "rumors", "rumoured": "rumored",
+    "vigour": "vigor", "odour": "odor", "odours": "odors", "odourless": "odorless",
+    "armour": "armor", "armoured": "armored", "armoury": "armory",
+    "endeavour": "endeavor", "endeavours": "endeavors", "endeavoured": "endeavored", "endeavouring": "endeavoring",
+    "saviour": "savior", "saviours": "saviors", "splendour": "splendor",
+    "vapour": "vapor", "vapours": "vapors", "parlour": "parlor",
+    "tumour": "tumor", "tumours": "tumors", "valour": "valor",
+    "clamour": "clamor", "glamour": "glamor", "fervour": "fervor",
+    "candour": "candor", "rigour": "rigor", "demeanour": "demeanor",
+    "centre": "center", "centres": "centers", "centred": "centered",
+    "theatre": "theater", "theatres": "theaters",
+    "metre": "meter", "metres": "meters", "kilometre": "kilometer", "kilometres": "kilometers",
+    "centimetre": "centimeter", "centimetres": "centimeters", "millimetre": "millimeter", "millimetres": "millimeters",
+    "litre": "liter", "litres": "liters", "fibre": "fiber", "fibres": "fibers",
+    "calibre": "caliber", "sombre": "somber", "spectre": "specter", "lustre": "luster",
+    "defence": "defense", "defences": "defenses", "offence": "offense", "offences": "offenses",
+    "pretence": "pretense", "licence": "license", "licences": "licenses",
+    "catalogue": "catalog", "catalogues": "catalogs", "dialogue": "dialog", "dialogues": "dialogs",
+    "analogue": "analog", "monologue": "monolog", "prologue": "prolog",
+    "travelling": "traveling", "travelled": "traveled", "traveller": "traveler", "travellers": "travelers",
+    "cancelling": "canceling", "cancelled": "canceled",
+    "modelling": "modeling", "modelled": "modeled",
+    "labelling": "labeling", "labelled": "labeled",
+    "levelling": "leveling", "levelled": "leveled",
+    "counselling": "counseling", "counselled": "counseled", "counsellor": "counselor", "counsellors": "counselors",
+    "signalling": "signaling", "signalled": "signaled",
+    "fuelling": "fueling", "fuelled": "fueled",
+    "fulfil": "fulfill", "fulfils": "fulfills", "fulfilment": "fulfillment",
+    "enrol": "enroll", "enrols": "enrolls", "enrolment": "enrollment",
+    "skilful": "skillful", "wilful": "willful",
+    "jewellery": "jewelry", "marvellous": "marvelous",
+    "sceptical": "skeptical", "sceptic": "skeptic", "sceptics": "skeptics", "scepticism": "skepticism",
+    "grey": "gray", "ageing": "aging",
+    "judgement": "judgment", "judgements": "judgments", "acknowledgement": "acknowledgment",
+    "programme": "program", "programmes": "programs",
+    "plough": "plow", "mould": "mold", "smoulder": "smolder",
+    "artefact": "artifact", "artefacts": "artifacts",
+    "cosy": "cozy", "tyre": "tire", "tyres": "tires", "kerb": "curb",
+    "aluminium": "aluminum", "aeroplane": "airplane", "aeroplanes": "airplanes",
+    "pyjamas": "pajamas", "draught": "draft", "draughts": "drafts",
+}
+
+
 def normalize_en_spelling(text: str) -> str:
-    """Normalize UK/US spelling variants (ize->ise, yze->yse, or$->our) after trim+lower."""
+    """Normalize UK/US spelling variants canonically (parity with frontend normalizeEnSpelling)."""
     s = (text or "").strip().lower()
+    s = re.sub(r"\b[a-z]+\b", lambda m: _UK_TO_US_SPELLING.get(m.group(0), m.group(0)), s)
     s = re.sub(r"ize\b", "ise", s)
     s = re.sub(r"izes\b", "ises", s)
     s = re.sub(r"ized\b", "ised", s)
     s = re.sub(r"izing\b", "ising", s)
+    s = re.sub(r"ization\b", "isation", s)
+    s = re.sub(r"izations\b", "isations", s)
     s = re.sub(r"yze\b", "yse", s)
     s = re.sub(r"yzes\b", "yses", s)
     s = re.sub(r"yzed\b", "ysed", s)
     s = re.sub(r"yzing\b", "ysing", s)
-    s = re.sub(r"or\b", "our", s)
     return s
 
 

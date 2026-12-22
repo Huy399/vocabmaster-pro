@@ -176,9 +176,18 @@ function loadStoredAiKeys() {
       }
     }
   } catch (_) {}
-  const legacyKey = sanitizeClientApiKey(localStorage.getItem('vocab_gemini_key') || '');
+  const rawLegacyKey = localStorage.getItem('vocab_gemini_key');
+  const legacyKey = sanitizeClientApiKey(rawLegacyKey || '');
   if (legacyKey && isValidHeaderAscii(legacyKey) && !cleaned.gemini) {
     cleaned.gemini = legacyKey;
+    try {
+      localStorage.setItem('vocab_ai_keys', JSON.stringify(cleaned));
+    } catch (_) {}
+  }
+  if (rawLegacyKey !== null) {
+    try {
+      localStorage.removeItem('vocab_gemini_key');
+    } catch (_) {}
   }
   return cleaned;
 }
@@ -260,7 +269,9 @@ function syncLegacyGeminiStorage() {
   state.geminiModel = state.aiProvider === 'gemini'
     ? normalizeClientModel('gemini', state.aiModel)
     : normalizeClientModel('gemini', localStorage.getItem('vocab_gemini_model') || state.geminiModel || AI_PROVIDERS_CONFIG.gemini.defaultModel);
-  localStorage.setItem('vocab_gemini_key', state.geminiApiKey);
+  try {
+    localStorage.removeItem('vocab_gemini_key');
+  } catch (_) {}
   localStorage.setItem('vocab_gemini_model', state.geminiModel);
 }
 
@@ -313,12 +324,9 @@ function buildAiHeaders(overrides = {}) {
   }
   if (key && isValidHeaderAscii(key)) {
     headers['X-AI-API-Key'] = key;
-    if (provider === 'gemini') {
-      headers['X-Gemini-API-Key'] = key;
-    }
   }
   if (provider === 'custom' && baseUrl && isValidHeaderAscii(baseUrl)) {
-    headers['X-AI-Base-URL'] = baseUrl;
+    headers['X-AI-Base-Url'] = baseUrl;
   }
   return headers;
 }
@@ -565,8 +573,21 @@ function handleGlobalKeydown(e) {
     return;
   }
 
-  // Ignore shortcuts when typing in inputs/textareas
-  if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+  // Ignore shortcuts when already handled
+  if (e.defaultPrevented) return;
+  const textInputSelector = 'input, textarea, select, [contenteditable="true"], [contenteditable=""]';
+  if ((e.target && typeof e.target.closest === 'function' && e.target.closest(textInputSelector)) ||
+      (document.activeElement && typeof document.activeElement.closest === 'function' && document.activeElement.closest(textInputSelector))) {
+    return;
+  }
+  const isActivationKey = e.code === 'Space' || e.key === ' ' || e.code === 'Enter' || e.key === 'Enter';
+  if (isActivationKey) {
+    const interactiveSelector = 'button, a[href], [role="button"], [role="tab"], summary';
+    if ((e.target && typeof e.target.closest === 'function' && e.target.closest(interactiveSelector)) ||
+        (document.activeElement && typeof document.activeElement.closest === 'function' && document.activeElement.closest(interactiveSelector))) {
+      return;
+    }
+  }
   // Ignore shortcuts with modifier keys (Ctrl, Alt, Meta)
   if (e.ctrlKey || e.altKey || e.metaKey) return;
 
@@ -886,22 +907,25 @@ function renderExamFilterBar() {
   bar.classList.remove('hidden');
 
   const f = state.examFilter || { deck: '', section: '', group: '', crossOnly: false };
-  const activeChipCls = 'bg-indigo-600 text-white border-indigo-600 shadow-xs';
+  const activeChipCls = 'bg-indigo-600 text-white border-indigo-600 shadow-sm';
   const idleChipCls = 'bg-slate-100 dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 border-slate-200 dark:border-zinc-700 hover:border-indigo-400';
 
   if (decks.length > 6) {
     const searchVal = state.examDeckSearch || '';
-    const filteredDecks = searchVal
-      ? decks.filter(d => (d.label || d.deck).toLowerCase().includes(searchVal.toLowerCase()))
-      : decks;
-    const optsHtml = `<option value="">Tất cả (${decks.reduce((acc, d) => acc + (d.total || 0), 0)})</option>` +
-      filteredDecks.map(d =>
-        `<option value="${escapeHtml(d.deck)}" ${f.deck === d.deck ? 'selected' : ''}>${escapeHtml(d.label || d.deck)} (${Number(d.total) || 0})</option>`
-      ).join('');
-    decksWrap.innerHTML = `
-      <input type="search" id="exam-deck-search" value="${escapeHtml(searchVal)}" oninput="onExamDeckSearchInput(this.value)" placeholder="Tìm bộ đề..." class="text-xs px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 w-32 focus:outline-none focus:border-indigo-500">
-      <select id="exam-deck-select" onchange="setExamFilterDeck(this.value)" aria-label="Chọn bộ đề" class="text-xs font-semibold px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 focus:outline-none focus:border-indigo-500 cursor-pointer">${optsHtml}</select>
-    `;
+    const optsHtml = buildExamDeckSelectOptionsHtml(decks, f.deck, searchVal);
+    const existingSearch = document.getElementById('exam-deck-search');
+    const existingSelect = document.getElementById('exam-deck-select');
+    if (existingSearch && existingSelect && decksWrap.contains(existingSearch) && decksWrap.contains(existingSelect)) {
+      if (document.activeElement !== existingSearch && existingSearch.value !== searchVal) {
+        existingSearch.value = searchVal;
+      }
+      existingSelect.innerHTML = optsHtml;
+    } else {
+      decksWrap.innerHTML = `
+        <input type="search" id="exam-deck-search" value="${escapeHtml(searchVal)}" oninput="onExamDeckSearchInput(this.value)" placeholder="Tìm bộ đề..." class="text-xs px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 w-32 focus:outline-none focus:border-indigo-500">
+        <select id="exam-deck-select" onchange="setExamFilterDeck(this.value)" aria-label="Chọn bộ đề" class="text-xs font-semibold px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 focus:outline-none focus:border-indigo-500 cursor-pointer">${optsHtml}</select>
+      `;
+    }
   } else {
     const allBtn = `<button type="button" onclick="setExamFilterDeck('')" class="px-2.5 py-1 rounded-full text-xs font-bold border transition cursor-pointer ${!f.deck ? activeChipCls : idleChipCls}">Tất cả</button>`;
     const deckBtns = decks.map(d => {
@@ -940,13 +964,28 @@ function renderExamFilterBar() {
   quickWrap.innerHTML = quickHtml;
 }
 
+function buildExamDeckSelectOptionsHtml(decks, activeDeck, searchVal) {
+  const query = (searchVal || '').toLowerCase();
+  const filteredDecks = query
+    ? decks.filter(d => (d.label || d.deck).toLowerCase().includes(query))
+    : decks;
+  const totalAll = decks.reduce((acc, d) => acc + (d.total || 0), 0);
+  return `<option value="">Tất cả (${totalAll})</option>` +
+    filteredDecks.map(d =>
+      `<option value="${escapeHtml(d.deck)}" ${activeDeck === d.deck ? 'selected' : ''}>${escapeHtml(d.label || d.deck)} (${Number(d.total) || 0})</option>`
+    ).join('');
+}
+
 function onExamDeckSearchInput(val) {
   state.examDeckSearch = val || '';
-  renderExamFilterBar();
-  const inp = document.getElementById('exam-deck-search');
-  if (inp) {
-    inp.focus();
-    inp.setSelectionRange(inp.value.length, inp.value.length);
+  const selectEl = document.getElementById('exam-deck-select');
+  if (selectEl) {
+    const tree = state.examDeckTree;
+    const decks = (tree && Array.isArray(tree.decks)) ? tree.decks : [];
+    const f = state.examFilter || { deck: '', section: '', group: '', crossOnly: false };
+    selectEl.innerHTML = buildExamDeckSelectOptionsHtml(decks, f.deck, state.examDeckSearch);
+  } else {
+    renderExamFilterBar();
   }
 }
 
@@ -1797,13 +1836,20 @@ function renderSrsCard() {
   const ratingBox = document.getElementById('srs-rating-buttons');
   const showBtnWrapper = document.getElementById('srs-show-answer-btn-wrapper');
   const clozeHint = document.getElementById('srs-cloze-hint');
+  const clozePrompt = document.getElementById('srs-cloze-prompt');
+  const clozeSentenceEl = document.getElementById('srs-cloze-sentence');
+  const clozeMeaningEl = document.getElementById('srs-cloze-meaning');
   
   // Reset display states
+  if (exampleEl) exampleEl.classList.remove('hidden');
   if (typingZone) typingZone.classList.add('hidden');
   if (answerBox) answerBox.classList.add('hidden');
   if (ratingBox) ratingBox.classList.add('hidden');
   if (showBtnWrapper) showBtnWrapper.classList.add('hidden');
   if (clozeHint) clozeHint.classList.add('hidden');
+  if (clozePrompt) clozePrompt.classList.add('hidden');
+  if (clozeSentenceEl) clozeSentenceEl.textContent = '';
+  if (clozeMeaningEl) clozeMeaningEl.textContent = '';
   if (typingInput) {
     typingInput.value = '';
     typingInput.classList.remove('border-rose-500', 'bg-rose-50', 'border-emerald-500', 'bg-emerald-50');
@@ -1820,9 +1866,10 @@ function renderSrsCard() {
     if(exampleEl) exampleEl.textContent = srsSentence ? `"${srsSentence}"` : '';
     showBtnWrapper.classList.remove('hidden');
   } else if (mode === 'cloze') {
+    const cleanMeaning = cleanVietnamese(w.meaning_vi);
     wordEl.textContent = '...';
     ipaEl.textContent = '';
-    meaningEl.textContent = cleanVietnamese(w.meaning_vi);
+    meaningEl.textContent = cleanMeaning;
     
     srsSentence = w.example_sentence ? decodeHtmlEntities(w.example_sentence).replace(/\|/g, ' - ') : '';
     if (srsSentence && srsSentence !== 'Trong bài đọc') {
@@ -1832,6 +1879,9 @@ function renderSrsCard() {
         srsSentence = 'Không có câu ví dụ cho từ này.';
     }
     if(exampleEl) exampleEl.textContent = srsSentence ? `"${srsSentence}"` : '';
+    if (clozeSentenceEl) clozeSentenceEl.textContent = srsSentence ? `"${srsSentence}"` : '';
+    if (clozeMeaningEl) clozeMeaningEl.textContent = cleanMeaning ? `Nghĩa gợi ý: ${cleanMeaning}` : '';
+    if (clozePrompt) clozePrompt.classList.remove('hidden');
     
     typingZone.classList.remove('hidden');
     clozeHint.textContent = 'Điền từ còn thiếu vào chỗ trống:';
@@ -1934,7 +1984,7 @@ state.trapSession = {
 function setQuizMode(mode) {
   const allowed = ['normal', 'closest', 'opposite', 'mixed'];
   state.quizMode = allowed.includes(mode) ? mode : 'normal';
-  const activeCls = ['bg-white', 'dark:bg-zinc-800', 'text-indigo-600', 'dark:text-indigo-400', 'shadow-xs'];
+  const activeCls = ['bg-white', 'dark:bg-zinc-800', 'text-indigo-600', 'dark:text-indigo-400', 'shadow-sm'];
   const idleCls = ['text-slate-500', 'dark:text-zinc-400'];
 
   allowed.forEach(m => {
@@ -2505,26 +2555,29 @@ function pickClozeToken(phrase, posRaw) {
   return { index: idx, answer, masked: maskedTokens.join(' ') };
 }
 
-function normalizeEnSpelling(str) {
-  return String(str || '')
-    .trim()
-    .toLowerCase()
+const UK_TO_US_SPELLING = {"colour":"color","colours":"colors","coloured":"colored","colouring":"coloring","colourful":"colorful","colourless":"colorless","labour":"labor","labours":"labors","laboured":"labored","labouring":"laboring","labourer":"laborer","labourers":"laborers","favour":"favor","favours":"favors","favoured":"favored","favouring":"favoring","favourite":"favorite","favourites":"favorites","favourable":"favorable","unfavourable":"unfavorable","honour":"honor","honours":"honors","honoured":"honored","honouring":"honoring","honourable":"honorable","dishonour":"dishonor","humour":"humor","humours":"humors","humoured":"humored","humourless":"humorless","neighbour":"neighbor","neighbours":"neighbors","neighbourhood":"neighborhood","neighbourhoods":"neighborhoods","neighbouring":"neighboring","behaviour":"behavior","behaviours":"behaviors","behavioural":"behavioral","flavour":"flavor","flavours":"flavors","flavoured":"flavored","flavouring":"flavoring","harbour":"harbor","harbours":"harbors","harboured":"harbored","harbouring":"harboring","rumour":"rumor","rumours":"rumors","rumoured":"rumored","vigour":"vigor","odour":"odor","odours":"odors","odourless":"odorless","armour":"armor","armoured":"armored","armoury":"armory","endeavour":"endeavor","endeavours":"endeavors","endeavoured":"endeavored","endeavouring":"endeavoring","saviour":"savior","saviours":"saviors","splendour":"splendor","vapour":"vapor","vapours":"vapors","parlour":"parlor","tumour":"tumor","tumours":"tumors","valour":"valor","clamour":"clamor","glamour":"glamor","fervour":"fervor","candour":"candor","rigour":"rigor","demeanour":"demeanor","centre":"center","centres":"centers","centred":"centered","theatre":"theater","theatres":"theaters","metre":"meter","metres":"meters","kilometre":"kilometer","kilometres":"kilometers","centimetre":"centimeter","centimetres":"centimeters","millimetre":"millimeter","millimetres":"millimeters","litre":"liter","litres":"liters","fibre":"fiber","fibres":"fibers","calibre":"caliber","sombre":"somber","spectre":"specter","lustre":"luster","defence":"defense","defences":"defenses","offence":"offense","offences":"offenses","pretence":"pretense","licence":"license","licences":"licenses","catalogue":"catalog","catalogues":"catalogs","dialogue":"dialog","dialogues":"dialogs","analogue":"analog","monologue":"monolog","prologue":"prolog","travelling":"traveling","travelled":"traveled","traveller":"traveler","travellers":"travelers","cancelling":"canceling","cancelled":"canceled","modelling":"modeling","modelled":"modeled","labelling":"labeling","labelled":"labeled","levelling":"leveling","levelled":"leveled","counselling":"counseling","counselled":"counseled","counsellor":"counselor","counsellors":"counselors","signalling":"signaling","signalled":"signaled","fuelling":"fueling","fuelled":"fueled","fulfil":"fulfill","fulfils":"fulfills","fulfilment":"fulfillment","enrol":"enroll","enrols":"enrolls","enrolment":"enrollment","skilful":"skillful","wilful":"willful","jewellery":"jewelry","marvellous":"marvelous","sceptical":"skeptical","sceptic":"skeptic","sceptics":"skeptics","scepticism":"skepticism","grey":"gray","ageing":"aging","judgement":"judgment","judgements":"judgments","acknowledgement":"acknowledgment","programme":"program","programmes":"programs","plough":"plow","mould":"mold","smoulder":"smolder","artefact":"artifact","artefacts":"artifacts","cosy":"cozy","tyre":"tire","tyres":"tires","kerb":"curb","aluminium":"aluminum","aeroplane":"airplane","aeroplanes":"airplanes","pyjamas":"pajamas","draught":"draft","draughts":"drafts"};
+
+function normalizeEnSpelling(text) {
+  let s = String(text || '').trim().toLowerCase();
+  s = s.replace(/\b[a-z]+\b/g, (w) => UK_TO_US_SPELLING[w] || w);
+  return s
     .replace(/ize\b/g, 'ise')
     .replace(/izes\b/g, 'ises')
     .replace(/ized\b/g, 'ised')
     .replace(/izing\b/g, 'ising')
+    .replace(/ization\b/g, 'isation')
+    .replace(/izations\b/g, 'isations')
     .replace(/yze\b/g, 'yse')
     .replace(/yzes\b/g, 'yses')
     .replace(/yzed\b/g, 'ysed')
-    .replace(/yzing\b/g, 'ysing')
-    .replace(/or\b/g, 'our');
+    .replace(/yzing\b/g, 'ysing');
 }
 
 function setFillMode(mode) {
   state.fillMode = mode === 'phrase9' ? 'phrase9' : 'normal';
   const btnNorm = document.getElementById('fill-mode-normal');
   const btnP9 = document.getElementById('fill-mode-phrase9');
-  const activeCls = ['bg-white', 'dark:bg-zinc-800', 'text-indigo-600', 'dark:text-indigo-400', 'shadow-xs'];
+  const activeCls = ['bg-white', 'dark:bg-zinc-800', 'text-indigo-600', 'dark:text-indigo-400', 'shadow-sm'];
   const idleCls = ['text-slate-500', 'dark:text-zinc-400'];
   if (btnNorm && btnP9) {
     if (state.fillMode === 'phrase9') {
@@ -2542,8 +2595,35 @@ function setFillMode(mode) {
   initFillBlank();
 }
 
+function shuffleFillPool(items) {
+  const copy = items.slice();
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = tmp;
+  }
+  return copy;
+}
+
+function getActiveFillPool() {
+  if (!state.words || state.words.length === 0) return [];
+  if (state.fillMode === 'phrase9') {
+    return state.words.filter(w => PHRASE9_POS_SET.has(String(w.pos_raw || '').toLowerCase()));
+  }
+  const filtered = state.words.filter(w => {
+    const s = formatCleanSentence(w.example_sentence, w.word);
+    return s && s.toLowerCase().includes(w.word.toLowerCase());
+  });
+  return filtered.length > 0 ? filtered : state.words;
+}
+
 function initFillBlank() {
+  const pool = getActiveFillPool();
+  state.fillQuestions = shuffleFillPool(pool);
   state.fillIndex = 0;
+  state.currentFillWord = null;
+  state.currentClozeToken = null;
   nextFillQuestion();
 }
 
@@ -2556,32 +2636,70 @@ function nextFillQuestion() {
     const hintEl = document.getElementById('fill-hint-text');
     const resultBox = document.getElementById('fill-result-box');
     const nextBtn = document.getElementById('fill-next-btn');
+    const fillCounterEl = document.getElementById('fill-counter');
     if (meaningEl) meaningEl.textContent = 'Kho từ đang trống';
     if (sentenceEl) sentenceEl.innerHTML = '<span class="text-slate-400 italic">Vui lòng tải lên tài liệu hoặc thêm từ vựng để bắt đầu luyện tập điền từ.</span>';
     if (inputEl) { inputEl.value = ''; inputEl.disabled = true; }
     if (hintEl) hintEl.textContent = '';
     if (resultBox) resultBox.classList.add('hidden');
     if (nextBtn) nextBtn.classList.add('hidden');
+    if (fillCounterEl) fillCounterEl.textContent = '0/0';
     return;
   }
 
-  if (state.fillMode === 'phrase9') {
-    const phrasePool = state.words.filter(w => PHRASE9_POS_SET.has(String(w.pos_raw || '').toLowerCase()));
-    if (phrasePool.length === 0) {
-      document.getElementById('fill-meaning').textContent = 'Chưa có cụm từ 9+ trong bộ lọc hiện tại';
-      document.getElementById('fill-sentence').innerHTML = '<span class="text-slate-400 italic">Hãy nhập bộ từ có cụm danh từ, cụm động từ hoặc thành ngữ để luyện Collocation Cloze.</span>';
-      const inputEl = document.getElementById('fill-input');
-      if (inputEl) { inputEl.value = ''; inputEl.disabled = true; }
-      document.getElementById('fill-hint-text').textContent = '';
-      document.getElementById('fill-result-box').classList.add('hidden');
-      document.getElementById('fill-next-btn').classList.add('hidden');
-      const fillCounterEl = document.getElementById('fill-counter');
-      if (fillCounterEl) fillCounterEl.textContent = '0/0';
-      return;
-    }
+  const pool = getActiveFillPool();
+  if (pool.length === 0) {
+    const meaningEl = document.getElementById('fill-meaning');
+    const sentenceEl = document.getElementById('fill-sentence');
+    const inputEl = document.getElementById('fill-input');
+    const hintEl = document.getElementById('fill-hint-text');
+    const resultBox = document.getElementById('fill-result-box');
+    const nextBtn = document.getElementById('fill-next-btn');
+    const fillCounterEl = document.getElementById('fill-counter');
+    if (meaningEl) meaningEl.textContent = state.fillMode === 'phrase9' ? 'Chưa có cụm từ 9+ trong bộ lọc hiện tại' : 'Kho từ đang trống';
+    if (sentenceEl) sentenceEl.innerHTML = '<span class="text-slate-400 italic">Hãy nhập bộ từ có cụm danh từ, cụm động từ hoặc thành ngữ để luyện Collocation Cloze.</span>';
+    if (inputEl) { inputEl.value = ''; inputEl.disabled = true; }
+    if (hintEl) hintEl.textContent = '';
+    if (resultBox) resultBox.classList.add('hidden');
+    if (nextBtn) nextBtn.classList.add('hidden');
+    if (fillCounterEl) fillCounterEl.textContent = '0/0';
+    return;
+  }
 
-    const target = phrasePool[Math.floor(Math.random() * phrasePool.length)];
-    state.currentFillWord = target;
+  if (!Array.isArray(state.fillQuestions) || state.fillQuestions.length === 0) {
+    state.fillQuestions = shuffleFillPool(pool);
+    state.fillIndex = 0;
+  }
+
+  const total = state.fillQuestions.length;
+  const counterPrefix = state.fillMode === 'phrase9' ? 'Cụm' : 'Câu';
+
+  if (state.fillIndex >= total) {
+    state.currentFillWord = null;
+    const meaningEl = document.getElementById('fill-meaning');
+    const sentenceEl = document.getElementById('fill-sentence');
+    const inputEl = document.getElementById('fill-input');
+    const hintEl = document.getElementById('fill-hint-text');
+    const resultBox = document.getElementById('fill-result-box');
+    const nextBtn = document.getElementById('fill-next-btn');
+    const fillCounterEl = document.getElementById('fill-counter');
+    if (meaningEl) meaningEl.textContent = '🎉 Hoàn thành toàn bộ phiên điền từ!';
+    if (sentenceEl) {
+      sentenceEl.innerHTML = `<div class="not-italic flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200 text-sm font-semibold"><span>Bạn đã hoàn thành tất cả ${total}/${total} mục trong bộ lọc hiện tại.</span><button type="button" onclick="initFillBlank()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm transition cursor-pointer whitespace-nowrap">Luyện vòng mới</button></div>`;
+    }
+    if (inputEl) { inputEl.value = ''; inputEl.disabled = true; }
+    if (hintEl) hintEl.textContent = '';
+    if (resultBox) resultBox.classList.add('hidden');
+    if (nextBtn) nextBtn.classList.add('hidden');
+    if (fillCounterEl) fillCounterEl.textContent = `${counterPrefix} ${total}/${total}`;
+    return;
+  }
+
+  const target = state.fillQuestions[state.fillIndex];
+  state.fillIndex += 1;
+  state.currentFillWord = target;
+
+  if (state.fillMode === 'phrase9') {
     const rawPhrase = decodeHtmlEntities(target.word || '');
     const cloze = pickClozeToken(rawPhrase, target.pos_raw || '');
     state.currentClozeToken = cloze;
@@ -2595,9 +2713,8 @@ function nextFillQuestion() {
     document.getElementById('fill-result-box').classList.add('hidden');
     document.getElementById('fill-next-btn').classList.add('hidden');
 
-    state.fillIndex = (state.fillIndex || 0) + 1;
     const fillCounterEl = document.getElementById('fill-counter');
-    if (fillCounterEl) fillCounterEl.textContent = `Cụm ${state.fillIndex}/${phrasePool.length}`;
+    if (fillCounterEl) fillCounterEl.textContent = `Cụm ${state.fillIndex}/${total}`;
 
     const blankBadge = '<span class="bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 font-bold px-2 py-0.5 rounded">____</span>';
     const maskedHtml = escapeHtml(cloze.masked).replace('____', blankBadge);
@@ -2617,15 +2734,6 @@ function nextFillQuestion() {
     return;
   }
 
-  const filtered = state.words.filter(w => {
-    const s = formatCleanSentence(w.example_sentence, w.word);
-    return s && s.toLowerCase().includes(w.word.toLowerCase());
-  });
-  const pool = filtered.length > 0 ? filtered : state.words;
-  
-  const target = pool[Math.floor(Math.random() * pool.length)];
-  state.currentFillWord = target;
-
   document.getElementById('fill-meaning').textContent = cleanVietnamese(target.meaning_vi);
   document.getElementById('fill-input').value = '';
   document.getElementById('fill-input').disabled = false;
@@ -2641,10 +2749,9 @@ function nextFillQuestion() {
   }
 
   // Update dynamic question counter
-  state.fillIndex = (state.fillIndex || 0) + 1;
   const fillCounterEl = document.getElementById('fill-counter');
   if (fillCounterEl) {
-    fillCounterEl.textContent = `Câu ${state.fillIndex}/${pool.length}`;
+    fillCounterEl.textContent = `Câu ${state.fillIndex}/${total}`;
   }
 
   // Extract contextual inflected form from sentence using raw target.word
@@ -2733,7 +2840,6 @@ function checkFillAnswer() {
   // Fair answer evaluation: support base form, sentence matched inflection, or regular inflections
   const isMatch = (input === target) ||
     (matchedForm && input === matchedForm) ||
-    (input + 'e' === target) || (input === target + 'e') ||
     (input === target + 's') || (input === target + 'es') ||
     (input === target + 'ed') || (input === target + 'd') ||
     (input === target + 'ing') ||
@@ -3073,15 +3179,10 @@ function speakThesaurusHeadword() {
 function renderThesaurusResult(data) {
   const emptyEl = document.getElementById('thesaurus-empty-state');
   const loadingEl = document.getElementById('thesaurus-loading-state');
+  const errorEl = document.getElementById('thesaurus-error-state');
   const resultEl = document.getElementById('thesaurus-result-container');
 
-  if (resultEl && !state.thesaurusOriginalHtml && document.getElementById('thesaurus-headword')) {
-    state.thesaurusOriginalHtml = resultEl.innerHTML;
-  }
-  if (resultEl && !document.getElementById('thesaurus-headword') && state.thesaurusOriginalHtml) {
-    resultEl.innerHTML = state.thesaurusOriginalHtml;
-  }
-
+  if (errorEl) errorEl.classList.add('hidden');
   state.thesaurusData = data;
 
   // Cập nhật badge engine thực tế cho Thesaurus
@@ -3175,10 +3276,12 @@ function renderThesaurusInitialFast(data) {
   if (!data || data.not_found || data.untranslated) return;
   const emptyEl = document.getElementById('thesaurus-empty-state');
   const loadingEl = document.getElementById('thesaurus-loading-state');
+  const errorEl = document.getElementById('thesaurus-error-state');
   const resultEl = document.getElementById('thesaurus-result-container');
 
   if (emptyEl) emptyEl.classList.add('hidden');
   if (loadingEl) loadingEl.classList.add('hidden');
+  if (errorEl) errorEl.classList.add('hidden');
   if (resultEl) resultEl.classList.remove('hidden');
 
   // Render ngay lập tức dữ liệu từ vựng ngoại tuyến O(1)
@@ -3242,6 +3345,8 @@ async function searchThesaurus(rawWord, rawContext) {
 
   let fullThesaurusRendered = false;
   state.activeThesaurusWord = word;
+  const errStateEl = document.getElementById('thesaurus-error-state');
+  if (errStateEl) errStateEl.classList.add('hidden');
 
   // BỘ TĂNG TỐC 1: Kiểm tra cache client trước — hiển thị tức thời 0ms nếu đã tra
   const aiSig = isAiConfigured() ? `${state.aiProvider}:${state.aiModel}:${state.aiBaseUrl}` : 'offline';
@@ -3306,9 +3411,6 @@ async function searchThesaurus(rawWord, rawContext) {
     if (state.aiModel) {
       url += `&ai_model=${encodeURIComponent(state.aiModel)}`;
     }
-    if (state.aiProvider === 'custom' && state.aiBaseUrl) {
-      url += `&ai_base_url=${encodeURIComponent(state.aiBaseUrl)}`;
-    }
 
     const fetchHeaders = buildAiHeaders();
 
@@ -3360,21 +3462,23 @@ async function searchThesaurus(rawWord, rawContext) {
     showToast('Lỗi khi tra cứu từ vựng. Vui lòng thử lại.');
     const loadingEl = document.getElementById('thesaurus-loading-state');
     const emptyEl = document.getElementById('thesaurus-empty-state');
+    const errorEl = document.getElementById('thesaurus-error-state');
     if (loadingEl) loadingEl.classList.add('hidden');
     if (emptyEl) emptyEl.classList.add('hidden');
-    if (resultEl) {
-      resultEl.innerHTML = `
+    if (resultEl) resultEl.classList.add('hidden');
+    if (errorEl) {
+      errorEl.innerHTML = `
         <div class="p-8 text-center bg-rose-50/60 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/40 rounded-3xl space-y-3 max-w-lg mx-auto">
           <div class="w-12 h-12 rounded-2xl bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
             <i data-lucide="alert-circle" class="w-6 h-6"></i>
           </div>
           <h4 class="font-bold text-slate-800 dark:text-zinc-100">Không thể tra cứu từ "${escapeHtml(word)}"</h4>
           <p class="text-xs text-slate-500 dark:text-zinc-400">Đã xảy ra lỗi kết nối với máy chủ hoặc dịch vụ từ điển.</p>
-          <button onclick="searchThesaurus(decodeURIComponent('${encodeJsArg(word)}'), decodeURIComponent('${encodeJsArg(context)}'))" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm transition cursor-pointer">Thử lại</button>
+          <button type="button" onclick="searchThesaurus(decodeURIComponent('${encodeJsArg(word)}'), decodeURIComponent('${encodeJsArg(context)}'))" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm transition cursor-pointer">Thử lại</button>
         </div>
       `;
-      resultEl.classList.remove('hidden');
-      if (window.lucide) lucide.createIcons();
+      errorEl.classList.remove('hidden');
+      refreshIcons(errorEl);
     }
   }
 }
@@ -3770,7 +3874,7 @@ async function loadReaderDoc(docId) {
           } else {
             const tokens = part.split(/(\b[a-zA-Z]+(?:[-'][a-zA-Z]+)*\b)/g);
             tokens.forEach(tok => {
-              if (/^[a-zA-Z\']+$/.test(tok) && tok.length >= 2 && !VN_DIACRITICS.test(tok)) {
+              if (/^[a-zA-Z]+(?:['-][a-zA-Z]+)*$/.test(tok) && tok.length >= 2 && !VN_DIACRITICS.test(tok)) {
                 const clean = tok.toLowerCase();
                 const isSaved = savedWordSet.has(clean);
                 const savedClass = isSaved ? 'is-saved' : '';
@@ -4289,6 +4393,10 @@ async function deleteWord(wordId) {
       renderFlashcard();
       renderSrsCard();
       loadStats();
+    } else if (res.status === 401 || res.status === 403) {
+      showToast(`🔒 Bị từ chối (HTTP ${res.status}): Máy chủ đang bật bảo vệ ADMIN_API_KEY nên không thể xóa từ vựng từ trình duyệt.`);
+    } else {
+      showToast('Có lỗi xảy ra khi xóa từ vựng');
     }
   } catch (err) {
     showToast('Lỗi khi xóa từ');
@@ -4296,12 +4404,21 @@ async function deleteWord(wordId) {
 }
 
 async function clearAllWords() {
-  if (!state.words || state.words.length === 0) {
+  let count = (state.words || []).length;
+  try {
+    const statsRes = await fetch('/api/stats');
+    if (statsRes.ok) {
+      const stats = await statsRes.json();
+      count = Number(stats.total_words ?? stats.total ?? count) || 0;
+    }
+  } catch (err) {
+    console.warn('Could not fetch global stats before clearing words:', err);
+  }
+  if (count <= 0) {
     showToast('Kho từ vựng hiện đang trống.');
     return;
   }
-  const count = state.words.length;
-  const confirmed = confirm(`⚠️ CẢNH BÁO: Bạn có chắc chắn muốn xóa TOÀN BỘ ${count} từ vựng đã lưu trong kho?\n\nThao tác này sẽ xóa sạch danh sách từ và toàn bộ tiến độ ôn tập (SRS), không thể hoàn tác!`);
+  const confirmed = confirm(`⚠️ CẢNH BÁO: Bạn có chắc chắn muốn xóa TOÀN BỘ ${count} từ vựng trong cơ sở dữ liệu (bao gồm cả các từ ngoài bộ đề/bộ lọc hiện tại)?\n\nThao tác này sẽ xóa sạch danh sách từ và toàn bộ tiến độ ôn tập (SRS), không thể hoàn tác!`);
   if (!confirmed) return;
 
   try {
@@ -4312,11 +4429,16 @@ async function clearAllWords() {
       state.dueWords = [];
       state.currentCardIndex = 0;
       state.srsIndex = 0;
+      state.examFilter = { deck: '', section: '', group: '', crossOnly: false };
+      state.examDeckSearch = '';
+      saveExamFilter(state.examFilter);
+      renderExamFilterBar();
+      await loadExamDeckTree();
       renderVocabTable();
       renderFlashcard();
       renderSrsCard();
       loadStats();
-      showToast(`🗑️ Đã xóa sạch toàn bộ ${count} từ vựng trong kho!`);
+      showToast(`🗑️ Đã xóa sạch toàn bộ ${count} từ vựng trong cơ sở dữ liệu!`);
     } else if (res.status === 401 || res.status === 403) {
       showToast(`🔒 Bị từ chối (HTTP ${res.status}): Máy chủ đang bật bảo vệ ADMIN_API_KEY nên không thể xóa toàn bộ từ vựng từ trình duyệt.`);
     } else {
@@ -4332,6 +4454,7 @@ async function clearAllWords() {
 // File Upload & Modal Handlers
 // ==========================================
 let selectedUploadFile = null;
+const ALLOWED_UPLOAD_EXTS = ['pdf', 'docx', 'txt', 'csv'];
 
 function formatFileSize(bytes) {
   if (!bytes || bytes <= 0) return '0 B';
@@ -4342,8 +4465,16 @@ function formatFileSize(bytes) {
 
 function setSelectedUploadFile(file) {
   if (!file) return;
+  const rawName = String(file.name || '');
+  const ext = rawName.includes('.') ? rawName.split('.').pop().toLowerCase() : '';
+  if (!ALLOWED_UPLOAD_EXTS.includes(ext)) {
+    selectedUploadFile = null;
+    const fileInput = document.getElementById('file-input');
+    if (fileInput) fileInput.value = '';
+    showToast('Định dạng file không được hỗ trợ! Chỉ chấp nhận: PDF, DOCX, TXT, CSV.');
+    return;
+  }
   selectedUploadFile = file;
-  const ext = (file.name.split('.').pop() || '').toLowerCase();
   const sizeStr = formatFileSize(file.size);
   const dropTextEl = document.getElementById('drop-text');
   const iconBox = document.getElementById('drop-icon-box');
@@ -4362,7 +4493,7 @@ function setSelectedUploadFile(file) {
       iconBox.innerHTML = '<i data-lucide="file-check" class="w-6 h-6"></i>';
     }
     if (dropTextEl) {
-      dropTextEl.innerHTML = `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300 mr-1.5 uppercase font-mono">${ext.toUpperCase()}</span> Đã chọn: <strong class="text-slate-800 dark:text-zinc-100">${escapeHtml(file.name)}</strong> (${sizeStr})`;
+      dropTextEl.innerHTML = `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300 mr-1.5 uppercase font-mono">${escapeHtml(ext.toUpperCase())}</span> Đã chọn: <strong class="text-slate-800 dark:text-zinc-100">${escapeHtml(file.name)}</strong> (${sizeStr})`;
     }
   }
   if (window.lucide) lucide.createIcons();
@@ -4374,7 +4505,7 @@ function resetUploadDropZone() {
   if (fileInput) fileInput.value = '';
   const iconBox = document.getElementById('drop-icon-box');
   if (iconBox) {
-    iconBox.className = 'w-12 h-12 mx-auto mb-3 rounded-2xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300 flex items-center justify-center transition-transform group-hover:scale-105 shadow-2xs';
+    iconBox.className = 'w-12 h-12 mx-auto mb-3 rounded-2xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300 flex items-center justify-center transition-transform group-hover:scale-105 shadow-sm';
     iconBox.innerHTML = '<i data-lucide="file-up" class="w-6 h-6"></i>';
   }
   const dropTextEl = document.getElementById('drop-text');
@@ -4872,6 +5003,19 @@ function initBackground() {
   applyBackgroundDOM();
 }
 
+function isValidBgUrl(url) {
+  if (typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (!trimmed) return false;
+  if (!(trimmed.startsWith('/static/') || trimmed.startsWith('/uploads/') || trimmed.startsWith('https://'))) {
+    return false;
+  }
+  if (/["'()\\\s\x00-\x1F\x7F]/.test(trimmed)) {
+    return false;
+  }
+  return true;
+}
+
 function applyBackgroundDOM() {
   const bgLayer = document.getElementById('app-bg-layer');
   const bgOverlay = document.getElementById('app-bg-overlay');
@@ -4882,11 +5026,13 @@ function applyBackgroundDOM() {
   const overlayVal = document.getElementById('bg-overlay-val');
   const blurVal = document.getElementById('bg-blur-val');
 
-  if (state.bgUrl) {
+  const safeBgUrl = isValidBgUrl(state.bgUrl) ? state.bgUrl.trim() : '';
+
+  if (safeBgUrl) {
     document.body.classList.add('has-custom-bg');
     document.documentElement.classList.add('has-custom-bg');
     if (bgLayer) {
-      bgLayer.style.backgroundImage = `url("${state.bgUrl}")`;
+      bgLayer.style.backgroundImage = `url("${safeBgUrl}")`;
       bgLayer.style.filter = `blur(${state.bgBlur}px)`;
       bgLayer.style.opacity = '1';
     }
@@ -4918,7 +5064,7 @@ function applyBackgroundDOM() {
   if (blurVal) blurVal.textContent = `${state.bgBlur}px`;
 
   document.querySelectorAll('.bg-preset-thumb').forEach(el => {
-    if (el.dataset.preset === (state.bgUrl ? state.bgPreset : 'none')) {
+    if (el.dataset.preset === (safeBgUrl ? state.bgPreset : 'none')) {
       el.classList.add('active');
     } else {
       el.classList.remove('active');
@@ -5110,7 +5256,6 @@ async function refreshAiModels(silent = false) {
       headers,
       body: JSON.stringify({
         provider,
-        api_key: key,
         base_url: provider === 'custom' ? baseUrl : ''
       })
     });
@@ -5432,7 +5577,6 @@ async function testGeminiKey() {
       headers,
       body: JSON.stringify({
         provider,
-        api_key: key,
         model,
         base_url: provider === 'custom' ? baseUrl : ''
       })
@@ -5695,7 +5839,13 @@ function exportWordsToCSV() {
   let csvContent = "Word,Meaning,IPA,Part of Speech,Sentence,CEFR Level,Synonyms,Antonyms,Exam\n";
   
   state.words.forEach(w => {
-    const esc = (t) => `"${decodeHtmlEntities(t || '').replace(/"/g, '""')}"`;
+    const esc = (t) => {
+      let val = decodeHtmlEntities(t || '');
+      if (/^[=+\-@\t\r]/.test(val)) {
+        val = `'${val}`;
+      }
+      return `"${val.replace(/"/g, '""')}"`;
+    };
     const synsStr = Array.isArray(w.synonyms) ? w.synonyms.join(', ') : '';
     const antsStr = Array.isArray(w.antonyms) ? w.antonyms.join(', ') : '';
     const examTags = (Array.isArray(w.exam_refs) ? w.exam_refs : [])
@@ -6201,7 +6351,7 @@ function renderTranslatorVocabGrid(vocabList, contextSentence) {
                 <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
               </button>
             </div>
-            <span class="cefr-badge text-[10px] font-black px-2 py-0.5 rounded-md uppercase font-mono">${cefr}</span>
+            <span class="cefr-badge text-[10px] font-black px-2 py-0.5 rounded-md uppercase font-mono">${escapeHtml(cefr)}</span>
           </div>
 
           <div class="flex items-center space-x-2 text-xs text-slate-400 dark:text-zinc-400 font-mono mb-2">
@@ -6219,7 +6369,7 @@ function renderTranslatorVocabGrid(vocabList, contextSentence) {
           <button type="button" 
                   id="btn-save-extracted-${idx}" 
                   onclick="saveTranslatorWordByIndex(this, ${idx})" 
-                  class="btn-add-extracted w-full py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5 cursor-pointer ${isSaved ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 cursor-default' : 'bg-white dark:bg-zinc-800 hover:bg-indigo-600 hover:text-white text-slate-700 dark:text-zinc-200 border border-slate-200 dark:border-zinc-700 shadow-2xs'}" 
+                  class="btn-add-extracted w-full py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5 cursor-pointer ${isSaved ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 cursor-default' : 'bg-white dark:bg-zinc-800 hover:bg-indigo-600 hover:text-white text-slate-700 dark:text-zinc-200 border border-slate-200 dark:border-zinc-700 shadow-sm'}" 
                   ${isSaved ? 'disabled' : ''}>
             <i data-lucide="${isSaved ? 'check' : 'bookmark-plus'}" class="w-3.5 h-3.5"></i>
             <span>${isSaved ? 'Đã trong kho' : '+ Thêm vào thẻ nhớ'}</span>

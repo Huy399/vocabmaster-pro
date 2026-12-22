@@ -163,8 +163,25 @@ _BLOCKED_METADATA_IPS = {
 }
 
 
+MAX_AI_RESPONSE_BYTES = 2 * 1024 * 1024
+_STREAM_CHUNK_SIZE = 65536
+_LINK_LOCAL_V4 = ipaddress.ip_network("169.254.0.0/16")
+_LINK_LOCAL_V6 = ipaddress.ip_network("fe80::/10")
+
+
+class _ResponseTooLargeError(ValueError):
+    """Raised when an upstream AI HTTP response exceeds MAX_AI_RESPONSE_BYTES."""
+
+
+def _allow_local_ai() -> bool:
+    return (
+        os.getenv("ALLOW_LOCAL_AI", "").strip() == "1"
+        and os.getenv("BLOCK_LOCAL_AI", "").strip() != "1"
+    )
+
+
 def _is_blocked_ip(ip_obj: ipaddress._BaseAddress) -> bool:
-    """Return True if IP targets cloud metadata, link-local, multicast, or blocked local network."""
+    """Default-deny non-global IPs unless ALLOW_LOCAL_AI=1; always block link-local/metadata."""
     mapped = getattr(ip_obj, "ipv4_mapped", None)
     if mapped is not None:
         ip_obj = mapped
@@ -173,11 +190,72 @@ def _is_blocked_ip(ip_obj: ipaddress._BaseAddress) -> bool:
         or ip_obj.is_link_local
         or ip_obj.is_multicast
         or ip_obj.is_unspecified
+        or (isinstance(ip_obj, ipaddress.IPv4Address) and ip_obj in _LINK_LOCAL_V4)
+        or (isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj in _LINK_LOCAL_V6)
     ):
         return True
-    if os.environ.get("BLOCK_LOCAL_AI") == "1" and (ip_obj.is_loopback or ip_obj.is_private):
-        return True
+    if not ip_obj.is_global:
+        return not _allow_local_ai()
     return False
+
+
+def _close_response(resp: Any) -> None:
+    close_fn = getattr(resp, "close", None)
+    if callable(close_fn):
+        try:
+            close_fn()
+        except Exception:
+            pass
+
+
+def _read_bounded_bytes(resp: Any, max_bytes: int = MAX_AI_RESPONSE_BYTES) -> bytes:
+    """Stream response in chunks with strict byte limit, checking Content-Length early."""
+    try:
+        headers = getattr(resp, "headers", None) or {}
+        cl_raw = headers.get("Content-Length") or headers.get("content-length") if hasattr(headers, "get") else None
+        if cl_raw is not None:
+            try:
+                if int(str(cl_raw).strip()) > max_bytes:
+                    raise _ResponseTooLargeError("Phản hồi từ nhà cung cấp AI vượt quá giới hạn kích thước cho phép.")
+            except ValueError as exc:
+                if isinstance(exc, _ResponseTooLargeError):
+                    raise
+
+        if hasattr(resp, "iter_content"):
+            buf = bytearray()
+            for chunk in resp.iter_content(chunk_size=_STREAM_CHUNK_SIZE):
+                if not chunk:
+                    continue
+                buf.extend(chunk)
+                if len(buf) > max_bytes:
+                    raise _ResponseTooLargeError("Phản hồi từ nhà cung cấp AI vượt quá giới hạn kích thước cho phép.")
+            return bytes(buf)
+
+        raw_content = getattr(resp, "content", None)
+        if isinstance(raw_content, (bytes, bytearray)):
+            if len(raw_content) > max_bytes:
+                raise _ResponseTooLargeError("Phản hồi từ nhà cung cấp AI vượt quá giới hạn kích thước cho phép.")
+            return bytes(raw_content)
+
+        raw_text = getattr(resp, "text", "") or ""
+        encoded = raw_text.encode("utf-8", errors="replace")
+        if len(encoded) > max_bytes:
+            raise _ResponseTooLargeError("Phản hồi từ nhà cung cấp AI vượt quá giới hạn kích thước cho phép.")
+        return encoded
+    finally:
+        _close_response(resp)
+
+
+def _read_bounded_text(resp: Any, max_bytes: int = MAX_AI_RESPONSE_BYTES) -> str:
+    return _read_bounded_bytes(resp, max_bytes=max_bytes).decode("utf-8", errors="replace")
+
+
+def _parse_bounded_json(resp: Any, max_bytes: int = MAX_AI_RESPONSE_BYTES) -> Any:
+    raw = _read_bounded_bytes(resp, max_bytes=max_bytes)
+    if not raw:
+        return {}
+    return json.loads(raw.decode("utf-8", errors="replace"))
+
 
 _DEFAULT_SESSION: Optional[requests.Session] = None
 _DEFAULT_SESSION_LOCK = threading.Lock()
@@ -189,7 +267,9 @@ def _get_default_session() -> requests.Session:
     if _DEFAULT_SESSION is None:
         with _DEFAULT_SESSION_LOCK:
             if _DEFAULT_SESSION is None:
-                _DEFAULT_SESSION = requests.Session()
+                sess = requests.Session()
+                sess.max_redirects = 0
+                _DEFAULT_SESSION = sess
     return _DEFAULT_SESSION
 
 
@@ -298,25 +378,36 @@ def validate_base_url(base_url: Optional[str]) -> Optional[str]:
 
     if hostname in _BLOCKED_METADATA_HOSTS:
         raise ValueError("Base URL trỏ tới địa chỉ metadata bị chặn vì lý do bảo mật.")
-    if os.environ.get("BLOCK_LOCAL_AI") == "1" and hostname in ("localhost", "localhost.localdomain"):
-        raise ValueError("Base URL trỏ tới địa chỉ nội bộ bị chặn vì lý do bảo mật.")
 
-    try:
-        ip_obj = ipaddress.ip_address(hostname)
-        if _is_blocked_ip(ip_obj):
-            raise ValueError("Base URL trỏ tới địa chỉ metadata hoặc mạng nội bộ bị chặn vì lý do bảo mật.")
-    except ValueError as exc:
-        if "bị chặn" in str(exc):
-            raise
-        if hostname not in ("localhost", "localhost.localdomain"):
+    allow_local = _allow_local_ai()
+    if hostname in ("localhost", "localhost.localdomain"):
+        if not allow_local:
+            raise ValueError("Base URL trỏ tới địa chỉ nội bộ bị chặn vì lý do bảo mật.")
+    else:
+        ip_literal: Optional[ipaddress._BaseAddress] = None
+        try:
+            ip_literal = ipaddress.ip_address(hostname)
+        except ValueError:
+            ip_literal = None
+
+        if ip_literal is not None:
+            if _is_blocked_ip(ip_literal):
+                raise ValueError("Base URL trỏ tới địa chỉ metadata hoặc mạng nội bộ bị chặn vì lý do bảo mật.")
+        else:
             try:
-                infos = socket.getaddrinfo(hostname, parsed.port or (443 if scheme == "https" else 80), proto=socket.IPPROTO_TCP)
-                for info in infos:
-                    raw_ip = info[4][0].split("%")[0]
-                    if _is_blocked_ip(ipaddress.ip_address(raw_ip)):
-                        raise ValueError("Base URL phân giải tới địa chỉ bị chặn vì lý do bảo mật.")
-            except socket.gaierror:
-                pass
+                infos = socket.getaddrinfo(
+                    hostname,
+                    parsed.port or (443 if scheme == "https" else 80),
+                    proto=socket.IPPROTO_TCP,
+                )
+            except (socket.gaierror, OSError):
+                raise ValueError("Base URL không thể phân giải tên miền.")
+            if not infos:
+                raise ValueError("Base URL không thể phân giải tên miền.")
+            for info in infos:
+                raw_ip = info[4][0].split("%")[0]
+                if _is_blocked_ip(ipaddress.ip_address(raw_ip)):
+                    raise ValueError("Base URL phân giải tới địa chỉ bị chặn vì lý do bảo mật.")
 
     clean_path = parsed.path.rstrip("/")
     normalized = parsed._replace(
@@ -344,6 +435,14 @@ def resolve_effective_ai_config(
     eff_key = ""
     key_source = "none"
 
+    client_base_raw = str(base_url).strip() if (base_url is not None and str(base_url).strip()) else ""
+    env_base_raw = (os.environ.get("CUSTOM_AI_BASE_URL") or "").strip()
+    client_overrides_custom_base = bool(
+        eff_provider == "custom"
+        and client_base_raw
+        and client_base_raw.rstrip("/") != env_base_raw.rstrip("/")
+    )
+
     has_client_key_input = api_key is not None and str(api_key).strip() != ""
     if has_client_key_input:
         try:
@@ -352,7 +451,7 @@ def resolve_effective_ai_config(
                 key_source = "client"
         except ValueError as e:
             config_error = str(e)
-    else:
+    elif not client_overrides_custom_base:
         env_raw = os.environ.get(provider_cfg["env_var"], "")
         if env_raw and env_raw.strip():
             try:
@@ -364,8 +463,8 @@ def resolve_effective_ai_config(
 
     eff_base_url: Optional[str] = None
     if eff_provider == "custom":
-        raw_base = base_url if (base_url is not None and str(base_url).strip()) else os.environ.get("CUSTOM_AI_BASE_URL", "")
-        if raw_base and str(raw_base).strip():
+        raw_base = client_base_raw or env_base_raw
+        if raw_base:
             try:
                 eff_base_url = validate_base_url(raw_base)
             except ValueError as e:
@@ -469,15 +568,16 @@ def parse_json_from_llm(raw_text: str) -> Any:
     raise ValueError("AI trả về dữ liệu không đúng định dạng JSON.")
 
 
-def _extract_google_error_info(resp: requests.Response) -> Tuple[str, str, str]:
-    """Extract (status, message, raw_text) from a Google Gemini error response."""
-    raw_text = ""
+def _extract_google_error_info(resp: Any, body_text: Optional[str] = None) -> Tuple[str, str, str]:
+    """Extract (status, message, raw_text) from a Google Gemini error response for internal classification."""
+    raw_text = body_text if body_text is not None else ""
+    if body_text is None:
+        try:
+            raw_text = _read_bounded_text(resp)
+        except Exception:
+            raw_text = ""
     try:
-        raw_text = resp.text or ""
-    except Exception:
-        raw_text = ""
-    try:
-        payload = resp.json()
+        payload = json.loads(raw_text) if raw_text else {}
         if isinstance(payload, dict):
             err = payload.get("error") or {}
             if isinstance(err, dict):
@@ -491,20 +591,29 @@ def _extract_google_error_info(resp: requests.Response) -> Tuple[str, str, str]:
     return "", "", raw_text
 
 
-def _is_gemini_auth_error(resp: requests.Response) -> bool:
+def _is_gemini_auth_error(resp: Any, body_text: Optional[str] = None) -> bool:
     """Return True if Gemini response indicates an invalid/rejected API key (stop fallbacks immediately)."""
     if resp.status_code in (401, 403):
+        if body_text is None:
+            _close_response(resp)
         return True
     if resp.status_code == 400:
-        status, combined, raw_text = _extract_google_error_info(resp)
+        status, combined, raw_text = _extract_google_error_info(resp, body_text=body_text)
         blob = f"{status} {combined} {raw_text}"
         if "API_KEY_INVALID" in blob or "API key not valid" in blob or "API key expired" in blob:
             return True
     return False
 
 
-def _map_openai_compat_error(status_code: int, resp_text: str, provider_name: str, model: str) -> str:
-    """Map OpenAI-compatible HTTP status codes to clear Vietnamese error messages."""
+def _map_openai_compat_error(status_code: int, resp_text: str, provider_name: str, model: str, secret: Optional[str] = None) -> str:
+    """Map OpenAI-compatible HTTP status codes to generic Vietnamese error messages without leaking upstream bodies."""
+    if resp_text:
+        logger.warning(
+            "Upstream %s HTTP %s: %s",
+            provider_name,
+            status_code,
+            redact_secret(resp_text[:300], secret),
+        )
     if status_code == 401:
         return f"API Key {provider_name} không hợp lệ hoặc đã hết hạn (401)."
     if status_code == 402:
@@ -515,8 +624,7 @@ def _map_openai_compat_error(status_code: int, resp_text: str, provider_name: st
         return f"Không tìm thấy model '{model}' hoặc endpoint không đúng trên {provider_name} (404)."
     if status_code == 429:
         return f"{provider_name} đã vượt giới hạn tần suất / hạn mức (429). Vui lòng thử lại sau."
-    snippet = (resp_text or "")[:180].strip()
-    return f"Lỗi {provider_name} HTTP {status_code}" + (f": {snippet}" if snippet else "")
+    return f"Lỗi từ {provider_name} (HTTP {status_code})."
 
 
 def call_ai_json(
@@ -570,9 +678,12 @@ def call_ai_json(
             tried.add(cand_model)
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{cand_model}:generateContent"
             try:
-                resp = http.post(url, json=payload, headers=headers, timeout=timeout)
+                resp = http.post(url, json=payload, headers=headers, timeout=timeout, allow_redirects=False, stream=True)
+                if 300 <= resp.status_code < 400:
+                    _close_response(resp)
+                    return None, None, f"Google Gemini chuyển hướng (HTTP {resp.status_code}) bị chặn vì lý do bảo mật."
                 if resp.status_code == 200:
-                    raw_text = extract_gemini_text(resp.json())
+                    raw_text = extract_gemini_text(_parse_bounded_json(resp))
                     if not raw_text:
                         last_error = f"Model {cand_model} trả về phản hồi rỗng."
                         continue
@@ -583,7 +694,8 @@ def call_ai_json(
                         last_error = str(pe)
                         continue
 
-                if _is_gemini_auth_error(resp):
+                err_body = _read_bounded_text(resp)
+                if _is_gemini_auth_error(resp, body_text=err_body):
                     msg = f"AUTH_ERROR: API Key Gemini không hợp lệ hoặc bị từ chối ({resp.status_code})."
                     return None, None, redact_secret(msg, eff_key)
 
@@ -598,10 +710,13 @@ def call_ai_json(
                     last_error = f"Model {cand_model} tạm thời không khả dụng ({resp.status_code})."
                     continue
 
-                _, err_msg, _ = _extract_google_error_info(resp)
-                last_error = f"Gemini HTTP {resp.status_code}" + (f": {err_msg[:150]}" if err_msg else "")
+                logger.warning("Gemini HTTP %s (%s): %s", resp.status_code, cand_model, redact_secret(err_body[:300], eff_key))
+                last_error = f"Lỗi Google Gemini (HTTP {resp.status_code})."
+            except _ResponseTooLargeError as e:
+                return None, None, str(e)
             except Exception as e:
-                last_error = f"Lỗi kết nối Gemini ({cand_model}): {str(e)}"
+                logger.warning("Gemini connection error (%s): %s", cand_model, redact_secret(str(e), eff_key))
+                last_error = "Lỗi kết nối đến Google Gemini."
                 continue
 
         # Self-healing on 404: discover live Gemini models and retry up to 2 untried models
@@ -611,17 +726,28 @@ def call_ai_json(
                 for disc_model in [m for m in live_res.get("models", []) if m not in tried][:2]:
                     url = f"https://generativelanguage.googleapis.com/v1beta/models/{disc_model}:generateContent"
                     try:
-                        resp = http.post(url, json=payload, headers=headers, timeout=timeout)
+                        resp = http.post(url, json=payload, headers=headers, timeout=timeout, allow_redirects=False, stream=True)
+                        if 300 <= resp.status_code < 400:
+                            _close_response(resp)
+                            return None, None, f"Google Gemini chuyển hướng (HTTP {resp.status_code}) bị chặn vì lý do bảo mật."
                         if resp.status_code == 200:
-                            raw_text = extract_gemini_text(resp.json())
+                            raw_text = extract_gemini_text(_parse_bounded_json(resp))
                             if raw_text:
-                                parsed = parse_json_from_llm(raw_text)
-                                return parsed, disc_model, None
-                        elif _is_gemini_auth_error(resp):
-                            msg = f"AUTH_ERROR: API Key Gemini không hợp lệ hoặc bị từ chối ({resp.status_code})."
-                            return None, None, redact_secret(msg, eff_key)
-                    except Exception:
-                        pass
+                                try:
+                                    parsed = parse_json_from_llm(raw_text)
+                                    return parsed, disc_model, None
+                                except ValueError as pe:
+                                    last_error = str(pe)
+                                    continue
+                        else:
+                            err_body = _read_bounded_text(resp)
+                            if _is_gemini_auth_error(resp, body_text=err_body):
+                                msg = f"AUTH_ERROR: API Key Gemini không hợp lệ hoặc bị từ chối ({resp.status_code})."
+                                return None, None, redact_secret(msg, eff_key)
+                    except _ResponseTooLargeError as e:
+                        return None, None, str(e)
+                    except Exception as e:
+                        logger.warning("Gemini self-heal error (%s): %s", disc_model, redact_secret(str(e), eff_key))
 
         return None, None, redact_secret(last_error or "Không thể kết nối đến Google Gemini.", eff_key)
 
@@ -657,19 +783,26 @@ def call_ai_json(
         body["response_format"] = {"type": "json_object"}
 
     try:
-        req_kwargs: Dict[str, Any] = {"allow_redirects": False} if eff_provider == "custom" else {}
+        req_kwargs: Dict[str, Any] = {"allow_redirects": False, "stream": True}
         resp = http.post(url, json=body, headers=headers, timeout=timeout, **req_kwargs)
-        if eff_provider == "custom" and 300 <= resp.status_code < 400:
+        if 300 <= resp.status_code < 400:
+            _close_response(resp)
             return None, None, f"{provider_name} chuyển hướng (HTTP {resp.status_code}) bị chặn vì lý do bảo mật."
         if resp.status_code == 400 and "response_format" in body:
-            err_lower = (resp.text or "").lower()
+            err_lower = _read_bounded_text(resp).lower()
             if any(tok in err_lower for tok in ("response_format", "json_object", "structured", "unsupported")):
                 retry_body = dict(body)
                 retry_body.pop("response_format", None)
                 resp = http.post(url, json=retry_body, headers=headers, timeout=timeout, **req_kwargs)
+                if 300 <= resp.status_code < 400:
+                    _close_response(resp)
+                    return None, None, f"{provider_name} chuyển hướng (HTTP {resp.status_code}) bị chặn vì lý do bảo mật."
+            else:
+                err_msg = _map_openai_compat_error(400, err_lower, provider_name, eff_model, secret=eff_key)
+                return None, None, redact_secret(err_msg, eff_key)
 
         if resp.status_code == 200:
-            data = resp.json()
+            data = _parse_bounded_json(resp)
             choices = data.get("choices") if isinstance(data, dict) else None
             if not isinstance(choices, list) or not choices:
                 return None, None, f"{provider_name} không trả về kết quả."
@@ -681,15 +814,22 @@ def call_ai_json(
                 )
             if not content or not isinstance(content, str):
                 return None, None, f"{provider_name} trả về nội dung rỗng."
-            parsed = parse_json_from_llm(content)
+            try:
+                parsed = parse_json_from_llm(content)
+            except ValueError as pe:
+                return None, None, str(pe)
             return parsed, eff_model, None
 
-        err_msg = _map_openai_compat_error(resp.status_code, resp.text or "", provider_name, eff_model)
+        err_text = _read_bounded_text(resp)
+        err_msg = _map_openai_compat_error(resp.status_code, err_text, provider_name, eff_model, secret=eff_key)
         if resp.status_code in (401, 403):
             err_msg = f"AUTH_ERROR: {err_msg}"
         return None, None, redact_secret(err_msg, eff_key)
+    except _ResponseTooLargeError as e:
+        return None, None, str(e)
     except Exception as e:
-        return None, None, redact_secret(f"Lỗi kết nối {provider_name}: {str(e)}", eff_key)
+        logger.warning("Upstream %s call_ai_json failed: %s", provider_name, redact_secret(str(e), eff_key))
+        return None, None, f"Lỗi kết nối đến {provider_name}."
 
 
 _GEMINI_MODEL_EXCLUDES = (
@@ -791,9 +931,18 @@ def list_provider_models(
         url = "https://generativelanguage.googleapis.com/v1beta/models?pageSize=100"
         headers = {"x-goog-api-key": eff_key}
         try:
-            resp = http.get(url, headers=headers, timeout=10)
+            resp = http.get(url, headers=headers, timeout=10, allow_redirects=False, stream=True)
+            if 300 <= resp.status_code < 400:
+                _close_response(resp)
+                return {
+                    "success": False,
+                    "provider": "gemini",
+                    "models": default_models,
+                    "source": "default",
+                    "message": f"Google Gemini chuyển hướng (HTTP {resp.status_code}) bị chặn vì lý do bảo mật.",
+                }
             if resp.status_code == 200:
-                payload = resp.json() if hasattr(resp, "json") else {}
+                payload = _parse_bounded_json(resp)
                 raw_models = payload.get("models") if isinstance(payload, dict) else []
                 discovered: List[str] = []
                 seen = set()
@@ -833,13 +982,12 @@ def list_provider_models(
                     "message": f"Đã tải {len(discovered)} model mới nhất từ Google Gemini.",
                 }
 
-            if _is_gemini_auth_error(resp):
+            err_body = _read_bounded_text(resp)
+            if _is_gemini_auth_error(resp, body_text=err_body):
                 err_msg = "API Key Gemini không hợp lệ hoặc bị từ chối khi tải danh sách model."
             else:
-                _, g_msg, _ = _extract_google_error_info(resp)
-                err_msg = f"Không thể tải danh sách model Gemini (HTTP {resp.status_code})" + (
-                    f": {g_msg[:140]}" if g_msg else ""
-                )
+                logger.warning("Gemini list models HTTP %s: %s", resp.status_code, redact_secret(err_body[:300], eff_key))
+                err_msg = f"Không thể tải danh sách model Gemini (HTTP {resp.status_code})."
             return {
                 "success": False,
                 "provider": "gemini",
@@ -847,13 +995,22 @@ def list_provider_models(
                 "source": "default",
                 "message": redact_secret(err_msg, eff_key),
             }
-        except Exception as e:
+        except _ResponseTooLargeError as e:
             return {
                 "success": False,
                 "provider": "gemini",
                 "models": default_models,
                 "source": "default",
-                "message": redact_secret(f"Lỗi kết nối khi tải danh sách model Gemini: {str(e)}", eff_key),
+                "message": str(e),
+            }
+        except Exception as e:
+            logger.warning("Gemini list models error: %s", redact_secret(str(e), eff_key))
+            return {
+                "success": False,
+                "provider": "gemini",
+                "models": default_models,
+                "source": "default",
+                "message": "Lỗi kết nối khi tải danh sách model Gemini.",
             }
 
     # OpenAI-compatible /models discovery
@@ -879,10 +1036,19 @@ def list_provider_models(
         headers["X-Title"] = "VocabMaster Pro"
 
     try:
-        req_kwargs: Dict[str, Any] = {"allow_redirects": False} if eff_provider == "custom" else {}
+        req_kwargs: Dict[str, Any] = {"allow_redirects": False, "stream": True}
         resp = http.get(url, headers=headers, timeout=10, **req_kwargs)
+        if 300 <= resp.status_code < 400:
+            _close_response(resp)
+            return {
+                "success": False,
+                "provider": eff_provider,
+                "models": default_models,
+                "source": "default",
+                "message": f"{provider_name} chuyển hướng (HTTP {resp.status_code}) bị chặn vì lý do bảo mật.",
+            }
         if resp.status_code == 200:
-            payload = resp.json() if hasattr(resp, "json") else {}
+            payload = _parse_bounded_json(resp)
             raw_items = None
             if isinstance(payload, dict):
                 raw_items = payload.get("data")
@@ -927,7 +1093,8 @@ def list_provider_models(
                 "message": f"Đã tải {len(discovered)} model mới nhất từ {provider_name}.",
             }
 
-        err_msg = _map_openai_compat_error(resp.status_code, resp.text or "", provider_name, eff_provider)
+        err_text = _read_bounded_text(resp)
+        err_msg = _map_openai_compat_error(resp.status_code, err_text, provider_name, eff_provider, secret=eff_key)
         return {
             "success": False,
             "provider": eff_provider,
@@ -935,13 +1102,22 @@ def list_provider_models(
             "source": "default",
             "message": redact_secret(err_msg, eff_key),
         }
-    except Exception as e:
+    except _ResponseTooLargeError as e:
         return {
             "success": False,
             "provider": eff_provider,
             "models": default_models,
             "source": "default",
-            "message": redact_secret(f"Lỗi kết nối khi tải model từ {provider_name}: {str(e)}", eff_key),
+            "message": str(e),
+        }
+    except Exception as e:
+        logger.warning("Upstream %s list_provider_models failed: %s", provider_name, redact_secret(str(e), eff_key))
+        return {
+            "success": False,
+            "provider": eff_provider,
+            "models": default_models,
+            "source": "default",
+            "message": f"Lỗi kết nối khi tải model từ {provider_name}.",
         }
 
 
@@ -1023,10 +1199,21 @@ def test_ai_connection(
             tried.add(cand_model)
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{cand_model}:generateContent"
             try:
-                resp = http.post(url, headers=headers, json=body, timeout=8)
+                resp = http.post(url, headers=headers, json=body, timeout=8, allow_redirects=False, stream=True)
                 latency_ms = int((time.perf_counter() - start) * 1000)
 
+                if 300 <= resp.status_code < 400:
+                    _close_response(resp)
+                    return {
+                        "valid": False,
+                        "provider": "gemini",
+                        "model": cand_model,
+                        "latency_ms": latency_ms,
+                        "message": f"Google Gemini chuyển hướng (HTTP {resp.status_code}) bị chặn vì lý do bảo mật.",
+                    }
+
                 if resp.status_code == 200:
+                    _read_bounded_bytes(resp)
                     note = "" if cand_model == eff_model else f" (tự động chuyển từ {eff_model})"
                     return {
                         "valid": True,
@@ -1036,7 +1223,8 @@ def test_ai_connection(
                         "message": f"Gemini API Key hợp lệ và hoạt động tốt (Model: {cand_model}){note}!",
                     }
 
-                if _is_gemini_auth_error(resp):
+                err_body = _read_bounded_text(resp)
+                if _is_gemini_auth_error(resp, body_text=err_body):
                     if resp.status_code == 403:
                         msg = "API Key bị từ chối (403). Hãy đảm bảo bạn đã bật Generative Language API trên dự án Google Cloud."
                     elif resp.status_code == 401:
@@ -1061,10 +1249,19 @@ def test_ai_connection(
                     last_error = f"Model {cand_model} không khả dụng (404)."
                     continue
 
-                _, err_msg, _ = _extract_google_error_info(resp)
-                last_error = f"Mã lỗi {resp.status_code}" + (f": {err_msg[:140]}" if err_msg else "")
+                logger.warning("Gemini test HTTP %s (%s): %s", resp.status_code, cand_model, redact_secret(err_body[:300], clean_key))
+                last_error = f"Lỗi Google Gemini (HTTP {resp.status_code})."
+            except _ResponseTooLargeError as e:
+                return {
+                    "valid": False,
+                    "provider": "gemini",
+                    "model": cand_model,
+                    "latency_ms": int((time.perf_counter() - start) * 1000),
+                    "message": str(e),
+                }
             except Exception as e:
-                last_error = f"Lỗi kết nối mạng: {str(e)}"
+                logger.warning("Gemini test connection error (%s): %s", cand_model, redact_secret(str(e), clean_key))
+                last_error = "Lỗi kết nối mạng đến Google Gemini."
 
         # Self-healing: if static fallback models returned 404, discover live models from Gemini API
         if saw_404:
@@ -1074,9 +1271,19 @@ def test_ai_connection(
                 for disc_model in extra_candidates:
                     url = f"https://generativelanguage.googleapis.com/v1beta/models/{disc_model}:generateContent"
                     try:
-                        resp = http.post(url, headers=headers, json=body, timeout=10)
+                        resp = http.post(url, headers=headers, json=body, timeout=10, allow_redirects=False, stream=True)
                         latency_ms = int((time.perf_counter() - start) * 1000)
+                        if 300 <= resp.status_code < 400:
+                            _close_response(resp)
+                            return {
+                                "valid": False,
+                                "provider": "gemini",
+                                "model": disc_model,
+                                "latency_ms": latency_ms,
+                                "message": f"Google Gemini chuyển hướng (HTTP {resp.status_code}) bị chặn vì lý do bảo mật.",
+                            }
                         if resp.status_code == 200:
+                            _read_bounded_bytes(resp)
                             return {
                                 "valid": True,
                                 "provider": "gemini",
@@ -1084,7 +1291,8 @@ def test_ai_connection(
                                 "latency_ms": latency_ms,
                                 "message": f"Gemini API Key hợp lệ (tự động chọn model khả dụng: {disc_model})!",
                             }
-                        if _is_gemini_auth_error(resp):
+                        err_body = _read_bounded_text(resp)
+                        if _is_gemini_auth_error(resp, body_text=err_body):
                             return {
                                 "valid": False,
                                 "provider": "gemini",
@@ -1092,8 +1300,16 @@ def test_ai_connection(
                                 "latency_ms": latency_ms,
                                 "message": "API Key không hợp lệ hoặc bị từ chối.",
                             }
-                    except Exception:
-                        pass
+                    except _ResponseTooLargeError as e:
+                        return {
+                            "valid": False,
+                            "provider": "gemini",
+                            "model": disc_model,
+                            "latency_ms": int((time.perf_counter() - start) * 1000),
+                            "message": str(e),
+                        }
+                    except Exception as e:
+                        logger.warning("Gemini self-heal test error (%s): %s", disc_model, redact_secret(str(e), clean_key))
 
         latency_ms = int((time.perf_counter() - start) * 1000)
         if saw_quota and not last_error:
@@ -1133,9 +1349,10 @@ def test_ai_connection(
     }
 
     try:
-        req_kwargs: Dict[str, Any] = {"allow_redirects": False} if eff_provider == "custom" else {}
+        req_kwargs: Dict[str, Any] = {"allow_redirects": False, "stream": True}
         resp = http.post(url, headers=headers, json=body, timeout=10, **req_kwargs)
-        if eff_provider == "custom" and 300 <= resp.status_code < 400:
+        if 300 <= resp.status_code < 400:
+            _close_response(resp)
             return {
                 "valid": False,
                 "provider": eff_provider,
@@ -1145,6 +1362,7 @@ def test_ai_connection(
             }
         latency_ms = int((time.perf_counter() - start) * 1000)
         if resp.status_code == 200:
+            _read_bounded_bytes(resp)
             return {
                 "valid": True,
                 "provider": eff_provider,
@@ -1152,7 +1370,8 @@ def test_ai_connection(
                 "latency_ms": latency_ms,
                 "message": f"{provider_name} kết nối thành công (Model: {eff_model}, {latency_ms}ms)!",
             }
-        err_msg = _map_openai_compat_error(resp.status_code, resp.text or "", provider_name, eff_model)
+        err_text = _read_bounded_text(resp)
+        err_msg = _map_openai_compat_error(resp.status_code, err_text, provider_name, eff_model, secret=clean_key)
         return {
             "valid": False,
             "provider": eff_provider,
@@ -1160,14 +1379,23 @@ def test_ai_connection(
             "latency_ms": latency_ms,
             "message": redact_secret(err_msg, clean_key),
         }
+    except _ResponseTooLargeError as e:
+        return {
+            "valid": False,
+            "provider": eff_provider,
+            "model": eff_model,
+            "latency_ms": int((time.perf_counter() - start) * 1000),
+            "message": str(e),
+        }
     except Exception as e:
         latency_ms = int((time.perf_counter() - start) * 1000)
+        logger.warning("Upstream %s test_ai_connection failed: %s", provider_name, redact_secret(str(e), clean_key))
         return {
             "valid": False,
             "provider": eff_provider,
             "model": eff_model,
             "latency_ms": latency_ms,
-            "message": redact_secret(f"Lỗi kết nối {provider_name}: {str(e)}", clean_key),
+            "message": f"Lỗi kết nối đến {provider_name}.",
         }
 
 

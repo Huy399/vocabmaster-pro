@@ -215,8 +215,17 @@ class TestKeySanitizationAndSSRF:
         with pytest.raises(ValueError):
             validate_base_url(bad_url)
 
-    def test_validate_base_url_allows_valid_http_localhost_and_https(self):
+    def test_validate_base_url_allows_valid_http_localhost_and_https(self, monkeypatch):
+        import socket
+        import app.ai_client as ai_client_mod
+
+        monkeypatch.setattr(
+            ai_client_mod.socket,
+            "getaddrinfo",
+            lambda *a, **k: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))],
+        )
         assert validate_base_url("https://api.example.com/v1/") == "https://api.example.com/v1"
+        monkeypatch.setenv("ALLOW_LOCAL_AI", "1")
         assert validate_base_url("http://localhost:11434/v1/") == "http://localhost:11434/v1"
         assert validate_base_url("http://127.0.0.1:8080/v1") == "http://127.0.0.1:8080/v1"
 
@@ -353,7 +362,7 @@ class TestProvidersAndKeyTestingEndpoints:
         if status_code in (401, 403):
             assert len(session.calls) == 1
 
-    def test_openai_groq_and_custom_providers_test_key(self, client, patch_http_session):
+    def test_openai_groq_and_custom_providers_test_key(self, client, patch_http_session, monkeypatch):
         def handler(method, url, kwargs):
             return FakeHTTPResponse(
                 200,
@@ -384,7 +393,8 @@ class TestProvidersAndKeyTestingEndpoints:
         assert r_groq.json()["provider"] == "groq"
         assert "api.groq.com/openai/v1/chat/completions" in session.calls[-1]["url"]
 
-        # Custom (Ollama local without API key)
+        # Custom (Ollama local without API key; opt-in via ALLOW_LOCAL_AI=1)
+        monkeypatch.setenv("ALLOW_LOCAL_AI", "1")
         r_custom = client.post(
             "/api/test-ai-key",
             json={"provider": "custom", "model": "llama3.2", "base_url": "http://localhost:11434/v1"},
@@ -801,9 +811,10 @@ class TestLiveModelDiscoveryAndSelfHealing:
         assert parsed == {"ok": True}
         assert used_model == "gemini-4.5-flash"
 
-    def test_validate_base_url_blocks_ssrf_ipv6_and_link_local(self):
+    def test_validate_base_url_blocks_ssrf_ipv6_and_link_local(self, monkeypatch):
         from app.ai_client import validate_base_url
 
+        monkeypatch.setenv("ALLOW_LOCAL_AI", "1")
         assert validate_base_url("http://localhost:11434/v1") == "http://localhost:11434/v1"
         for dangerous in [
             "http://[::ffff:169.254.169.254]/v1",

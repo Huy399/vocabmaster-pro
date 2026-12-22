@@ -95,8 +95,25 @@ DEFAULT_CORS_ORIGINS = [
     "http://127.0.0.1:8000",
     "http://localhost:3000",
 ]
-_cors_origins_env = os.environ.get("CORS_ORIGINS", "")
-CORS_ORIGINS = [o.strip() for o in _cors_origins_env.split(",") if o.strip()] or DEFAULT_CORS_ORIGINS
+def _resolve_cors_origins() -> list[str]:
+    """Resolve allowed CORS/CSRF origins: explicit CORS_ORIGINS env, or defaults + RENDER_EXTERNAL_URL + PORT."""
+    env_val = os.environ.get("CORS_ORIGINS", "")
+    explicit = [o.strip().rstrip("/") for o in env_val.split(",") if o.strip()]
+    if explicit:
+        return explicit
+    origins = list(DEFAULT_CORS_ORIGINS)
+    render_url = (os.environ.get("RENDER_EXTERNAL_URL") or "").strip().rstrip("/")
+    if render_url and render_url not in origins:
+        origins.append(render_url)
+    port = (os.environ.get("PORT") or "").strip()
+    if port.isdigit():
+        for local_origin in (f"http://localhost:{port}", f"http://127.0.0.1:{port}"):
+            if local_origin not in origins:
+                origins.append(local_origin)
+    return origins
+
+
+CORS_ORIGINS = _resolve_cors_origins()
 
 app.add_middleware(
     CORSMiddleware,
@@ -142,6 +159,20 @@ async def rate_limit_middleware(request, call_next):
         _RATE_LIMIT_STORE[client_ip] = timestamps
     return await call_next(request)
 
+def _get_allowed_origins() -> set[str]:
+    """Resolve allowed CORS/CSRF origins dynamically from env or defaults."""
+    return {o.rstrip("/").lower() for o in _resolve_cors_origins()}
+
+
+@app.middleware("http")
+async def origin_csrf_middleware(request: Request, call_next):
+    if request.method.upper() in {"POST", "PUT", "PATCH", "DELETE"}:
+        origin = (request.headers.get("origin") or "").strip()
+        if origin and origin.rstrip("/").lower() not in _get_allowed_origins():
+            return JSONResponse(status_code=403, content={"detail": "Forbidden: disallowed Origin"})
+    return await call_next(request)
+
+
 @app.middleware("http")
 async def smart_cache_middleware(request, call_next):
     response = await call_next(request)
@@ -150,6 +181,17 @@ async def smart_cache_middleware(request, call_next):
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault("Permissions-Policy", "camera=(), geolocation=(), microphone=()")
+    response.headers.setdefault(
+        "Content-Security-Policy-Report-Only",
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src 'self' https://fonts.gstatic.com data:; "
+        "img-src 'self' https: data: blob:; media-src 'self' blob: data:; "
+        "connect-src 'self'; frame-ancestors 'none'",
+    )
+    xf_proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
+    if request.url.scheme == "https" or xf_proto == "https":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     if path.endswith(".html") or path == "/":
         response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"
@@ -200,13 +242,17 @@ def _extract_ai_request_config(
 
 
 def _require_admin_key(x_admin_key: Optional[str]) -> None:
-    """Enforce X-Admin-Key on destructive bulk endpoints when ADMIN_API_KEY is configured."""
-    admin_key = os.environ.get("ADMIN_API_KEY")
+    """Enforce X-Admin-Key fail-closed on destructive endpoints unless DEV_NO_AUTH=1."""
+    admin_key = (os.environ.get("ADMIN_API_KEY") or "").strip()
     if admin_key:
         if not x_admin_key or not hmac.compare_digest(
             x_admin_key.encode("utf-8"), admin_key.encode("utf-8")
         ):
             raise HTTPException(status_code=403, detail="Forbidden: invalid or missing X-Admin-Key")
+        return
+    if os.environ.get("DEV_NO_AUTH", "").strip() == "1":
+        return
+    raise HTTPException(status_code=403, detail="Admin API key required.")
 
 
 def get_uploads_dir() -> str:
@@ -383,9 +429,9 @@ async def upload_document(
         x_ai_model=x_ai_model,
         x_ai_base_url=x_ai_base_url,
         param_provider=ai_provider,
-        param_api_key=gemini_api_key,
+        param_api_key=None,
         param_model=ai_model or gemini_model,
-        param_base_url=ai_base_url,
+        param_base_url=None,
     )
     # Chống Path Traversal: chuẩn hóa tên tệp chỉ lấy phần tên cơ sở
     raw_filename = file.filename or "unknown"
@@ -708,7 +754,7 @@ def api_submit_trap_answer(payload: TrapAnswerPayload):
         quality = 1
         trap_type = "reversal"
     else:
-        quality = 3
+        quality = 2
         trap_type = "distractor"
 
     try:
@@ -1080,15 +1126,6 @@ def api_translate_word(
     Tích hợp cache LRU, từ điển 108K SQLite O(1), Google Translate đa tầng và IDIOMS_MAP.
     """
     raw_input = (word or text or "").strip()
-    if request:
-        try:
-            raw_qs = request.scope.get("query_string", b"").decode("utf-8", errors="ignore")
-            for token in ["C++", "c++", "A+", "a+", "C#", "c#"]:
-                if token in raw_qs:
-                    raw_input = token
-                    break
-        except Exception:
-            pass
 
     if not raw_input:
         return {"word": "", "meaning_vi": ""}
@@ -1118,7 +1155,8 @@ def api_translate_word(
 
     # Kiểm tra ký tự kỹ thuật, mã code hoặc SQL injection
     is_tech_or_code = bool(
-        re.search(r'(\+\+|#|--|;\s*|\bDROP\s+TABLE\b|\bSELECT\b|\bINSERT\b|\bDELETE\b|\bUPDATE\b)', raw_input, re.IGNORECASE)
+        re.match(r"^(?:c\+\+|a\+|c#)$", raw_input, re.IGNORECASE)
+        or re.search(r'(\+\+|#|--|;\s*|\bDROP\s+TABLE\b)', raw_input, re.IGNORECASE)
         or any(c in raw_input for c in ['+', '#', ';'])
     )
 
@@ -1505,15 +1543,17 @@ def api_translate_smart(
         resp_data["ai_warning"] = ai_warning
     return resp_data
 
+_FORBIDDEN_THESAURUS_QUERY_PARAMS = {"gemini_api_key", "api_key", "x_ai_api_key", "ai_base_url"}
+
+
 @app.get("/api/thesaurus")
 def api_thesaurus(
+    request: Request,
     word: str,
     context: Optional[str] = None,
-    gemini_api_key: Optional[str] = None,
     gemini_model: Optional[str] = DEFAULT_GEMINI_MODEL,
     ai_provider: Optional[str] = None,
     ai_model: Optional[str] = None,
-    ai_base_url: Optional[str] = None,
     x_gemini_api_key: Optional[str] = Header(None, alias="X-Gemini-API-Key"),
     x_ai_api_key: Optional[str] = Header(None, alias="X-AI-API-Key"),
     x_ai_provider: Optional[str] = Header(None, alias="X-AI-Provider"),
@@ -1521,6 +1561,11 @@ def api_thesaurus(
     x_ai_base_url: Optional[str] = Header(None, alias="X-AI-Base-URL"),
 ):
     """API Tra cứu Từ điển Đa chiều, Từ đồng nghĩa & Trái nghĩa kèm nghĩa Tiếng Việt."""
+    if any(k.lower() in _FORBIDDEN_THESAURUS_QUERY_PARAMS for k in request.query_params.keys()):
+        raise HTTPException(
+            status_code=400,
+            detail="Không được truyền API key hoặc Base URL qua query string; vui lòng gửi qua HTTP header.",
+        )
     raw_input = (word or "").strip()
     if not raw_input:
         raise HTTPException(status_code=400, detail="Vui lòng cung cấp từ tiếng Anh cần tra cứu")
@@ -1546,9 +1591,9 @@ def api_thesaurus(
         x_ai_model=x_ai_model,
         x_ai_base_url=x_ai_base_url,
         param_provider=ai_provider,
-        param_api_key=gemini_api_key,
+        param_api_key=None,
         param_model=ai_model or gemini_model,
-        param_base_url=ai_base_url,
+        param_base_url=None,
     )
     clean_context = (context or "").strip()[:300]  # Giới hạn ngữ cảnh tối đa 300 ký tự
     result = copy.deepcopy(fetch_thesaurus(

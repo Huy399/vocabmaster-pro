@@ -17,6 +17,9 @@ if not os.environ.get("VOCAB_DATA_DIR") or os.path.abspath(
     _pytest_tmp_dir = tempfile.mkdtemp(prefix="vocabmaster_pytest_")
     os.environ["VOCAB_DATA_DIR"] = _pytest_tmp_dir
 
+# Keep legacy tests passing without admin credentials; security tests explicitly delenv this.
+os.environ.setdefault("DEV_NO_AUTH", "1")
+
 
 @pytest.fixture(autouse=True, scope="module")
 def _reset_rate_limit_between_modules():

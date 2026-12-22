@@ -38,3 +38,87 @@
 - **Code rollback:** `git checkout main` (branch `feat/exam-deck-trap-quiz` has isolated per-task commits and is not pushed).
 - **Database rollback:** `cp vocab.db.bak_before_exam vocab.db`.
 - **Schema compatibility:** All DB migrations use only `ALTER TABLE ... ADD COLUMN` with safe defaults (`'[]'`, `''`, `1`). Older application versions ignore the extra columns safely.
+
+
+---
+
+## Hardening Render
+
+- **Branch:** `fix/hardening-render` (cut from `feat/exam-deck-trap-quiz` at `25a9e3a`).
+- **Working tree preservation:** `run.sh` (deleted) and `vocab.db.bak_before_exam` (untracked) left untouched per user rule.
+- **User decisions recorded:**
+  - `render.yaml`: keep `plan: free` (with startup warning when `VOCAB_DATA_DIR` is not on a persistent disk).
+  - `run.sh`: leave untouched on working tree (do not stage deletion, do not restore).
+
+### Phase 1 — Security, Data Loss & Broken Learning Flows
+
+1. **P1.1 — Frontend XSS, `bgUrl` allowlist & CSV formula injection**: **Đã sửa**
+   - **Files:** `app/static/app.js`, `app/static/index.html`
+   - **Details:** Enforced `['pdf', 'docx', 'txt', 'csv']` extension allowlist and `escapeHtml(ext.toUpperCase())` in `setSelectedUploadFile`; escaped `cefr` in `renderTranslatorVocabGrid`; validated `state.bgUrl` via `isValidBgUrl()` (`/static/`, `/uploads/`, `https://` only, rejecting quotes/parens/backslashes/whitespace/control chars) in `applyBackgroundDOM` and inline head loader; prefixed `'` on cells starting with `=`, `+`, `-`, `@`, `\t`, `\r` in `exportWordsToCSV`.
+   - **Tests:** `test_security_redteam.py::TestRedTeamXSS::test_frontend_js_escaping_audit`, `node --check app/static/app.js`, browser verification (375px & 1440px).
+2. **P1.2 — `clearAllWords` global count & filter reset**: **Đã sửa**
+   - **Files:** `app/static/app.js`
+   - **Details:** Fetches `/api/stats` for global word count instead of `state.words.length`; confirmation dialog explicitly states deleting the entire database across all decks/filters; resets `state.examFilter` + `examDeckSearch` and awaits `loadExamDeckTree()` after deletion.
+   - **Tests:** `node --check app/static/app.js`, `test_e2e_vocabmaster.py::TestTier3CrossFeatureCombinations::test_t3_09_clear_all_words_cascades_reviews`.
+3. **P1.3 — `renderSrsCard` Cloze prompt & `#srs-example` visibility**: **Đã sửa**
+   - **Files:** `app/static/app.js`, `app/static/index.html`
+   - **Details:** Reset block always removes `hidden` from `#srs-example`; added `#srs-cloze-prompt` (`#srs-cloze-sentence`, `#srs-cloze-meaning`) inside visible `#srs-typing-zone` in `cloze` mode.
+   - **Tests:** Browser DOM verification (`#srs-typing-zone #srs-cloze-prompt` count = 1, 0 console errors).
+4. **P1.4 — Flashcard Space double-flip guard**: **Đã sửa**
+   - **Files:** `app/static/app.js`
+   - **Details:** `handleGlobalKeydown` returns early when `e.defaultPrevented` is true or target/activeElement matches interactive controls (`button`, `a[href]`, `[role="button"]`, `[role="tab"]`, `input`, `textarea`, `select`, `[contenteditable="true"]`).
+   - **Tests:** `node --check app/static/app.js`, browser verification.
+5. **P1.5 — Thesaurus sibling `#thesaurus-error-state`**: **Đã sửa**
+   - **Files:** `app/static/index.html`, `app/static/app.js`
+   - **Details:** Added sibling `<div id="thesaurus-error-state" class="hidden"></div>` next to `#thesaurus-result-container` and toggled `.hidden` without overwriting `#thesaurus-result-container.innerHTML`, preserving child nodes and event delegation after errors.
+   - **Tests:** Browser DOM verification (`#thesaurus-error-state ~ #thesaurus-result-container` count = 1).
+6. **P1.6 — Reader hyphenated word regex**: **Đã sửa**
+   - **Files:** `app/static/app.js`
+   - **Details:** Updated Reader word regex to `/^[a-zA-Z]+(?:['-][a-zA-Z]+)*$/` so hyphenated words are clickable while standalone punctuation is ignored.
+   - **Tests:** `node --check app/static/app.js`.
+7. **P1.7 — IME-safe `onExamDeckSearchInput`**: **Đã sửa**
+   - **Files:** `app/static/app.js`
+   - **Details:** Updates `<select id="exam-deck-select">` `<option>` items in-place via `buildExamDeckSelectOptionsHtml()` without recreating `<input id="exam-deck-search">`, preserving Telex/VNI IME composition.
+   - **Tests:** `node --check app/static/app.js`.
+8. **P1.8 — Fill-in-blank `+'e'` removal & bounded non-repeating queue**: **Đã sửa**
+   - **Files:** `app/static/app.js`
+   - **Details:** Removed `(input + 'e' === target) || (input === target + 'e')` from `checkFillAnswer`; replaced random sampling with a Fisher-Yates shuffled `state.fillQuestions` queue bounded by `pool.length` without word repeats.
+   - **Tests:** `node --check app/static/app.js`.
+9. **P1.9 — Frontend API key & `ai_base_url` header-only hygiene**: **Đã sửa**
+   - **Files:** `app/static/app.js`
+   - **Details:** Removed `ai_base_url` from `searchThesaurus` query string (sent via `X-AI-Base-Url` header); migrated & deleted duplicate `localStorage.vocab_gemini_key`; sent API key once per request in `X-AI-API-Key` header only (removed duplicate `X-Gemini-API-Key` header and JSON body `api_key`).
+   - **Tests:** `test_hardening_phase1.py` (header-only model/test-key/thesaurus tests).
+10. **P1.10 — `api_submit_trap_answer` wrong regular distractor `quality = 2`**: **Đã sửa**
+    - **Files:** `app/main.py`
+    - **Details:** Changed regular wrong distractor from `quality = 3` to `quality = 2` (reversal trap remains `quality = 1`).
+    - **Tests:** `test_hardening_phase1.py::TestTrapQuizWrongDistractorQuality`.
+11. **P1.11 — `/api/translate` query token decoding & `is_tech_or_code`**: **Đã sửa**
+    - **Files:** `app/main.py`
+    - **Details:** Removed raw `request.url.query` `"a+"`/`"c+"` substring scan (which broke `?word=data+science`); matched exact `^(?:c\+\+|a\+|c#)$` on decoded value; removed `SELECT`/`INSERT`/`DELETE`/`UPDATE` from `is_tech_or_code`.
+    - **Tests:** `test_hardening_phase1.py::TestTranslateQueryAndSqlHomonyms`.
+12. **P1.12 — Canonical UK/US spelling normalization (Python & JS parity)**: **Đã sửa**
+    - **Files:** `app/exam_quiz.py`, `app/static/app.js`
+    - **Details:** Replaced `re.sub(r"or\b", "our", s)` / `.replace(/or\b/g, 'our')` with identical 166-entry UK->US token maps + `-ize/-ise` & `-yze/-yse` suffix normalization in `normalize_en_spelling` and `normalizeEnSpelling`.
+    - **Tests:** `test_hardening_phase1.py::TestSpellingNormalizationAndParity` (`for!=four`, `or!=our`, `color==colour`, `realize==realise`, live Python<->Node parity across 166 dict entries & 40+ vectors), `test_exam_quiz.py::test_check_cloze_answer_accepts_uk_us_variants`.
+13. **P1.13 — SSRF hardening (`app/ai_client.py`)**: **Đã sửa**
+    - **Files:** `app/ai_client.py`, `test_ai_api_key.py` *(Rule 4 exception documented below)*
+    - **Details:** Default-denied all `not ip.is_global` (unwrapping `ipv4_mapped`) unless `ALLOW_LOCAL_AI=1`, while always blocking link-local/cloud metadata (`169.254.0.0/16`, `fe80::/10`, `100.100.100.200`, multicast, unspecified); failed closed (`ValueError`) on `socket.gaierror`/`OSError`/empty DNS; disabled HTTP redirects across all requests & retry branches; enforced 2 MB streaming response cap; sanitized client-facing error messages.
+    - **Rule 4 test updates in `test_ai_api_key.py`:** L218–229 mocked `socket.getaddrinfo -> 93.184.216.34` for offline `api.example.com` (previously relied on fail-open `socket.gaierror: pass`) and set `ALLOW_LOCAL_AI=1` for `localhost`/`127.0.0.1` opt-in assertions; L365/396–397 and L814–817 set `ALLOW_LOCAL_AI=1` strictly on explicit local-Ollama assertions.
+    - **Tests:** `test_hardening_phase1.py::TestSSRFHardening`, `test_ai_api_key.py`.
+14. **P1.14 — Fail-closed `_require_admin_key`, `Origin` CSRF check & `/api/thesaurus` query key rejection**: **Đã sửa**
+    - **Files:** `app/main.py`, `conftest.py`
+    - **Details:** `_require_admin_key` returns 403 unless `ADMIN_API_KEY` matches (`hmac.compare_digest`) or `DEV_NO_AUTH=1` (set in `conftest.py` for legacy test fixtures; unset via `monkeypatch` in fail-closed auth tests); `origin_csrf_middleware` returns 403 on `POST/PUT/PATCH/DELETE` when `Origin` is present and not in `CORS_ORIGINS`; `GET /api/thesaurus` returns 400 when query params include `gemini_api_key`, `api_key`, `x_ai_api_key`, or `ai_base_url`.
+    - **Tests:** `test_hardening_phase1.py::TestAuthFailClosedAndOriginCSRF`, `test_hardening_phase1.py::TestThesaurusRejectsQuerySecrets`.
+15. **P1.15 — `Content-Security-Policy-Report-Only` & conditional HSTS**: **Đã sửa**
+    - **Files:** `app/main.py`
+    - **Details:** Added `Content-Security-Policy-Report-Only` on responses and `Strict-Transport-Security: max-age=31536000; includeSubDomains` when request scheme or `X-Forwarded-Proto` is `https`.
+    - **Tests:** `test_hardening_phase1.py::TestSecurityHeaders`.
+16. **P1.16 — Tailwind v3.4.19 config/rebuild, v4 class cleanup, `?v=` bump & `.dockerignore`**: **Đã sửa**
+    - **Files:** `tools/tailwind/tailwind.config.js`, `tools/tailwind/input.css`, `app/static/css/tailwind.min.css`, `app/static/index.html`, `app/static/app.js`, `.dockerignore`
+    - **Details:** Replaced `shadow-xs`/`shadow-2xs` -> `shadow-sm` and `animate-in fade-in zoom-in` -> `transition-all`, rebuilt `tailwind.min.css` via one-off `npx tailwindcss@3.4.19 --minify` (59.8 KB, no `package.json`/`node_modules`), bumped `?v=20261221_p1`, added `tools/` to `.dockerignore`.
+    - **Tests:** Browser UI check at 375px & 1440px (0 console errors, 0 horizontal overflow), `verifier` CSS class coverage audit.
+- **Post-Review Hardening (`security-auditor` & `code-reviewer` fixes):**
+  - `app/main.py`: `_get_allowed_origins` / `_resolve_cors_origins` automatically includes `RENDER_EXTERNAL_URL` and `http://localhost:{PORT}` / `http://127.0.0.1:{PORT}` when `CORS_ORIGINS` is unset; `_require_admin_key` strips whitespace on `ADMIN_API_KEY`.
+  - `app/ai_client.py`: `resolve_effective_ai_config` blocks fallback to server env `CUSTOM_AI_API_KEY` when client overrides `base_url`; `call_ai_json` preserves `ValueError` message on malformed LLM JSON across self-heal and OpenAI-compat branches.
+  - `app/static/app.js`: `handleGlobalKeydown` blocks all keys only inside text/form inputs and blocks only `Space`/`Enter` on buttons/`[role="button"]`/`[role="tab"]` (preserving `1`–`5`, arrow, and `A`–`D` shortcuts); `deleteWord` surfaces 401/403 admin-key toast; `applyBackgroundDOM` checks `safeBgUrl` for preset highlight.
+- **Phase 1 Gate Summary:** `python3 -m pytest -q -p no:cacheprovider -m "not slow"` -> **436 passed, 0 failed**; `node --check app/static/app.js && node --check app/static/js/ui-motion.js` -> **PASS**; Browser 375px & 1440px -> **PASS (0 console errors, 0 overflow)**; `security-auditor` -> **PASS (0 blocking)**; `code-reviewer` -> **All Required items resolved**.
