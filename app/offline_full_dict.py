@@ -769,8 +769,8 @@ COMPOUND_WORDS_MAP: Dict[str, Dict[str, Any]] = {
         'pos': 'noun',
         'meaning_vi': 'sự tự tin vào bản thân',
         'ipa': '/ˌselfˈkɒn.fɪ.dəns/',
-        'example_sentence': 'Confidence comes from preparation and practice.',
-        'example_vi': 'Sự tự tin đến từ quá trình chuẩn bị và luyện tập.'
+        'example_sentence': 'Self-confidence comes from preparation and practice.',
+        'example_vi': 'Sự tự tin vào bản thân đến từ quá trình chuẩn bị và luyện tập.'
     },
 }
 
@@ -1111,7 +1111,15 @@ def _resolve_reference_target(desc: Optional[str], html_text: Optional[str], cur
             return target
     return None
 
-def _clean_definition(desc: Optional[str], html_text: Optional[str], fallback_word: str, current_word: str = "", target_pos: Optional[str] = None) -> Tuple[str, str]:
+def _clean_definition(
+    desc: Optional[str],
+    html_text: Optional[str],
+    fallback_word: str,
+    current_word: str = "",
+    target_pos: Optional[str] = None,
+    _visited: Optional[Set[str]] = None,
+    _depth: int = 0,
+) -> Tuple[str, str]:
     """Bóc tách từ loại (POS) và chuẩn hóa nghĩa tiếng Việt, xử lý cả tham chiếu chéo và target_pos."""
     pos = "vocabulary"
     raw_desc = desc or ""
@@ -1127,9 +1135,9 @@ def _clean_definition(desc: Optional[str], html_text: Optional[str], fallback_wo
                 pos = "adjective"
             elif "adv" in target_norm:
                 pos = "adverb"
-            elif "verb" in target_norm or target_norm == "v":
+            elif target_norm in ("verb", "v") or target_norm.startswith("verb"):
                 pos = "verb"
-            elif "noun" in target_norm or target_norm == "n":
+            elif target_norm in ("noun", "n") or target_norm.startswith("noun"):
                 pos = "noun"
     else:
         # Trích xuất từ loại từ phần mô tả ban đầu
@@ -1148,18 +1156,18 @@ def _clean_definition(desc: Optional[str], html_text: Optional[str], fallback_wo
                     pos = v
                     break
 
-        # Nếu vẫn chưa có POS hoặc từ truy vấn có hình thái rõ rệt (-ed, -ing, -ly, -er, -est)
-        w_lower = (current_word or fallback_word).lower()
-        if w_lower.endswith("ly") and len(w_lower) > 3:
-            pos = "adverb"
-        elif w_lower.endswith("ed") and len(w_lower) > 3:
-            pos = "verb"
-        elif w_lower.endswith("ing") and len(w_lower) > 4:
-            pos = "verb"
-        elif (w_lower.endswith("er") or w_lower.endswith("est")) and len(w_lower) > 3:
-            pos = "adjective"
-        elif pos == "vocabulary":
-            if w_lower in ('went', 'saw', 'did', 'done', 'taken', 'bought', 'made', 'said', 'told', 'ran', 'gave', 'came'):
+        # Chỉ suy đoán theo hậu tố hình thái khi chưa xác định được POS (pos == "vocabulary")
+        if pos == "vocabulary":
+            w_lower = (current_word or fallback_word).lower()
+            if w_lower.endswith("ly") and len(w_lower) > 3:
+                pos = "adverb"
+            elif w_lower.endswith("ed") and len(w_lower) > 3:
+                pos = "verb"
+            elif w_lower.endswith("ing") and len(w_lower) > 4:
+                pos = "verb"
+            elif (w_lower.endswith("er") or w_lower.endswith("est")) and len(w_lower) > 3:
+                pos = "adjective"
+            elif w_lower in ('went', 'saw', 'did', 'done', 'taken', 'bought', 'made', 'said', 'told', 'ran', 'gave', 'came'):
                 pos = "verb"
             elif w_lower in ('children', 'teeth', 'feet', 'mice', 'geese', 'men', 'women', 'people'):
                 pos = "noun"
@@ -1175,11 +1183,14 @@ def _clean_definition(desc: Optional[str], html_text: Optional[str], fallback_wo
         clean = clean_vietnamese_meaning(desc, html_text, fallback_word)
 
     # Nếu sau khi làm sạch, nghĩa vẫn là chuỗi fallback_word hoặc chứa tham chiếu chéo không rõ ràng,
-    # tra cứu liên kết tham chiếu trong cơ sở dữ liệu SQLite
+    # tra cứu liên kết tham chiếu trong cơ sở dữ liệu SQLite (chặn vòng lặp và giới hạn độ sâu <= 2)
+    curr_key = (current_word or fallback_word or "").strip().lower()
+    visited = (_visited | {curr_key}) if _visited is not None else ({curr_key} if curr_key else set())
+
     conn = get_db_connection()
-    if conn and (clean == fallback_word or clean.startswith('xem ') or clean.startswith('như ') or not VN_CHAR_REGEX.search(clean)):
+    if _depth < 2 and conn and (clean == fallback_word or clean.startswith('xem ') or clean.startswith('như ') or not VN_CHAR_REGEX.search(clean)):
         target_ref = _resolve_reference_target(desc, html_text, current_word or fallback_word)
-        if target_ref:
+        if target_ref and target_ref not in visited:
             try:
                 cursor = conn.cursor()
                 cursor.execute(
@@ -1188,7 +1199,15 @@ def _clean_definition(desc: Optional[str], html_text: Optional[str], fallback_wo
                 )
                 row = cursor.fetchone()
                 if row:
-                    ref_pos, ref_clean = _clean_definition(row[2], row[3], target_ref, target_ref, target_pos=target_pos)
+                    ref_pos, ref_clean = _clean_definition(
+                        row[2],
+                        row[3],
+                        target_ref,
+                        target_ref,
+                        target_pos=target_pos,
+                        _visited=visited | {target_ref},
+                        _depth=_depth + 1,
+                    )
                     if ref_clean and ref_clean != target_ref:
                         if pos == "vocabulary" and ref_pos != "vocabulary":
                             pos = ref_pos
@@ -1272,11 +1291,6 @@ def generate_lemmatized_candidates(clean_word: str) -> List[str]:
         add_cand(target_for_hyphen.replace("-", " "))
         # Dạng dính liền: cutting-edge -> cuttingedge
         add_cand(target_for_hyphen.replace("-", ""))
-        # Bóc tách các thành phần cấu thành
-        parts = [p.strip() for p in target_for_hyphen.split("-") if p.strip()]
-        for p in parts:
-            if len(p) >= 3:
-                add_cand(p)
 
     # 5. Động từ, danh từ, so sánh bất quy tắc
     for c in list(ordered_cands):
@@ -1349,6 +1363,7 @@ def generate_lemmatized_candidates(clean_word: str) -> List[str]:
         if c.endswith("ies") and len(c) > 4:
             add_cand(c[:-3] + "y")      # studies -> study, categories -> category
         elif c.endswith("ves") and len(c) > 4:
+            add_cand(c[:-1])            # moves -> move, curves -> curve, solves -> solve
             add_cand(c[:-3] + "f")      # leaves -> leaf, knives -> knife
             add_cand(c[:-3] + "fe")     # lives -> life
         elif c.endswith("es") and len(c) > 3:
@@ -1359,14 +1374,14 @@ def generate_lemmatized_candidates(clean_word: str) -> List[str]:
 
         # V-ing
         if c.endswith("ing") and len(c) > 4:
-            add_cand(c[:-3])            # talking -> talk
+            add_cand(c[:-3])            # talking -> talk, studying -> study
+            # lying -> lie, dying -> die, tying -> tie (ưu tiên trước -ing -> -e như lye/dye)
+            if c.endswith("ying"):
+                add_cand(c[:-4] + "ie")
             add_cand(c[:-3] + "e")      # making -> make, hoping -> hope
             # Giảm phụ âm đôi: running -> run, swimming -> swim, stopping -> stop
             if len(c) > 5 and c[-4] == c[-5]:
                 add_cand(c[:-4])
-            # lying -> lie, dying -> die
-            if c.endswith("ying"):
-                add_cand(c[:-4] + "ie")
 
         # V-ed
         if c.endswith("ed") and len(c) > 3:
@@ -1428,25 +1443,63 @@ def _cached_lookup(clean_word: str) -> Optional[Tuple[str, str, str, str, str]]:
         )
 
     candidates = generate_lemmatized_candidates(clean_word)
+    if not candidates:
+        return None
 
     cursor = conn.cursor()
+    placeholders = ",".join("?" for _ in candidates)
+    cursor.execute(
+        f"SELECT word, pronounce, description, html FROM av WHERE word COLLATE NOCASE IN ({placeholders}) ORDER BY length(html) DESC",
+        candidates,
+    )
+    best_by_word: Dict[str, Tuple[str, str, str, str]] = {}
+    for row in cursor.fetchall():
+        clean_row_word = (row[0] or "").lstrip("\ufeff").strip()
+        key = clean_row_word.lower()
+        if not key or key in best_by_word:
+            continue
+        best_by_word[key] = (clean_row_word, row[1] or "", row[2] or "", row[3] or "")
+
     fallback_row = None
     for cand in candidates:
-        cursor.execute(
-            "SELECT word, pronounce, description, html FROM av WHERE word = ? COLLATE NOCASE ORDER BY length(html) DESC LIMIT 1",
-            (cand,)
-        )
-        row = cursor.fetchone()
-        if row:
-            desc = row[2] or ""
-            part = desc.split(":", 1)[1] if ":" in desc else desc
-            candidate_tuple = (row[0], row[1] or "", desc, row[3] or "", cand)
-            if VN_CHAR_REGEX.search(part):
-                return candidate_tuple
-            if fallback_row is None:
-                fallback_row = candidate_tuple
+        matched = best_by_word.get(cand)
+        if not matched:
+            continue
+        desc = matched[2]
+        part = desc.split(":", 1)[1] if ":" in desc else desc
+        candidate_tuple = (matched[0], matched[1], desc, matched[3], cand)
+        if VN_CHAR_REGEX.search(part):
+            return candidate_tuple
+        if fallback_row is None:
+            fallback_row = candidate_tuple
 
     return fallback_row
+
+
+def _apply_inflection_adjustment(item: Dict[str, Any], orig_lower: str, matched_cand: str) -> None:
+    """Tinh chỉnh POS và nghĩa cho biến thể phái sinh, dùng chung giữa tra cứu đơn và hàng loạt."""
+    if matched_cand == orig_lower:
+        return
+    if orig_lower.endswith("ly") and item["pos"] != "adverb":
+        item["pos"] = "adverb"
+        if not item["meaning_vi"].startswith("một cách ") and not item["meaning_vi"].startswith("theo cách "):
+            item["meaning_vi"] = f"một cách {item['meaning_vi']} (từ {matched_cand})"
+    elif (orig_lower.endswith("er") or orig_lower.endswith("est")) and item["pos"] == "adjective":
+        degree = "nhất" if orig_lower.endswith("est") else "hơn"
+        item["pos"] = "adjective"
+        item["meaning_vi"] = f"{item['meaning_vi']} {degree} (từ {matched_cand})"
+    elif orig_lower.endswith("ed") and len(orig_lower) > 3:
+        item["pos"] = "verb"
+        if item.get("html"):
+            verb_meaning = _extract_pos_meaning_from_html(item["html"], "verb")
+            if verb_meaning:
+                item["meaning_vi"] = clean_vietnamese_meaning(verb_meaning, item["html"], orig_lower)
+    elif orig_lower.endswith("ing") and len(orig_lower) > 4:
+        item["pos"] = "verb"
+        if item.get("html"):
+            verb_meaning = _extract_pos_meaning_from_html(item["html"], "verb")
+            if verb_meaning:
+                item["meaning_vi"] = clean_vietnamese_meaning(verb_meaning, item["html"], orig_lower)
 
 def lookup_full_dict(word: str, target_pos: Optional[str] = None) -> Optional[Dict[str, Any]]:
     """
@@ -1532,25 +1585,7 @@ def lookup_full_dict(word: str, target_pos: Optional[str] = None) -> Optional[Di
 
     # Nếu từ gốc tra cứu là một biến thể phái sinh (ví dụ faster -> fast, seamlessly -> seamless, walked -> walk),
     # bổ sung và chỉnh sửa ngữ nghĩa và POS chuẩn xác theo ngữ cảnh biến thể
-    if matched_cand != clean:
-        if clean.endswith("ly") and res["pos"] != "adverb":
-            res["pos"] = "adverb"
-            if not res["meaning_vi"].startswith("một cách ") and not res["meaning_vi"].startswith("theo cách "):
-                res["meaning_vi"] = f"một cách {res['meaning_vi']} (từ {matched_cand})"
-        elif (clean.endswith("er") or clean.endswith("est")) and res["pos"] != "adjective":
-            degree = "nhất" if clean.endswith("est") else "hơn"
-            res["pos"] = "adjective"
-            res["meaning_vi"] = f"{res['meaning_vi']} {degree} (từ {matched_cand})"
-        elif clean.endswith("ed") and len(clean) > 3:
-            res["pos"] = "verb"
-            verb_meaning = _extract_pos_meaning_from_html(html_text, "verb")
-            if verb_meaning:
-                res["meaning_vi"] = clean_vietnamese_meaning(verb_meaning, html_text, clean)
-        elif clean.endswith("ing") and len(clean) > 4:
-            res["pos"] = "verb"
-            verb_meaning = _extract_pos_meaning_from_html(html_text, "verb")
-            if verb_meaning:
-                res["meaning_vi"] = clean_vietnamese_meaning(verb_meaning, html_text, clean)
+    _apply_inflection_adjustment(res, clean, matched_cand)
 
     return res
 
@@ -1654,9 +1689,10 @@ def lookup_full_dict_bulk(words: List[str], target_pos: Optional[str] = None) ->
             chunk
         )
         for row in cursor.fetchall():
-            row_word = row[0].lower()
-            if row_word not in found_db:
-                found_db[row_word] = _parse_row(row[0], row[1], row[2], row[3], query_word=row_word, target_pos=target_pos)
+            clean_row_word = (row[0] or "").lstrip("\ufeff").strip()
+            row_word = clean_row_word.lower()
+            if row_word and row_word not in found_db:
+                found_db[row_word] = _parse_row(clean_row_word, row[1], row[2], row[3], query_word=row_word, target_pos=target_pos)
 
     # Ghép kết quả cho từng từ đầu vào ban đầu theo đúng thứ tự ưu tiên của ứng viên (ưu tiên bản có nghĩa tiếng Việt)
     for original_w, cands in word_to_cands.items():
@@ -1678,27 +1714,7 @@ def lookup_full_dict_bulk(words: List[str], target_pos: Optional[str] = None) ->
 
             # Tinh chỉnh nghĩa cho biến thể phái sinh nếu cần
             orig_lower = original_w.strip().lower()
-            if c != orig_lower:
-                if orig_lower.endswith("ly") and item["pos"] != "adverb":
-                    item["pos"] = "adverb"
-                    if not item["meaning_vi"].startswith("một cách ") and not item["meaning_vi"].startswith("theo cách "):
-                        item["meaning_vi"] = f"một cách {item['meaning_vi']} (từ {c})"
-                elif (orig_lower.endswith("er") or orig_lower.endswith("est")) and item["pos"] == "adjective":
-                    deg = "nhất" if orig_lower.endswith("est") else "hơn"
-                    item["pos"] = "adjective"
-                    item["meaning_vi"] = f"{item['meaning_vi']} {deg} (từ {c})"
-                elif orig_lower.endswith("ed") and len(orig_lower) > 3:
-                    item["pos"] = "verb"
-                    if item.get("html"):
-                        v_m = _extract_pos_meaning_from_html(item["html"], "verb")
-                        if v_m:
-                            item["meaning_vi"] = clean_vietnamese_meaning(v_m, item["html"], orig_lower)
-                elif orig_lower.endswith("ing") and len(orig_lower) > 4:
-                    item["pos"] = "verb"
-                    if item.get("html"):
-                        v_m = _extract_pos_meaning_from_html(item["html"], "verb")
-                        if v_m:
-                            item["meaning_vi"] = clean_vietnamese_meaning(v_m, item["html"], orig_lower)
+            _apply_inflection_adjustment(item, orig_lower, c)
 
             results[original_w] = item
 
@@ -1759,25 +1775,30 @@ TOPIC_DOMAIN_MAP: Dict[str, Tuple[List[str], List[str], List[str]]] = {
 
 
 def ensure_fts_index(conn: Optional[sqlite3.Connection] = None) -> bool:
-    """Đảm bảo bảng FTS5 external-content `av_fts` và index `va` đã tồn tại."""
+    """Kiểm tra trạng thái bảng FTS5 `av_fts` so với bảng `av` khi khởi động (chỉ cảnh báo, không rebuild)."""
     own_conn = conn is None
     if own_conn:
         if not os.path.exists(DICT_DB_PATH):
             return False
-        conn = sqlite3.connect(DICT_DB_PATH, timeout=10.0)
+        conn = sqlite3.connect(f"file:{DICT_DB_PATH}?mode=ro", uri=True, timeout=10.0)
     try:
-        conn.execute(
-            "CREATE VIRTUAL TABLE IF NOT EXISTS av_fts "
-            "USING fts5(word, description, content='av', content_rowid='id', tokenize='unicode61')"
-        )
-        doc_cnt = conn.execute("SELECT COUNT(*) FROM av_fts_docsize").fetchone()[0]
-        if doc_cnt == 0:
-            conn.execute("INSERT INTO av_fts(av_fts) VALUES('rebuild')")
-        conn.execute("CREATE INDEX IF NOT EXISTS idx_va_word_lower ON va(word COLLATE NOCASE)")
-        conn.commit()
+        fts_exists = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='av_fts'"
+        ).fetchone()
+        if not fts_exists:
+            logger.warning("FTS5 table 'av_fts' is missing; run import_wiktionary_100k.py to rebuild.")
+            return False
+        av_cnt = conn.execute("SELECT COUNT(*) FROM av").fetchone()[0]
+        fts_cnt = conn.execute("SELECT COUNT(*) FROM av_fts_docsize").fetchone()[0]
+        if fts_cnt != av_cnt:
+            logger.warning(
+                f"FTS5 index 'av_fts' row count mismatch (av_fts={fts_cnt}, av={av_cnt}); "
+                "run import_wiktionary_100k.py to rebuild."
+            )
+            return False
         return True
     except Exception as e:
-        logger.warning(f"ensure_fts_index failed: {e}")
+        logger.warning(f"ensure_fts_index check failed: {e}")
         return False
     finally:
         if own_conn:

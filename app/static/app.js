@@ -2514,6 +2514,9 @@ const CLOZE_STOP_WORDS = new Set([
   'a', 'an', 'the', 'of', 'to', 'in', 'on', 'at', 'for',
   "one's", 'someone', 'something'
 ]);
+const PHRV_OBJECT_PLACEHOLDERS = new Set([
+  'sb', 'sth', 'something', 'someone', 'somebody', 'oneself', 'sb/sth', 'sth/sb'
+]);
 
 function normalizeClozeStopToken(tok) {
   return String(tok || '')
@@ -2530,8 +2533,14 @@ function pickClozeToken(phrase, posRaw) {
   }
   const posNorm = String(posRaw || '').trim().toLowerCase();
   let idx = 0;
-  if (posNorm === 'phr.v') {
+  if (posNorm === 'phr.v' || posNorm === 'phrasal verb') {
     idx = tokens.length - 1;
+    for (let i = tokens.length - 1; i >= 0; i--) {
+      if (!PHRV_OBJECT_PLACEHOLDERS.has(normalizeClozeStopToken(tokens[i]))) {
+        idx = i;
+        break;
+      }
+    }
   } else if (posNorm === 'idiom') {
     idx = tokens.length - 1;
     for (let i = tokens.length - 1; i >= 0; i--) {

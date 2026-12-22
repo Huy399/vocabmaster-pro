@@ -21,6 +21,17 @@ CLOZE_STOP = {
     "something",
 }
 
+PHRV_OBJECT_PLACEHOLDERS = {
+    "sb",
+    "sth",
+    "something",
+    "someone",
+    "somebody",
+    "oneself",
+    "sb/sth",
+    "sth/sb",
+}
+
 _FORBIDDEN_META_RE = re.compile(
     r"distractor option|correct (?:synonym|antonym) option|đáp án",
     re.IGNORECASE,
@@ -49,8 +60,12 @@ def pick_cloze_token(phrase: str, pos_raw: str) -> Dict[str, Any]:
     pos_norm = (pos_raw or "").strip().lower()
     idx = 0
 
-    if pos_norm == "phr.v":
+    if pos_norm in ("phr.v", "phrasal verb"):
         idx = len(tokens) - 1
+        for i in range(len(tokens) - 1, -1, -1):
+            if _norm_stop_token(tokens[i]) not in PHRV_OBJECT_PLACEHOLDERS:
+                idx = i
+                break
     elif pos_norm == "idiom":
         idx = len(tokens) - 1
         for i in range(len(tokens) - 1, -1, -1):
@@ -239,8 +254,16 @@ def _build_distractor_index(pool: List[Dict[str, Any]]) -> Dict[str, Any]:
     all_terms: List[str] = []
     pool_by_word: Dict[str, Dict[str, Any]] = {}
 
+    bucket_seen: Dict[int, Set[str]] = {}
+
     def _add_unique(bucket: List[str], term: str) -> None:
-        bucket.append(term)
+        key = term.strip().lower()
+        if not key:
+            return
+        seen = bucket_seen.setdefault(id(bucket), set())
+        if key not in seen:
+            seen.add(key)
+            bucket.append(term)
 
     for w in pool:
         wl = str(w.get("word") or "").strip().lower()
@@ -481,9 +504,10 @@ def build_trap_question(
                     t for t in (trap_pref + trap_fb)
                     if t.lower() != correct_opt.lower() and _len_ratio_ok([correct_opt, t])
                 ]
-            if not valid_traps:
+            if valid_traps:
+                trap_opt = rng.choice(valid_traps)
+            elif attempt < 12 and len(correct_src) > 1:
                 continue
-            trap_opt = rng.choice(valid_traps)
 
         base = [correct_opt, trap_opt] if trap_opt is not None else [correct_opt]
         needed = 4 - len(base)
@@ -582,21 +606,41 @@ def build_real_exam_questions(
         if not _is_clean_term(correct_opt) or not _is_clean_term(target_word):
             continue
 
-        # Determine deck & question number for exam_label
+        # Determine deck & question number for exam_label across all ans_refs
         ans_refs = ans_entry.get("exam_refs") or []
         deck_code = ""
+        first_deck = ""
         q_nums: List[str] = []
-        if ans_refs and isinstance(ans_refs[0], dict):
-            deck_code = str(ans_refs[0].get("deck") or "").strip()
-            q_nums = [str(q).upper() for q in (ans_refs[0].get("questions") or []) if q]
+        dq_pairs: List[Tuple[str, str]] = []
+        for ref in ans_refs:
+            if not isinstance(ref, dict):
+                continue
+            ref_deck = str(ref.get("deck") or "").strip()
+            if ref_deck and not first_deck:
+                first_deck = ref_deck
+            for q in ref.get("questions") or []:
+                if not q:
+                    continue
+                q_up = str(q).upper()
+                if q_up not in q_nums:
+                    q_nums.append(q_up)
+                if ref_deck:
+                    dq_pairs.append((ref_deck, q_up))
+                    if not deck_code:
+                        deck_code = ref_deck
+        if not deck_code:
+            deck_code = first_deck
         if not q_nums:
             m_q = _Q_TOKEN_RE.search(str(ans_entry.get("exam_note") or ""))
             if m_q:
                 q_nums = [f"Q{m_q.group(1)}"]
         if not deck_code:
-            a_refs = anchor_word.get("exam_refs") or []
-            if a_refs and isinstance(a_refs[0], dict):
-                deck_code = str(a_refs[0].get("deck") or "").strip()
+            for a_ref in (anchor_word.get("exam_refs") or []):
+                if isinstance(a_ref, dict):
+                    ad = str(a_ref.get("deck") or "").strip()
+                    if ad:
+                        deck_code = ad
+                        break
 
         q_tag = q_nums[0] if q_nums else ""
         dedupe_key = (anchor_key, correct_opt.lower(), q_mode)
@@ -616,8 +660,12 @@ def build_real_exam_questions(
 
         # Priority distractors from same (deck, Q)
         priority_terms: List[str] = []
-        for q_item in q_nums:
-            priority_terms.extend(distractors_by_dq.get((deck_code, q_item), []))
+        if dq_pairs:
+            for d_item, q_item in dq_pairs:
+                priority_terms.extend(distractors_by_dq.get((d_item, q_item), []))
+        else:
+            for q_item in q_nums:
+                priority_terms.extend(distractors_by_dq.get((deck_code, q_item), []))
 
         prefer_single = _is_single_token(target_word)
         preferred_dist, fallback_dist = _collect_tiered_distractors(
@@ -771,17 +819,25 @@ def generate_trap_quiz_batch(
     used_word_modes: Set[Tuple[Any, str]] = set()
 
     # Include real exam questions first (up to ~30% of batch or all if count allows)
-    real_qs = build_real_exam_questions(pool, mode, r, _index=index)
+    filtered_pool = [w for w in pool if _matches_filters(w, filters)] if filters else pool
+    real_qs = build_real_exam_questions(filtered_pool, mode, r, _index=index)
+    if filters:
+        pool_by_word = index["pool_by_word"]
+        real_qs = [
+            rq for rq in real_qs
+            if _matches_filters(pool_by_word.get(str(rq.get("word") or "").strip().lower(), {}), filters)
+        ]
     r.shuffle(real_qs)
     max_real = max(1, count // 3) if real_qs else 0
     for rq in real_qs[:max_real]:
         questions.append(rq)
-        used_word_modes.add((rq.get("word_id"), rq["mode"]))
+        rq_ident = rq.get("word_id") or (rq.get("word") or "").strip().lower()
+        used_word_modes.add((rq_ident, rq["mode"]))
         if len(questions) >= count:
             return questions
 
     # Prioritize remaining candidates from pool
-    prioritized = select_trap_words(pool, filters, len(pool), now, rng=r)
+    prioritized = select_trap_words(filtered_pool, None, len(filtered_pool), now, rng=r)
     for w in prioritized:
         if len(questions) >= count:
             break
@@ -801,7 +857,7 @@ def generate_trap_quiz_batch(
             m_order = [mode]
 
         for chosen_mode in m_order:
-            key = (w.get("id"), chosen_mode)
+            key = (w.get("id") or (w.get("word") or "").strip().lower(), chosen_mode)
             if key in used_word_modes:
                 continue
             q = build_trap_question(w, chosen_mode, pool, r, _index=index)

@@ -7,7 +7,7 @@ import csv
 import zipfile
 import unicodedata
 import logging
-from typing import List, Optional
+from typing import List, Optional, Tuple
 import pypdf
 import docx
 
@@ -17,6 +17,7 @@ __all__ = [
     "normalize_unicode",
     "unhyphenate_text",
     "extract_text_from_pdf",
+    "extract_docx_text_and_tables",
     "extract_text_from_docx",
     "extract_text_from_txt",
     "extract_text_from_csv",
@@ -80,6 +81,36 @@ CONTENT_HEADER_COLUMNS = {"text", "content", "sentence", "story", "paragraph", "
 
 MAX_PDF_PAGES = 300
 MAX_DOCX_UNCOMPRESSED_SIZE = 50 * 1024 * 1024  # 50MB
+_DOCX_ZIP_CHUNK_SIZE = 64 * 1024
+
+# Linear non-backtracking heading pattern (e.g. "26 BIOME (n)", "12 LONG-TERM GOAL (n.p)")
+_NUMBERED_HEADING_PAT = r"[ \t]*\d+[ \t]+[A-Z][A-Z-]*(?:[ \t]+[A-Z-]+){0,6}[ \t]*\([a-z,. ]{1,20}\)"
+_NUMBERED_HEADING_SPLIT_RE = re.compile(rf"\n(?={_NUMBERED_HEADING_PAT})")
+_NUMBERED_HEADING_START_RE = re.compile(rf"^{_NUMBERED_HEADING_PAT}")
+
+# Strip /.../ ONLY when standalone and containing at least one true IPA phonetic symbol
+_IPA_SYMBOLS = r"əɪɒʌʊæɛθðʃʒŋˈˌːˑɔɑɜɚɹɾɫɬɮβçɧħʔʕɦɥʋɰɻʁʀɢɴɱɲɳʈɖɟɡᵻᵿʤʧ"
+_IPA_CHARS = rf"a-z{_IPA_SYMBOLS}.\-~"
+_IPA_SEGMENT_RE = re.compile(
+    rf"(?<![A-Za-z0-9])/(?=[{_IPA_CHARS}\s]{{1,60}}/)(?=[^/\n]*[{_IPA_SYMBOLS}])[{_IPA_CHARS}\s]{{1,60}}/(?![A-Za-z0-9])",
+    re.IGNORECASE,
+)
+
+
+def _header_matches(cell: str, keywords: set) -> bool:
+    """Match a CSV header cell by exact normalized label or normalized word token (no raw substring)."""
+    raw = (cell or "").strip()
+    if not raw or raw.endswith((".", "!", "?")):
+        return False
+    norm = re.sub(r"[^a-z0-9]+", " ", raw.lower()).strip()
+    if not norm:
+        return False
+    if norm in keywords:
+        return True
+    tokens = norm.split()
+    if len(tokens) > 4:
+        return False
+    return any(tok in keywords for tok in tokens)
 
 def normalize_unicode(text: str) -> str:
     """
@@ -147,10 +178,13 @@ def extract_text_from_pdf(file_bytes: bytes) -> str:
                     if page_idx >= MAX_PDF_PAGES:
                         logger.info(f"PyMuPDF: Reached max PDF page limit ({MAX_PDF_PAGES})")
                         break
+                    table_rects = []
                     try:
                         tabs = page.find_tables()
                         if tabs and tabs.tables:
                             for tab in tabs.tables:
+                                if getattr(tab, "bbox", None):
+                                    table_rects.append(pymupdf.Rect(tab.bbox))
                                 for row in tab.extract():
                                     clean_cells = [
                                         str(c).strip().replace('\n', ' ')
@@ -162,7 +196,26 @@ def extract_text_from_pdf(file_bytes: bytes) -> str:
                     except Exception as tab_err:
                         logger.debug(f"PyMuPDF page table extraction failed: {tab_err}")
                     try:
-                        t = page.get_text("text")
+                        if table_rects:
+                            non_table_lines = []
+                            page_dict = page.get_text("dict")
+                            for block in page_dict.get("blocks", []):
+                                if block.get("type") != 0:
+                                    continue
+                                for line in block.get("lines", []):
+                                    lx0, ly0, lx1, ly1 = line.get("bbox", (0, 0, 0, 0))
+                                    cx, cy = (lx0 + lx1) * 0.5, (ly0 + ly1) * 0.5
+                                    if any(
+                                        (r.x0 - 2.0) <= cx <= (r.x1 + 2.0) and (r.y0 - 2.0) <= cy <= (r.y1 + 2.0)
+                                        for r in table_rects
+                                    ):
+                                        continue
+                                    line_txt = "".join(s.get("text", "") for s in line.get("spans", [])).strip()
+                                    if line_txt:
+                                        non_table_lines.append(line_txt)
+                            t = "\n".join(non_table_lines)
+                        else:
+                            t = page.get_text("text")
                         if t and t.strip():
                             extracted_chunks.append(t.strip())
                     except Exception as text_err:
@@ -199,27 +252,49 @@ def extract_text_from_pdf(file_bytes: bytes) -> str:
     full_text = unhyphenate_text(full_text)
     return normalize_unicode(full_text)
 
-def extract_text_from_docx(file_bytes: bytes) -> str:
-    """Trích xuất văn bản từ DOCX bảo toàn thứ tự xuất hiện giữa đoạn văn và bảng biểu (kiểm tra giới hạn 50MB chống zip bomb)."""
-    if not file_bytes or len(file_bytes) < 8:
-        return ""
+def _check_docx_zip_safe(file_bytes: bytes) -> bool:
+    """Verify DOCX zip archive by streaming actual decompressed bytes against MAX_DOCX_UNCOMPRESSED_SIZE."""
     try:
         with zipfile.ZipFile(io.BytesIO(file_bytes)) as zf:
-            total_uncompressed = sum(info.file_size for info in zf.infolist())
-            if total_uncompressed > MAX_DOCX_UNCOMPRESSED_SIZE:
-                logger.warning(f"DOCX uncompressed size {total_uncompressed} exceeds limit {MAX_DOCX_UNCOMPRESSED_SIZE}")
-                return ""
+            infos = zf.infolist()
+            header_total = sum(info.file_size for info in infos)
+            if header_total > MAX_DOCX_UNCOMPRESSED_SIZE:
+                logger.warning(f"DOCX header uncompressed size {header_total} exceeds limit {MAX_DOCX_UNCOMPRESSED_SIZE}")
+                return False
+            actual_total = 0
+            for info in infos:
+                with zf.open(info, "r") as member:
+                    while True:
+                        chunk = member.read(_DOCX_ZIP_CHUNK_SIZE)
+                        if not chunk:
+                            break
+                        actual_total += len(chunk)
+                        if actual_total > MAX_DOCX_UNCOMPRESSED_SIZE:
+                            logger.warning(
+                                f"DOCX actual decompressed size {actual_total} exceeds limit {MAX_DOCX_UNCOMPRESSED_SIZE}"
+                            )
+                            return False
+        return True
     except Exception as zip_err:
         logger.error(f"Failed to inspect DOCX zip: {zip_err}", exc_info=True)
-        return ""
+        return False
+
+
+def extract_docx_text_and_tables(file_bytes: bytes) -> Tuple[str, List[List[List[str]]]]:
+    """Trích xuất đồng thời văn bản và các bảng từ DOCX trong một lần mở Document duy nhất."""
+    if not file_bytes or len(file_bytes) < 8:
+        return "", []
+    if not _check_docx_zip_safe(file_bytes):
+        return "", []
 
     try:
         doc = docx.Document(io.BytesIO(file_bytes))
     except Exception as e:
         logger.error(f"Failed to open DOCX: {e}", exc_info=True)
-        return ""
+        return "", []
 
     chunks = []
+    tables_data: List[List[List[str]]] = []
     try:
         for element in doc.element.body:
             if element.tag.endswith('p'):
@@ -228,17 +303,24 @@ def extract_text_from_docx(file_bytes: bytes) -> str:
                     chunks.append(text)
             elif element.tag.endswith('tbl'):
                 table = docx.table.Table(element, doc)
+                t_rows: List[List[str]] = []
                 for row in table.rows:
                     seen_cells = set()
                     row_cells = []
+                    raw_cells = []
                     for cell in row.cells:
                         if cell._tc not in seen_cells:
                             seen_cells.add(cell._tc)
-                            c_text = cell.text.strip().replace('\n', ' ')
+                            c_text = normalize_unicode(cell.text.strip().replace('\n', ' '))
+                            raw_cells.append(c_text)
                             if c_text:
                                 row_cells.append(c_text)
                     if row_cells:
                         chunks.append(" | ".join(row_cells))
+                    if any(raw_cells):
+                        t_rows.append(raw_cells)
+                if t_rows:
+                    tables_data.append(t_rows)
             elif element.tag.endswith('sdt'):
                 for p in element.iter():
                     if p.tag.endswith('p'):
@@ -251,12 +333,24 @@ def extract_text_from_docx(file_bytes: bytes) -> str:
             if p.text.strip():
                 chunks.append(p.text.strip())
         for table in doc.tables:
+            t_rows = []
             for row in table.rows:
-                r_text = " | ".join(c.text.strip() for c in row.cells if c.text.strip())
+                raw_cells = [normalize_unicode(c.text.strip().replace('\n', ' ')) for c in row.cells]
+                r_text = " | ".join(c for c in raw_cells if c)
                 if r_text:
                     chunks.append(r_text)
+                if any(raw_cells):
+                    t_rows.append(raw_cells)
+            if t_rows:
+                tables_data.append(t_rows)
 
-    return normalize_unicode("\n\n".join(chunks))
+    return normalize_unicode("\n\n".join(chunks)), tables_data
+
+
+def extract_text_from_docx(file_bytes: bytes) -> str:
+    """Trích xuất văn bản từ DOCX bảo toàn thứ tự xuất hiện giữa đoạn văn và bảng biểu (kiểm tra giới hạn 50MB chống zip bomb)."""
+    text, _ = extract_docx_text_and_tables(file_bytes)
+    return text
 
 def extract_text_from_txt(file_bytes: bytes) -> str:
     """Tự động nhận diện bảng mã UTF-16 BOM, UTF-8-SIG, UTF-8, UTF-16, Windows-1258, CP1252, Latin-1."""
@@ -350,11 +444,10 @@ def extract_text_from_csv(content: bytes) -> str:
         if not reader:
             return ""
 
-        # Phát hiện header row
-        first_row = [c.strip() for c in reader[0] if c]
-        first_row_lower = [c.lower() for c in first_row]
+        # Phát hiện header row (giữ nguyên các ô rỗng để bảo toàn chỉ số cột)
+        first_row_lower = [c.strip().lower() for c in reader[0]]
         has_header = any(
-            any(kw in cell for kw in HEADER_KEYWORDS)
+            _header_matches(cell, HEADER_KEYWORDS)
             for cell in first_row_lower
         )
 
@@ -365,7 +458,7 @@ def extract_text_from_csv(content: bytes) -> str:
             start_row_idx = 1
             content_cols = [
                 i for i, h in enumerate(first_row_lower)
-                if any(ckw in h for ckw in CONTENT_HEADER_COLUMNS) and not any(mkw == h for mkw in METADATA_HEADER_COLUMNS)
+                if _header_matches(h, CONTENT_HEADER_COLUMNS) and not _header_matches(h, METADATA_HEADER_COLUMNS)
             ]
             if content_cols:
                 content_col_indices = set(content_cols)
@@ -448,10 +541,10 @@ def split_into_sentences(text: str) -> List[str]:
     raw_clean = re.sub(r'https?://[^\s<>"]+|www\.[^\s<>"]+', mask_url, raw_clean)
 
     # 1. Bóc tách câu từ các khối từ vựng có đánh số (ví dụ: 26 BIOME (n) ...)
-    blocks = re.split(r'\n(?=\s*\d+\s+[A-Z\s-]{2,}\s*\([a-z,.\s]+\))', raw_clean)
+    blocks = _NUMBERED_HEADING_SPLIT_RE.split(raw_clean)
     for b in blocks:
-        b_sub = re.sub(r'^\s*\d+\s+[A-Z\s-]{2,}\s*\([a-z,.\s]+\)', '', b)
-        b_sub = re.sub(r'/[^/\n]+/', '', b_sub)
+        b_sub = _NUMBERED_HEADING_START_RE.sub('', b)
+        b_sub = _IPA_SEGMENT_RE.sub('', b_sub)
         b_sub = re.sub(r'^\s*(Synonym|Antonym|Synonyms|Antonyms)\s*:[^\n]*', '', b_sub, flags=re.MULTILINE | re.IGNORECASE)
 
         lines = [l.strip() for l in b_sub.split('\n') if l.strip()]
@@ -468,7 +561,7 @@ def split_into_sentences(text: str) -> List[str]:
                 clean_sentences.add(s_strip)
 
     # 2. Bóc tách câu từ văn bản thông thường
-    text_for_body = re.sub(r'/[a-zəɪɒʌʊæeɛθðʃʒŋˈˌːˑ.ˈˌ\-ˌɔɑɜɚɹɾɫɬɮβçɧħʔʕɦɥʋɰɻʁʀɢɴɱɲɳʈɖɟɡᵻᵿ]+/', '', raw_clean, flags=re.IGNORECASE)
+    text_for_body = _IPA_SEGMENT_RE.sub('', raw_clean)
     text_for_body = re.sub(r'^\s*(Synonym|Antonym|Synonyms|Antonyms)\s*:[^\n]*', '', text_for_body, flags=re.MULTILINE | re.IGNORECASE)
     text_for_body = re.sub(r'\([^\)]*[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ][^\)]*\)', '', text_for_body)
 

@@ -116,7 +116,7 @@ def match_label_key(label: str) -> Optional[str]:
     """Map a header or label string (case-insensitive, trailing ':' stripped) to a canonical LABELS key."""
     if not label:
         return None
-    cleaned = re.sub(r"\s+", " ", str(label).strip()).rstrip(":").strip().lower()
+    cleaned = re.sub(r"\s+", " ", str(label).replace("\ufeff", "").strip()).rstrip(":").strip().lower()
     if not cleaned:
         return None
     return _EXACT_LABEL_MAP.get(cleaned)
@@ -129,7 +129,7 @@ def parse_labeled_line(line: str) -> Tuple[Optional[str], str]:
     """
     if not line:
         return None, ""
-    stripped = line.strip()
+    stripped = line.replace("\ufeff", "").strip()
     if not stripped:
         return None, ""
     low = stripped.lower()

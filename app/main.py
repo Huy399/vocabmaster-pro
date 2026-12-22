@@ -455,31 +455,15 @@ async def upload_document(
     content = b"".join(chunks)
 
     # Offload việc bóc tách văn bản, tính toán CPU và ghi DB sang threadpool để không chặn event loop
-    def _build_import_source(raw_text_val: str) -> ImportSource:
+    def _build_import_source(
+        raw_text_val: str,
+        preextracted_tables: Optional[List[List[List[str]]]] = None,
+    ) -> ImportSource:
         src_lines = [ln for ln in (raw_text_val or "").splitlines() if ln.strip()]
-        src_tables: List[List[List[str]]] = []
+        src_tables: List[List[List[str]]] = list(preextracted_tables or [])
         src_csv_rows = None
 
-        if ext == ".docx":
-            try:
-                import docx as _docx
-                doc = _docx.Document(io.BytesIO(content))
-                for tbl in doc.tables:
-                    t_rows: List[List[str]] = []
-                    for row in tbl.rows:
-                        seen_cells = set()
-                        cells_text: List[str] = []
-                        for cell in row.cells:
-                            if cell._tc not in seen_cells:
-                                seen_cells.add(cell._tc)
-                                cells_text.append(cell.text.strip().replace("\n", " "))
-                        if any(cells_text):
-                            t_rows.append(cells_text)
-                    if t_rows:
-                        src_tables.append(t_rows)
-            except Exception as tbl_err:
-                logger.debug(f"DOCX table inspection for import adapter failed: {tbl_err}")
-        elif ext == ".csv":
+        if ext == ".csv":
             try:
                 decoded_csv = extract_text_from_txt(content)
                 if decoded_csv and decoded_csv.strip():
@@ -503,6 +487,7 @@ async def upload_document(
 
     def _sync_process_upload():
         # Kiểm tra Magic Bytes chống tải file giả mạo định dạng
+        docx_tables: List[List[List[str]]] = []
         if ext == ".pdf":
             if not content.startswith(b"%PDF-"):
                 raise HTTPException(status_code=400, detail="Tệp không phải là định dạng PDF hợp lệ (thiếu PDF header).")
@@ -516,7 +501,8 @@ async def upload_document(
         elif ext == ".docx":
             if not content.startswith(b"PK\x03\x04"):
                 raise HTTPException(status_code=400, detail="Tệp không phải là định dạng Word .docx hợp lệ (thiếu ZIP/XML header).")
-            raw_text = extract_text_from_docx(content)
+            from app.parsers import extract_docx_text_and_tables
+            raw_text, docx_tables = extract_docx_text_and_tables(content)
             file_type = "docx"
         elif ext in [".txt", ".md"]:
             raw_text = extract_text_from_txt(content)
@@ -538,7 +524,7 @@ async def upload_document(
         word_count = len(cleaned.split())
 
         # Thử nhận diện bộ nhập có cấu trúc (exam_card / table / csv / inline) trước khi rơi về engine cũ
-        import_src = _build_import_source(raw_text)
+        import_src = _build_import_source(raw_text, docx_tables)
         adapter_name, structured_entries, import_report = detect_and_parse(import_src)
         if adapter_name is not None and structured_entries:
             doc_id = save_document(filename, file_type, cleaned, word_count)

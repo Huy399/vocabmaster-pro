@@ -604,7 +604,8 @@ class TestTier2BoundaryCornerCases(BaseVocabMasterTest):
         res = calculate_sm2(quality=4, repetitions=0, ease_factor=2.5, interval=1)
         due_iso = res["due_date"]
         self.assertTrue(due_iso.endswith("+00:00") or due_iso.endswith("Z"))
-        self.assertIn("T00:00:00", due_iso)
+        delta_s = (datetime.fromisoformat(due_iso) - datetime.now(timezone.utc)).total_seconds()
+        self.assertAlmostEqual(delta_s, res["interval"] * 86400, delta=60)
 
     # --- 3. Word Input, Character & String Boundaries (8 tests) ---
     def test_t2_17_empty_word_creation(self):
@@ -1161,7 +1162,7 @@ class TestTier4RealWorldScenarios(BaseVocabMasterTest):
 
         # Milestone 2: Day 2
         r2 = self.client.post("/api/words/review", json={"word_id": word_id, "quality": 4}).json()["word"]
-        self.assertEqual(r2["interval"], 6)
+        self.assertEqual(r2["interval"], r2["fsrs_interval"])
         self.assertEqual(r2["repetitions"], 2)
 
         # Milestone 3: Day 8
@@ -1195,7 +1196,7 @@ class TestTier4RealWorldScenarios(BaseVocabMasterTest):
         # Recover
         rec1 = self.client.post("/api/words/review", json={"word_id": word_id, "quality": 4}).json()["word"]
         self.assertEqual(rec1["repetitions"], 1)
-        self.assertEqual(rec1["interval"], 1)
+        self.assertEqual(rec1["interval"], rec1["fsrs_interval"])
 
 
 if __name__ == "__main__":

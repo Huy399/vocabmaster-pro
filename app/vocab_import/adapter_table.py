@@ -1,6 +1,6 @@
 """Adapter for structured DOCX tables with mapped vocabulary headers."""
 import os
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
 from app.vocab_import.labels import (
     match_label_key,
@@ -8,7 +8,6 @@ from app.vocab_import.labels import (
     slugify_section,
     split_term_list,
 )
-from app.vocab_import.schema import normalize_entry
 
 
 def _map_headers(header_row: List[str]) -> Dict[str, int]:
@@ -20,11 +19,19 @@ def _map_headers(header_row: List[str]) -> Dict[str, int]:
     return col_map
 
 
-def _is_valid_vocab_table(table: List[List[str]]) -> bool:
+def _find_header_row(table: List[List[str]]) -> Tuple[int, Dict[str, int]]:
     if not table or len(table) < 2:
-        return False
-    col_map = _map_headers(table[0])
-    return "word" in col_map and ("meaning" in col_map or "synonyms" in col_map)
+        return -1, {}
+    max_scan = min(3, len(table) - 1)
+    for row_idx in range(max_scan):
+        col_map = _map_headers(table[row_idx])
+        if "word" in col_map and ("meaning" in col_map or "synonyms" in col_map):
+            return row_idx, col_map
+    return -1, {}
+
+
+def _is_valid_vocab_table(table: List[List[str]]) -> bool:
+    return _find_header_row(table)[0] >= 0
 
 
 class TableAdapter:
@@ -49,9 +56,9 @@ class TableAdapter:
 
         entries: List[Dict[str, Any]] = []
         for tbl in tables:
-            if not _is_valid_vocab_table(tbl):
+            hdr_idx, col_map = _find_header_row(tbl)
+            if hdr_idx < 0:
                 continue
-            col_map = _map_headers(tbl[0])
 
             def _cell(row: List[str], key: str) -> str:
                 idx = col_map.get(key)
@@ -59,7 +66,7 @@ class TableAdapter:
                     return ""
                 return str(row[idx] or "").strip()
 
-            for row in tbl[1:]:
+            for row in tbl[hdr_idx + 1:]:
                 word = _cell(row, "word")
                 if not word:
                     continue
@@ -93,8 +100,6 @@ class TableAdapter:
                         }
                     ],
                 }
-                norm = normalize_entry(raw_entry)
-                if norm is not None:
-                    entries.append(norm)
+                entries.append(raw_entry)
 
         return entries

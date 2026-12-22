@@ -122,3 +122,40 @@
   - `app/ai_client.py`: `resolve_effective_ai_config` blocks fallback to server env `CUSTOM_AI_API_KEY` when client overrides `base_url`; `call_ai_json` preserves `ValueError` message on malformed LLM JSON across self-heal and OpenAI-compat branches.
   - `app/static/app.js`: `handleGlobalKeydown` blocks all keys only inside text/form inputs and blocks only `Space`/`Enter` on buttons/`[role="button"]`/`[role="tab"]` (preserving `1`–`5`, arrow, and `A`–`D` shortcuts); `deleteWord` surfaces 401/403 admin-key toast; `applyBackgroundDOM` checks `safeBgUrl` for preset highlight.
 - **Phase 1 Gate Summary:** `python3 -m pytest -q -p no:cacheprovider -m "not slow"` -> **436 passed, 0 failed**; `node --check app/static/app.js && node --check app/static/js/ui-motion.js` -> **PASS**; Browser 375px & 1440px -> **PASS (0 console errors, 0 overflow)**; `security-auditor` -> **PASS (0 blocking)**; `code-reviewer` -> **All Required items resolved**.
+
+
+### Phase 2 — Learning Core (FSRS/SRS), NLP, Dictionary & Import
+
+1. **P2.1 — FSRS-4.5/v5 forgetting curve, same-day short-term stability & damped difficulty (`app/srs.py`)**: **Đã sửa**
+   - **Files:** `app/srs.py`
+   - **Details:** Decoupled forgetting curve (`FSRS_DECAY = -0.5`, `FSRS_FACTOR = 19/81`) completely from `w[8]` (`w[8]` used solely in `exp(w[8])` inside recall stability); updated `next_interval` inverse formula so `R(S, S) = 0.9` and `next_interval(S, 0.9) ≈ S`; added 19-weight FSRS-5 short-term stability (`w[17]`, `w[18]`, with 17-weight padding compatibility) for same-day reviews (`elapsed_days < 1.0`); added linear damping `(10 - D) / 9` and mean reversion toward `D0(EASY)` in `next_difficulty`; cited FSRS-4.5/v5 specification in docstrings.
+   - **Tests:** `test_hardening_phase2_srs.py` (41 tests).
+2. **P2.2 — FSRS sole scheduler, timestamp `due_date` & SM-2 wrong-answer EF cap (`app/database.py`, `app/srs.py`)**: **Đã sửa**
+   - **Files:** `app/database.py`, `app/srs.py`, `test_e2e_vocabmaster.py` *(Rule 4 updates documented below)*
+   - **Details:** `update_srs_review` stores `fsrs_result.interval` and `fsrs_result.due_date` as sole scheduler while retaining SM-2 columns (`ease_factor`, `repetitions`, `status`); preserved exact timestamp `due_date = now + timedelta(days=interval)` without `00:00:00` UTC truncation; capped SM-2 `ease_factor` decrease on wrong answers (`quality < 3`) to at most `-0.2` (floor `1.3`).
+   - **Rule 4 test updates in `test_e2e_vocabmaster.py`:** L607 (`test_t2_16_due_date_utc_midnight_normalization`, replaced `T00:00:00` truncation check with `now + interval` offset check), L1164 (`test_t4_05`, replaced hardcoded SM-2 `interval == 6` with `fsrs_interval`), L1198 (`test_t4_06`, replaced hardcoded SM-2 `interval == 1` with `fsrs_interval`).
+   - **Tests:** `test_hardening_phase2_srs.py`, `test_e2e_vocabmaster.py`, `test_security_redteam.py::test_ast_audit_parameterization_compliance`.
+3. **P2.3 — Offline full dictionary morphology, BOM, cycle limit, batched `IN (...)` & startup FTS check (`app/offline_full_dict.py`, `import_wiktionary_100k.py`)**: **Đã sửa**
+   - **Files:** `app/offline_full_dict.py`, `import_wiktionary_100k.py`
+   - **Details:** Restricted suffix POS heuristic strictly to `pos == "vocabulary"`; unified `-er/-est` handling between `lookup_full_dict` and `lookup_full_dict_bulk`; added `c[:-1]` for `-ves` words; prioritized `-ying -> -ie` before `-ing -> -e`; removed hyphen component split fallback; added `visited` set & max recursion depth `2` in `_clean_definition`; stripped `\ufeff` BOM from `row[0]`; batched candidate lookups into one parameterized `WHERE word COLLATE NOCASE IN (?, ...)` query; turned startup `ensure_fts_index` into a read-only row-count warning check and moved FTS rebuild to the end of `import_wiktionary_100k.py`.
+   - **Tests:** `test_hardening_phase2_nlp.py`, `test_dict_208k_brutal.py`.
+4. **P2.4 — `vocab_engine.py` exact POS matching, `normalize_pos`, duplicate dict keys AST guard, lexical fixes & article helper**: **Đã sửa**
+   - **Files:** `app/vocab_engine.py`, `app/offline_full_dict.py`
+   - **Details:** Replaced `"verb" in pos` and substring POS checks with exact normalized POS comparisons; updated `normalize_pos` to return `""` on empty/unrecognized input and map `phr.v` -> `"phrasal verb"` across all callers; removed all 19 duplicate static dict keys (`PRIMARY_POS_LOOKUP`: 5, `THESAURUS_CONTEXT_TRANSLATIONS`: 14) and added AST duplicate-key test; fixed `'slapdash'` (`'ẩu tả'`), `'verb'` POS (`"noun"`), and `'self-confidence'` example sentence; isolated `THESAURUS_CONTEXT_TRANSLATIONS` to thesaurus only; switched `get_clean_example_sentence` to whole-word `\b...\b` matching; added `indefinite_article` (`a`/`an`) helper.
+   - **Tests:** `test_hardening_phase2_nlp.py` (incl. `ast.parse` duplicate-key test), `test_lexical_benchmark.py`, `test_edge_stress.py`.
+5. **P2.5 — `exam_quiz.py` & JS `phr.v` cloze parity, pre-filter real questions, `ans_refs`, trap fallback, bucket dedupe & `used_word_modes`**: **Đã sửa**
+   - **Files:** `app/exam_quiz.py`, `app/static/app.js`
+   - **Details:** Skipped object placeholders (`sb`, `sth`, `something`, `someone`, `somebody`, `oneself`, `sb/sth`, `sth/sb`) in `phr.v` cloze across Python `pick_cloze_token` and JS `pickClozeToken`; applied filters before `build_real_exam_questions`; iterated all `ans_refs`; fell back to `trap_index = -1` when trap fails length ratio; deduplicated distractor buckets; keyed `used_word_modes` on `id or word`.
+   - **Tests:** `test_hardening_phase2_import.py` (incl. Python<->Node `pickClozeToken` parity test), `test_exam_quiz.py`, `test_exam_api.py`.
+6. **P2.6 — `vocab_import/` single normalization, `InlineAdapter`, `ExamCardAdapter`, Latin loanwords, 3-row table header & BOM**: **Đã sửa**
+   - **Files:** `app/vocab_import/labels.py`, `app/vocab_import/schema.py`, `app/vocab_import/adapter_exam_card.py`, `app/vocab_import/adapter_inline.py`, `app/vocab_import/adapter_table.py`, `app/vocab_import/adapter_csv.py`
+   - **Details:** Normalized entries once in `detect_and_parse`; prioritized `INLINE_RE` with explicit POS/IPA over `parse_labeled_line`; captured multi-word anchors in `ROLE_RE`/`ROLE_VI_RE`, reset section on `DECK_RE`, and preserved 3-digit `50x` deck codes in `also_in`; allowed Latin loanwords (`café`, `naïve`, `résumé`, `façade`) while blocking Vietnamese diacritics; searched first 3 table rows for header; stripped `\ufeff` BOM in `match_label_key`.
+   - **Tests:** `test_hardening_phase2_import.py`, `test_exam_parser.py`, `test_import_adapters.py`.
+7. **P2.7 — `parsers.py` CSV empty header cells/token match, PDF table dedupe, ReDoS/IPA regex & single-pass streamed DOCX**: **Đã sửa**
+   - **Files:** `app/parsers.py`, `app/main.py`
+   - **Details:** Preserved empty CSV header cells and matched headers by exact token; excluded PyMuPDF table bounding boxes from page text extraction; replaced backtracking chapter-heading regex with linear non-ReDoS regex and stripped `/.../` only when IPA symbols are present; enforced DOCX zip-bomb cap on actual streamed decompressed bytes and parsed DOCX once in `upload_document`.
+   - **Tests:** `test_hardening_phase2_import.py` (19 tests incl. <50ms ReDoS timing, spoofed-header zip bomb, PDF table dedupe, single-open DOCX).
+- **Phase 2 Gate Summary:** `python3 -m pytest -q -p no:cacheprovider -m "not slow"` -> **514 passed, 0 failed (62.84s)**; `node --check app/static/app.js && node --check app/static/js/ui-motion.js` -> **PASS**; `code-reviewer` -> **APPROVE (0 Critical, 0 Required)**.
+
+### Phase 3 — Performance, Mobile/A11y UI & Render Deployment
+- *(In progress via `/swarm` workers `backend`, `frontend`, and `deploy-ops`)*

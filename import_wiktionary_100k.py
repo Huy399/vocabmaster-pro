@@ -111,6 +111,22 @@ def extract_entry(d: dict):
     return vn_pos, en_pos, primary_meaning, glosses, ipa, example_text, bool(vi_trans)
 
 
+def rebuild_fts_index(conn: sqlite3.Connection) -> int:
+    """Create/rebuild external-content FTS5 index `av_fts` and `va` lookup index."""
+    conn.execute(
+        "CREATE VIRTUAL TABLE IF NOT EXISTS av_fts "
+        "USING fts5(word, description, content='av', content_rowid='id', tokenize='unicode61')"
+    )
+    conn.execute("INSERT INTO av_fts(av_fts) VALUES('rebuild')")
+    has_va = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='va'"
+    ).fetchone()
+    if has_va:
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_va_word_lower ON va(word COLLATE NOCASE)")
+    conn.commit()
+    return conn.execute("SELECT COUNT(*) FROM av_fts_docsize").fetchone()[0]
+
+
 def main():
     t0 = time.time()
     conn = sqlite3.connect(DB_PATH)
@@ -197,6 +213,8 @@ def main():
         conn.commit()
         batch.clear()
 
+    fts_count = rebuild_fts_index(conn)
+
     journal_mode = cur.execute("PRAGMA journal_mode").fetchone()[0]
     if str(journal_mode).lower() == "wal":
         cur.execute("PRAGMA wal_checkpoint(TRUNCATE)")
@@ -207,7 +225,7 @@ def main():
     elapsed = time.time() - t0
     print(
         f"Done in {elapsed:.1f}s | initial={initial_count} | inserted={inserted} "
-        f"(with_vi={with_vi}, en_gloss_only={inserted - with_vi}) | total={total_count}"
+        f"(with_vi={with_vi}, en_gloss_only={inserted - with_vi}) | total={total_count} | fts={fts_count}"
     )
 
 

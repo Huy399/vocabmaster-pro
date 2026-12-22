@@ -18,8 +18,14 @@ DECK_RE = re.compile(r"MÃ ĐỀ\s*(\d{3})")
 SECTION_RE = re.compile(r"^\s*(\d)\.(\d)\.\s*(.*)$")
 Q_RE = re.compile(r"\bQ(\d{1,2})\b")
 META_RE = re.compile(r"distractor|correct (?:synonym|antonym) option|đáp án", re.I)
-ROLE_RE = re.compile(r"correct (synonym|antonym) option [A-D] for ([\w-]+) in (Q\d+)", re.I)
-ROLE_VI_RE = re.compile(r"đáp án (đồng|trái) nghĩa.*?với ([\w-]+) trong (Q\d+)", re.I)
+ROLE_RE = re.compile(
+    r"correct (synonym|antonym) option [A-D] for [\"'“]?([\w'\-]+(?:\s+[\w'\-]+)*?)[\"'”]?\s+in\s+(Q\d+)",
+    re.I,
+)
+ROLE_VI_RE = re.compile(
+    r"đáp án (đồng|trái) nghĩa.*?với\s+[\"'“]?([\w'\-]+(?:\s+[\w'\-]+)*?)[\"'”]?\s+trong\s+(Q\d+)",
+    re.I,
+)
 ALSO_DE_RE = re.compile(r"Đề\s*0?(\d+)", re.I)
 ALSO_SPLIT_RE = re.compile(r"\|\s*Cũng gặp ở:\s*", re.I)
 LOC_PREFIX_RE = re.compile(r"^Vị trí:\s*", re.I)
@@ -113,14 +119,14 @@ def _parse_location_and_context(line: str) -> Dict[str, Any]:
             if m_en:
                 kind = m_en.group(1).lower()
                 exam_role = "answer_syn" if kind == "synonym" else "answer_ant"
-                exam_anchor = m_en.group(2).lower()
+                exam_anchor = re.sub(r"\s+", " ", m_en.group(2).strip()).lower()
                 q_tok = m_en.group(3).upper()
                 if q_tok not in questions:
                     questions.append(q_tok)
             elif m_vi:
                 kind = m_vi.group(1).lower()
                 exam_role = "answer_syn" if kind == "đồng" else "answer_ant"
-                exam_anchor = m_vi.group(2).lower()
+                exam_anchor = re.sub(r"\s+", " ", m_vi.group(2).strip()).lower()
                 q_tok = m_vi.group(3).upper()
                 if q_tok not in questions:
                     questions.append(q_tok)
@@ -141,8 +147,8 @@ def _parse_location_and_context(line: str) -> Dict[str, Any]:
     }
 
 
-def parse_exam_vocab(lines: List[str], default_deck: str = "exam") -> List[Dict[str, Any]]:
-    """Parse vertical exam-card lines into canonical normalized vocabulary entries."""
+def parse_exam_vocab(lines: List[str], default_deck: str = "exam", *, normalize: bool = True) -> List[Dict[str, Any]]:
+    """Parse vertical exam-card lines into canonical (or raw when normalize=False) vocabulary entries."""
     current_deck = ""
     current_deck_label = ""
     current_section = ""
@@ -168,6 +174,8 @@ def parse_exam_vocab(lines: List[str], default_deck: str = "exam") -> List[Dict[
             code = m_deck.group(1)
             current_deck = code
             current_deck_label = f"Mã đề {code}"
+            current_section = ""
+            current_section_label = ""
             continue
 
         m_sec = SECTION_RE.match(line)
@@ -184,7 +192,7 @@ def parse_exam_vocab(lines: List[str], default_deck: str = "exam") -> List[Dict[
             word = m_head.group(2).strip()
             ipa = m_head.group(3).strip()
             pos_raw = m_head.group(4).strip()
-            pos = POS_MAP.get(pos_raw, normalize_pos(pos_raw))
+            pos = POS_MAP.get(pos_raw.lower(), normalize_pos(pos_raw))
             deck_slug = current_deck or slugify_deck(default_deck)
             deck_lbl = current_deck_label or deck_slug
             current = {
@@ -246,7 +254,9 @@ def parse_exam_vocab(lines: List[str], default_deck: str = "exam") -> List[Dict[
         also_slugs: List[str] = []
         for num in item.pop("_also_nums", []):
             n_int = int(num)
-            if all_50x and 0 <= n_int <= 9:
+            if re.match(r"^50\d$", num):
+                also_slugs.append(num)
+            elif all_50x and 0 <= n_int <= 9:
                 also_slugs.append(f"50{n_int}")
             else:
                 also_slugs.append(slugify_deck(f"de-{n_int:02d}"))
@@ -267,9 +277,12 @@ def parse_exam_vocab(lines: List[str], default_deck: str = "exam") -> List[Dict[
         if w_low not in BUILTIN_VOCAB_DB and not item.get("cefr_level"):
             item["cefr_level"] = "B2"
 
-        norm = normalize_entry(item, default_cefr="B2")
-        if norm is not None:
-            normalized.append(norm)
+        if normalize:
+            norm = normalize_entry(item, default_cefr="B2")
+            if norm is not None:
+                normalized.append(norm)
+        else:
+            normalized.append(item)
 
     return normalized
 
@@ -288,7 +301,7 @@ class ExamCardAdapter:
     def parse(self, src: Any) -> List[Dict[str, Any]]:
         lines = getattr(src, "lines", None) or []
         stem = os.path.splitext(getattr(src, "filename", "") or "exam")[0]
-        return parse_exam_vocab(lines, default_deck=stem or "exam")
+        return parse_exam_vocab(lines, default_deck=stem or "exam", normalize=False)
 
 
 __all__ = [

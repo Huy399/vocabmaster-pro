@@ -189,10 +189,12 @@ def is_valid_vocab_word(w: str) -> bool:
     return True
 
 def normalize_pos(raw_pos: str) -> str:
-    """Chuẩn hóa chuỗi từ loại về danh xưng chuẩn."""
+    """Chuẩn hóa chuỗi từ loại về danh xưng chuẩn; trả về '' nếu rỗng hoặc không nhận diện được."""
     p = (raw_pos or "").lower().strip().rstrip('.,;')
     if not p or p in {"vocabulary", "word", "vocab"}:
-        return "noun"
+        return ""
+    if p in {"phr.v", "phr v", "phrasal verb", "phrasal_verb", "phrv"} or "phrasal verb" in p or re.match(r'^phr\.?\s*v\b', p):
+        return "phrasal verb"
     if "phrase" in p or "idiom" in p or "collocation" in p:
         return "phrase"
     if p in {"adj", "adjective"} or p.startswith("adj"):
@@ -211,7 +213,7 @@ def normalize_pos(raw_pos: str) -> str:
         return "pronoun"
     if "interj" in p:
         return "interjection"
-    return "noun"
+    return ""
 
 # Bảng ánh xạ Từ loại Trọng tâm cho các từ đa nghĩa đơn âm tiết hoặc từ gốc học thuật
 PRIMARY_POS_LOOKUP = {
@@ -236,7 +238,7 @@ PRIMARY_POS_LOOKUP = {
     "poor": "adjective", "sharp": "adjective", "dull": "adjective", "ancient": "adjective",
     "modern": "adjective", "innovate": "verb", "accommodate": "verb", "promote": "verb",
     "demote": "verb", "cold": "adjective", "hot": "adjective", "happy": "adjective", "sad": "adjective",
-    "noun": "noun", "verb": "verb", "adjective": "noun", "adverb": "noun",
+    "noun": "noun", "verb": "noun", "adjective": "noun", "adverb": "noun",
     "pronoun": "noun", "preposition": "noun", "conjunction": "noun",
     "interjection": "noun", "phrase": "noun", "clause": "noun", "sentence": "noun",
     "subject": "noun", "predicate": "noun", "tense": "noun",
@@ -245,9 +247,9 @@ PRIMARY_POS_LOOKUP = {
     "terminology": "noun", "surname": "noun", "substantive": "noun", "designation": "noun",
     "doctor": "noun", "refuse": "verb", "tool": "noun", "cause": "verb",
     "expand": "verb", "contract": "verb", "prevent": "verb", "inhibit": "verb", "hinder": "verb",
-    "bank": "noun", "light": "adjective", "sound": "adjective", "lead": "verb", "fair": "adjective",
+    "bank": "noun",
     "spring": "verb", "bar": "verb", "match": "verb", "plant": "noun", "ring": "noun",
-    "train": "verb", "book": "verb", "fall": "verb", "wave": "noun", "check": "verb",
+    "train": "verb", "book": "verb", "wave": "noun", "check": "verb",
     "board": "noun", "court": "noun", "date": "noun", "draw": "verb", "drop": "verb",
     "even": "adjective", "file": "noun", "fire": "verb", "fly": "verb", "force": "verb",
     "key": "adjective", "kind": "adjective", "land": "verb", "last": "verb", "leave": "verb",
@@ -263,10 +265,10 @@ def get_word_primary_pos(word: str) -> str:
     if " " in w:
         return "phrase"
     if w in PRIMARY_POS_LOOKUP:
-        return normalize_pos(PRIMARY_POS_LOOKUP[w])
+        return normalize_pos(PRIMARY_POS_LOOKUP[w]) or "noun"
     if 'BUILTIN_VOCAB_DB' in globals() and w in BUILTIN_VOCAB_DB and BUILTIN_VOCAB_DB[w].get("pos"):
-        return normalize_pos(BUILTIN_VOCAB_DB[w]["pos"])
-    return normalize_pos(infer_pos(w))
+        return normalize_pos(BUILTIN_VOCAB_DB[w]["pos"]) or "noun"
+    return normalize_pos(infer_pos(w)) or "noun"
 
 def extract_primary_pos_from_defs(defs: List[str]) -> Optional[str]:
     """Trích xuất từ loại ưu tiên (primary POS) từ định nghĩa Datamuse (defs[0].split('\t')[0])."""
@@ -282,9 +284,9 @@ def is_strict_pos_compatible(target_pos: str, candidate_defs: List[str], candida
     Khớp defs[0].split('\t')[0] với target POS để loại bỏ hoàn toàn cross-POS contamination
     (ví dụ: doctor danh từ nhận động từ mend/repair/fix; refuse động từ nhận danh từ garbage).
     """
-    if not target_pos or target_pos == "vocabulary":
-        return True
     norm_target = normalize_pos(target_pos)
+    if not norm_target:
+        return True
     primary_pos = extract_primary_pos_from_defs(candidate_defs)
     if primary_pos:
         return primary_pos == norm_target
@@ -299,16 +301,11 @@ def is_strict_pos_compatible(target_pos: str, candidate_defs: List[str], candida
 def is_pos_compatible(target_pos: str, item_tags: List[str]) -> bool:
     """Kiểm tra xem nhãn từ loại từ Datamuse có tương thích với từ loại mục tiêu không.
     Thận trọng hơn: từ thiếu POS tag sẽ bị từ chối thay vì chấp nhận mặc định."""
-    if not target_pos or target_pos == "vocabulary":
-        return True
-    t = target_pos.lower()
-    pos_key = "adv" if ("adv" in t) else ("adj" if ("adj" in t) else ("v" if ("v" in t or "verb" in t) else ("n" if ("n" in t or "noun" in t) else None)))
+    norm_target = normalize_pos(target_pos)
+    pos_key = {"adverb": "adv", "adjective": "adj", "verb": "v", "noun": "n"}.get(norm_target)
     if not pos_key:
         return True
-    candidate_pos = set()
-    for tag in item_tags:
-        if tag in {"adj", "v", "n", "adv"}:
-            candidate_pos.add(tag)
+    candidate_pos = {tag for tag in item_tags if tag in {"adj", "v", "n", "adv"}}
     if not candidate_pos:
         return False  # Thận trọng: từ thiếu POS tag → từ chối
     return pos_key in candidate_pos
@@ -321,7 +318,7 @@ def infer_pos(word: str) -> str:
     if w in PRIMARY_POS_LOOKUP:
         return PRIMARY_POS_LOOKUP[w]
     if 'BUILTIN_VOCAB_DB' in globals() and w in BUILTIN_VOCAB_DB and BUILTIN_VOCAB_DB[w].get("pos"):
-        return normalize_pos(BUILTIN_VOCAB_DB[w]["pos"])
+        return normalize_pos(BUILTIN_VOCAB_DB[w]["pos"]) or "noun"
     if w.endswith("ly"):
         return "adverb"
     if any(w.endswith(suf) for suf in ["tion", "sion", "ment", "ness", "ity", "ance", "ence", "ism", "ist"]):
@@ -335,7 +332,7 @@ def infer_pos(word: str) -> str:
 # Kho từ vựng cốt lõi ban đầu (B1-C2)
 BUILTIN_VOCAB_DB: Dict[str, Dict[str, Any]] = {
     "noun": {"ipa": "/naʊn/", "pos": "noun", "vi": "danh từ", "level": "A1"},
-    "verb": {"ipa": "/vɜːb/", "pos": "verb", "vi": "động từ", "level": "A1"},
+    "verb": {"ipa": "/vɜːb/", "pos": "noun", "vi": "động từ", "level": "A1"},
     "adjective": {"ipa": "/ˈædʒ.ek.tɪv/", "pos": "noun", "vi": "tính từ", "level": "A1"},
     "adverb": {"ipa": "/ˈæd.vɜːb/", "pos": "noun", "vi": "trạng từ, phó từ", "level": "A1"},
     "pronoun": {"ipa": "/ˈprəʊ.naʊn/", "pos": "noun", "vi": "đại từ", "level": "A2"},
@@ -520,11 +517,6 @@ def translate_single_word_robust(word: str) -> Optional[str]:
     if not wl:
         return None
     wl_base = re.sub(r'^(?:to\s+|the\s+|a\s+|an\s+)', '', wl).strip()
-    if 'THESAURUS_CONTEXT_TRANSLATIONS' in globals():
-        if wl in THESAURUS_CONTEXT_TRANSLATIONS:
-            return THESAURUS_CONTEXT_TRANSLATIONS[wl]
-        if wl_base in THESAURUS_CONTEXT_TRANSLATIONS:
-            return THESAURUS_CONTEXT_TRANSLATIONS[wl_base]
     if 'BUILTIN_VOCAB_DB' in globals():
         if wl in BUILTIN_VOCAB_DB and BUILTIN_VOCAB_DB[wl].get("vi"):
             return BUILTIN_VOCAB_DB[wl]["vi"]
@@ -595,13 +587,7 @@ def translate_chunk_gtx(chunk: List[str]) -> Dict[str, str]:
     for w in list(missing):
         wl = w.lower().strip()
         wl_base = re.sub(r'^(?:to\s+|the\s+|a\s+|an\s+)', '', wl).strip()
-        if 'THESAURUS_CONTEXT_TRANSLATIONS' in globals() and wl in THESAURUS_CONTEXT_TRANSLATIONS:
-            results[w] = THESAURUS_CONTEXT_TRANSLATIONS[wl]
-            missing.remove(w)
-        elif 'THESAURUS_CONTEXT_TRANSLATIONS' in globals() and wl_base in THESAURUS_CONTEXT_TRANSLATIONS:
-            results[w] = THESAURUS_CONTEXT_TRANSLATIONS[wl_base]
-            missing.remove(w)
-        elif wl in BUILTIN_VOCAB_DB and BUILTIN_VOCAB_DB[wl].get("vi"):
+        if wl in BUILTIN_VOCAB_DB and BUILTIN_VOCAB_DB[wl].get("vi"):
             results[w] = BUILTIN_VOCAB_DB[wl]["vi"]
             missing.remove(w)
         elif wl_base in BUILTIN_VOCAB_DB and BUILTIN_VOCAB_DB[wl_base].get("vi"):
@@ -960,43 +946,65 @@ CURATED_SENTENCES = {
     "detailed examination": "The specialist conducted a detailed examination of the patient's medical history."
 }
 
+_SILENT_H_RE = re.compile(r"^(?:hours?|hourly|honest\w*|honou?r\w*|heir\w*)\b", re.IGNORECASE)
+_CONSONANT_ONSET_VOWEL_RE = re.compile(
+    r"^(?:univers\w*|uniform\w*|unique\w*|unit(?:s|ed|y|ing|arian)?|unify\w*|union\w*|"
+    r"useful\w*|useless\w*|user\w*|usual\w*|utensil\w*|utilit\w*|utopi\w*|"
+    r"eu(?:rope\w*|ro\w*|log\w*|phem\w*|phor\w*)|one(?:\b|-)|once\b)",
+    re.IGNORECASE,
+)
+
+
+def indefinite_article(word: str) -> str:
+    """Trả về mạo từ bất định 'a' hoặc 'an' theo phát âm chuẩn tiếng Anh."""
+    w = re.sub(r"^[^a-zA-Z]+", "", (word or "").strip())
+    if not w:
+        return "a"
+    if _SILENT_H_RE.match(w):
+        return "an"
+    if _CONSONANT_ONSET_VOWEL_RE.match(w):
+        return "a"
+    return "an" if w[0].lower() in "aeiou" else "a"
+
+
 def synthesize_clean_sentence(word: str, pos: str = "noun", meaning_vi: str = "") -> str:
     """Tạo câu ví dụ tiếng Anh tự nhiên, chuẩn ngữ pháp minh họa cho từ vựng."""
-    pos = normalize_pos(pos)
+    pos = normalize_pos(pos) or "noun"
     w = word.strip()
     if not w:
         return ""
         
     w_lower = w.lower()
-    if "adv" in pos or pos == "adverb":
+    if pos == "adverb":
         templates = [
             f"She approached the task {w_lower} to ensure the highest quality.",
             f"The team worked {w_lower} to achieve the project goals.",
             f"Researchers {w_lower} analyzed the collected data to verify the findings.",
             f"The system operated {w_lower} even under demanding conditions."
         ]
-    elif "adj" in pos:
+    elif pos == "adjective":
+        art = indefinite_article(w_lower)
         templates = [
-            f"The committee adopted a {w_lower} approach to resolve the matter.",
-            f"This new method provides a {w_lower} alternative to traditional techniques.",
+            f"The committee adopted {art} {w_lower} approach to resolve the matter.",
+            f"This new method provides {art} {w_lower} alternative to traditional techniques.",
             f"Experts recommend taking {w_lower} measures to ensure long-term stability.",
             f"The report highlighted several {w_lower} factors influencing results."
         ]
-    elif "verb" in pos and "adverb" not in pos:
+    elif pos == "verb":
         templates = [
             f"It is essential to {w_lower} effectively in order to achieve the best outcome.",
             f"Scientists and researchers work continuously to {w_lower} innovative solutions.",
             f"The team made every effort to {w_lower} according to the project schedule.",
             f"We must learn how to {w_lower} when facing complex situations."
         ]
-    elif "phrase" in pos:
+    elif pos in ("phrase", "phrasal verb"):
         if w_lower.startswith(("by ", "in ", "on ", "at ", "with ", "for ", "to ")):
             templates = [
                 f"You should memorize the core principles {w_lower} for the examination.",
                 f"The teacher asked students to practice the lesson {w_lower}.",
                 f"He was able to complete the entire exercise {w_lower} without assistance."
             ]
-        elif w_lower.startswith(("be ", "is ", "feel ", "get ", "seem ")) or "adj" in pos:
+        elif w_lower.startswith(("be ", "is ", "feel ", "get ", "seem ")):
             templates = [
                 f"She proved to be remarkably {w_lower} during the challenging task.",
                 f"It is common to feel {w_lower} when placed under intense pressure.",
@@ -1051,12 +1059,15 @@ def get_clean_example_sentence(word: str, context_map: dict, pos: str = "noun", 
         if not re.search(r'/[^/\n]{2,}/', s) and not re.search(r'\b(Synonym|Antonym)\b', s, re.IGNORECASE) and ':' not in s:
             return s.strip()
             
-    wl = word.lower()
+    wl = word.strip().lower()
     if wl in CURATED_SENTENCES:
         return CURATED_SENTENCES[wl]
-    for key, sent in CURATED_SENTENCES.items():
-        if key in wl or wl in key:
-            return sent
+    if wl:
+        wl_pat = re.compile(r'\b' + re.escape(wl) + r'\b', re.IGNORECASE)
+        for key, sent in CURATED_SENTENCES.items():
+            key_pat = re.compile(r'\b' + re.escape(key) + r'\b', re.IGNORECASE)
+            if (key_pat.search(wl) or wl_pat.search(key)) and wl_pat.search(sent):
+                return sent
         
     return synthesize_clean_sentence(word, pos, meaning_vi)
 
@@ -1070,7 +1081,7 @@ def get_prepared_distractor_pool() -> Dict[str, List[str]]:
 
     pool_by_pos: Dict[str, List[str]] = {}
     for c in BUILTIN_VOCAB_DB.values():
-        pos = normalize_pos(c.get("pos") or "")
+        pos = normalize_pos(c.get("pos") or "") or "noun"
         raw_m = (c.get("meaning_vi") or c.get("vi") or "").strip()
         m = clean_vietnamese_text(raw_m)
         if not m or not m[0].isalpha() or m.startswith("("):
@@ -1096,7 +1107,7 @@ def get_prepared_distractor_pool() -> Dict[str, List[str]]:
 def generate_smart_distractors(item: Dict[str, Any], pool: Optional[Any] = None, count: int = 3) -> List[str]:
     """Sinh các phương án gây nhiễu cùng loại từ siêu tốc O(1) chuẩn ngữ nghĩa tiếng Việt."""
     target_meaning = clean_vietnamese_text(item.get("meaning_vi") or "").strip()
-    target_pos = normalize_pos(item.get("pos") or "")
+    target_pos = normalize_pos(item.get("pos") or "") or "noun"
     target_word = (item.get("word") or "").strip().lower()
 
     # Tách toàn bộ các tiểu phân nghĩa theo mọi dấu phân cách phổ biến: , ; / -
@@ -1283,7 +1294,7 @@ def extract_structured_vocab_entries(text: str, max_words: Optional[int] = 0) ->
             continue
         seen.add(wl)
 
-        pos_norm = normalize_pos(pos_raw) if pos_raw else infer_pos(w_clean)
+        pos_norm = (normalize_pos(pos_raw) if pos_raw else "") or infer_pos(w_clean)
 
         # Lấy IPA: ưu tiên IPA trong file -> tra kho offline -> fallback /{w}/
         ipa = ipa_raw.strip() if ipa_raw else ""
@@ -1433,7 +1444,7 @@ def extract_prose_vocab_entries(text: str, max_words: Optional[int] = 0) -> List
         entry = dict_108k_map.get(word) or dict_108k_map.get(word.lower())
         m = (entry.get("meaning_vi") or "").strip() if entry else ""
         if entry and m and m.lower() != word.lower():
-            pos = normalize_pos(entry.get("pos") or infer_pos(word))
+            pos = normalize_pos(entry.get("pos") or "") or infer_pos(word)
             ipa = entry.get("ipa") or f"/{word}/"
             level = "B1" if len(word) <= 5 else ("B2" if len(word) <= 8 else "C1")
             words_data[word] = {
@@ -2839,7 +2850,6 @@ _REVERSE_SYNONYM_INDEX, _REVERSE_ANTONYM_INDEX = _build_reverse_thesaurus_indice
 # Nghĩa tiếng Việt chuẩn xác theo ngữ cảnh từ điển đa chiều (tránh dịch literal thô thiển)
 THESAURUS_CONTEXT_TRANSLATIONS = {
     'dash': 'lao tới, phóng nhanh, chạy vụt',
-    'race': 'chạy đua, phóng nhanh, thi tài tốc độ',
     'mitigate': 'giảm nhẹ, làm dịu bớt',
     'alleviate': 'làm nhẹ bớt, làm giảm bớt',
     'palliate': 'làm dịu, xoa dịu',
@@ -2851,19 +2861,14 @@ THESAURUS_CONTEXT_TRANSLATIONS = {
     'elucidate': 'giải thích rõ ràng, làm sáng tỏ',
     'procrastinate': 'trì hoãn, chần chừ',
     'dilly-dally': 'lần lữa, chần chừ',
-    'expedite': 'xúc tiến, đẩy nhanh tiến độ',
     'reverberate': 'dội lại, vang vọng, chấn động',
-    'cacophony': 'âm thanh chói tai, tạp âm hỗn loạn',
     'dissonance': 'sự bất hòa, nghịch tai',
     'euphony': 'âm điệu êm ái, thanh điệu du dương',
-    'plethora': 'sự dư thừa, trạng thái quá nhiều',
     'profusion': 'sự dồi dào, sự vô số',
     'superfluity': 'sự thừa thãi, phần thừa',
     'dearth': 'sự khan hiếm, sự thiếu thốn',
     'paucity': 'số lượng ít ỏi, sự khan hiếm',
-    'anachronism': 'sự lỗi thời, sự sai niên đại',
     'incongruity': 'sự không phù hợp, sự lạc điệu',
-    'paradigm': 'mô hình, khuôn mẫu chuẩn mực',
     'archetype': 'nguyên mẫu, hình mẫu ban đầu',
     'exemplar': 'tấm gương mẫu mực, kiểu mẫu',
     'aberration': 'sự sai lệch, sự khác thường',
@@ -2872,16 +2877,11 @@ THESAURUS_CONTEXT_TRANSLATIONS = {
     'fawner': 'kẻ khúm núm, kẻ ton hót',
     'bootlicker': 'kẻ bợ đít, kẻ luồn cúi',
     'detractor': 'người gièm pha, người chê bai',
-    'ubiquitous': 'có mặt khắp nơi, phổ biến ở mọi nơi',
     'omnipresent': 'có mặt ở khắp nơi',
     'pervasive': 'lan tỏa khắp nơi, thâm nhập',
-    'ephemeral': 'phù du, sớm nở tối tàn, ngắn ngủi',
     'transient': 'thoáng qua, nhất thời',
     'fugacious': 'mau tàn, chóng qua',
     'evanescent': 'dễ tan biến, phù du',
-    'quixotic': 'hão huyền, viển vông, nghĩa hiệp thái quá',
-    'pragmatic': 'thực dụng, thực tế',
-    'surreptitious': 'lén lút, vụng trộm, bí mật',
     'clandestine': 'bí mật, giấu giếm',
     'furtive': 'lén lút, thậm thụt',
     'covert': 'che đậy, ngấm ngầm',
@@ -2897,8 +2897,6 @@ THESAURUS_CONTEXT_TRANSLATIONS = {
     'vindicate': 'minh oan, chứng minh đúng đắn',
     'acquit': 'tuyên án trắng án, xử vô tội',
     'serendipitous': 'tình cờ may mắn, ngẫu nhiên gặp may',
-    'serendipity': 'sự may mắn bất ngờ, cơ duyên tình cờ',
-    'dichotomy': 'sự phân đôi, phép lưỡng phân, sự chia tách',
     'zenith': 'đỉnh cao, cực điểm, điểm cao nhất',
     'nadir': 'điểm thấp nhất, vực sâu, đáy cực điểm',
     'fortuitous': 'tình cờ, ngẫu nhiên, may mắn',
@@ -2924,12 +2922,11 @@ THESAURUS_CONTEXT_TRANSLATIONS = {
     'scrupulous': 'chu đáo, tỉ mỉ, thận trọng',
     'precise': 'chính xác, tỉ mỉ, rõ ràng',
     'punctilious': 'kỹ tính, câu nệ, tỉ mỉ',
-    'diligent': 'siêng năng, cần cù, chăm chỉ',
     'fastidious': 'khó tính, kỹ lưỡng, cầu toàn',
     'careless': 'bất cẩn, cẩu thả, vô ý',
     'sloppy': 'cẩu thả, luộm thuộm',
     'negligent': 'sơ suất, cẩu thả, tắc trách',
-    'slapdash': 'ẩu đả, cẩu thả, qua loa',
+    'slapdash': 'ẩu tả, cẩu thả, qua loa',
     'inevitable': 'không thể tránh khỏi, tất yếu',
     'unavoidable': 'không thể tránh được, tất yếu',
     'inescapable': 'không thể thoát khỏi',
@@ -4687,7 +4684,7 @@ Return ONLY JSON without markdown commentary.
     if not default_meaning:
         entry_head = dict_108k_thesaurus.get(clean_word) or dict_108k_thesaurus.get(clean_word.lower())
         if not (entry_head and entry_head.get("meaning_vi") and entry_head["meaning_vi"].lower() != clean_word.lower() and _VN_RE.search(entry_head["meaning_vi"])):
-            words_to_translate.append(f"to {clean_word}" if "verb" in default_pos else clean_word)
+            words_to_translate.append(f"to {clean_word}" if target_pos_norm == "verb" else clean_word)
     if datamuse_def_sentence:
         words_to_translate.append(datamuse_def_sentence)
 
@@ -4699,10 +4696,10 @@ Return ONLY JSON without markdown commentary.
             continue
         if s in BUILTIN_VOCAB_DB:
             b_pos = normalize_pos(BUILTIN_VOCAB_DB[s].get("pos", ""))
-            if (default_pos in b_pos) or (b_pos in default_pos):
+            if b_pos and target_pos_norm and b_pos == target_pos_norm:
                 continue
         # Thêm hint ngữ cảnh cho từ đa nghĩa nếu cần dịch qua mạng
-        hint_word = f"to {s}" if "verb" in default_pos else s
+        hint_word = f"to {s}" if target_pos_norm == "verb" else s
         words_to_translate.append(hint_word)
 
     for a in antonyms_filtered:
@@ -4713,9 +4710,9 @@ Return ONLY JSON without markdown commentary.
             continue
         if a in BUILTIN_VOCAB_DB:
             b_pos = normalize_pos(BUILTIN_VOCAB_DB[a].get("pos", ""))
-            if (default_pos in b_pos) or (b_pos in default_pos):
+            if b_pos and target_pos_norm and b_pos == target_pos_norm:
                 continue
-        hint_word = f"to {a}" if "verb" in default_pos else a
+        hint_word = f"to {a}" if target_pos_norm == "verb" else a
         words_to_translate.append(hint_word)
 
     raw_trans_map = {}
@@ -4816,8 +4813,8 @@ Return ONLY JSON without markdown commentary.
             b_info = BUILTIN_VOCAB_DB[wl]
             b_pos = normalize_pos(b_info.get("pos", ""))
             t_pos = normalize_pos(target_pos)
-            # Chỉ chấp nhận nghĩa từ BUILTIN_VOCAB_DB nếu tương thích họ từ loại
-            if (t_pos in b_pos) or (b_pos in t_pos):
+            # Chỉ chấp nhận nghĩa từ BUILTIN_VOCAB_DB nếu khớp chính xác từ loại chuẩn hóa
+            if b_pos and t_pos and b_pos == t_pos:
                 return clean_vietnamese_text(b_info.get("vi", ""))
 
         # 5. Tra cứu đơn lẻ qua chuỗi fallback đa tầng
@@ -5079,7 +5076,7 @@ def search_topic_vocabulary(
         b_info = BUILTIN_VOCAB_DB.get(wl) or {}
         cefr_level = b_info.get("level", "")
 
-        item_pos = normalize_pos(entry.get("pos") or b_info.get("pos") or dm_pos_hints.get(wl) or "vocabulary")
+        item_pos = normalize_pos(entry.get("pos") or b_info.get("pos") or dm_pos_hints.get(wl) or "") or "noun"
         if pos_filter and item_pos != pos_filter:
             continue
         if cefr_only and not cefr_level:

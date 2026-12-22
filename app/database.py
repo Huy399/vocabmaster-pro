@@ -751,7 +751,7 @@ def get_decks_tree() -> Dict[str, Any]:
         }
 
 def update_srs_review(word_id: int, quality: int, mode: str = "flashcard", trap_type: str = "") -> Dict[str, Any]:
-    """Cập nhật trạng thái nhớ từ sau một lượt ôn tập: giữ SM-2 tương thích ngược và cập nhật FSRS DSR."""
+    """Cập nhật trạng thái nhớ từ sau một lượt ôn tập: FSRS lập lịch duy nhất (interval/due_date), giữ cột SM-2 tương thích ngược."""
     with get_db_context(write=True) as conn:
         cursor = conn.cursor()
         cursor.execute("SELECT * FROM words WHERE id = ?", (word_id,))
@@ -810,6 +810,7 @@ def update_srs_review(word_id: int, quality: int, mode: str = "flashcard", trap_
             elapsed_days=elapsed_days,
             lapses=int(w.get("lapses") or 0),
             fuzz=False,
+            now=now_utc,
         )
 
         cursor.execute("""
@@ -826,10 +827,10 @@ def update_srs_review(word_id: int, quality: int, mode: str = "flashcard", trap_
                 last_reviewed_at = ?
             WHERE id = ?
         """, (
-            sm2_result["interval"],
+            fsrs_result.interval,
             sm2_result["repetitions"],
             sm2_result["ease_factor"],
-            sm2_result["due_date"],
+            fsrs_result.due_date,
             new_status,
             fsrs_result.stability,
             fsrs_result.difficulty,

@@ -1,12 +1,15 @@
 """
 VocabMaster Pro - Spaced Repetition System (SRS) Core Engine.
-Combines classical SuperMemo-2 (SM-2) with modern Free Spaced Repetition Scheduler (FSRS v5) principles.
-Features:
-- Full backward-compatible `calculate_sm2` interface.
-- Anti-Ease-Hell dynamic recovery mechanism.
-- DSR (Difficulty, Stability, Retrievability) cognitive memory modeling.
-- Safe edge case handling: Overdue reviews, early reviews, non-integer inputs, interval capping, fuzzing.
-- Leech detection for chronic forgetfulness.
+Combines classical SuperMemo-2 (SM-2) backward-compatible helpers with the
+Free Spaced Repetition Scheduler (FSRS-4.5 / FSRS-5, open-spaced-repetition specification).
+
+Formula references (open-spaced-repetition FSRS-4.5 / FSRS-5):
+- Power forgetting curve: R(t, S) = (1 + FACTOR * t / S) ** DECAY,
+  with DECAY = -0.5 and FACTOR = 19 / 81 (so R(S, S) = 0.90).
+- Interval inverse: I(S, r) = (S / FACTOR) * (r ** (1 / DECAY) - 1).
+- Difficulty update (FSRS-5): linear damping delta_d * (10 - D) / 9 with mean
+  reversion toward D0(EASY).
+- Short-term same-day stability (FSRS-5): S' = S * exp(w[17] * (G - 3 + w[18])).
 """
 
 from dataclasses import dataclass, field
@@ -18,13 +21,19 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 
 # Global SRS Constants
 MAX_INTERVAL_DAYS: int = 365
+MAX_STABILITY_DAYS: float = 36500.0
 MIN_EASE_FACTOR: float = 1.3
 MAX_EASE_FACTOR: float = 3.0
 DEFAULT_EASE_FACTOR: float = 2.5
 DEFAULT_TARGET_RETENTION: float = 0.90
 LEECH_LAPSE_THRESHOLD: int = 8
 
-# FSRS v5 Standard 19 Parameters (Trained on cognitive review logs)
+# FSRS-4.5 / FSRS-5 Power Forgetting Curve Constants (open-spaced-repetition spec)
+# R(t, S) = (1 + FSRS_FACTOR * t / S) ** FSRS_DECAY  =>  R(S, S) = (100/81)^(-0.5) = 0.9
+FSRS_DECAY: float = -0.5
+FSRS_FACTOR: float = 19.0 / 81.0
+
+# FSRS v5 Standard 19 Parameters (w0..w16 retained + FSRS-5 w17..w18 short-term stability)
 FSRS_DEFAULT_WEIGHTS: Tuple[float, ...] = (
     0.4072,  # w0: S0(Again)
     1.1827,  # w1: S0(Hard)
@@ -34,7 +43,7 @@ FSRS_DEFAULT_WEIGHTS: Tuple[float, ...] = (
     0.5750,  # w5: D0 scale
     1.4641,  # w6: D delta step
     0.0402,  # w7: Mean reversion speed
-    1.6298,  # w8: Power law factor / decay exponent
+    1.6298,  # w8: Recall stability growth factor (used ONLY in exp(w[8]))
     0.1444,  # w9: S power factor
     1.0146,  # w10: Retrievability bonus scale
     2.1126,  # w11: S forget base
@@ -43,8 +52,8 @@ FSRS_DEFAULT_WEIGHTS: Tuple[float, ...] = (
     1.2618,  # w14: S forget R scale
     0.2144,  # w15: Hard penalty bonus (< 1)
     2.8487,  # w16: Easy bonus (> 1)
-    0.4760,  # w17: Extra parameter
-    0.3520   # w18: Extra parameter
+    0.51655, # w17: Same-day short-term stability scale (FSRS-5)
+    0.6621   # w18: Same-day short-term stability offset (FSRS-5)
 )
 
 
@@ -71,31 +80,38 @@ class CardState(IntEnum):
     RELEARNING = 3
 
 
-def estimate_retrievability(stability: float, elapsed_days: float, decay_exponent: float = 1.6298) -> float:
+def estimate_retrievability(
+    stability: float,
+    elapsed_days: float,
+    decay: float = FSRS_DECAY,
+    factor: float = FSRS_FACTOR,
+) -> float:
     """
-    Tính toán xác suất gợi nhớ R(t, S) theo hàm Power Forgetting Curve của FSRS.
-    R(t, S) = (1 + Factor * (t / S))^(-decay_exponent)
-    Tại t = S, R(S, S) = 0.90 (90% target retention).
-    Factor được xác định từ: (1 + Factor)^(-w8) = 0.90  =>  Factor = 0.9^(-1/w8) - 1.
+    Tính toán xác suất gợi nhớ R(t, S) theo FSRS-4.5 / FSRS-5 Power Forgetting Curve
+    (open-spaced-repetition specification):
+      R(t, S) = (1 + FACTOR * t / S) ** DECAY
+    với DECAY = -0.5 và FACTOR = 19 / 81, đảm bảo R(S, S) = 0.90 và độc lập với w[8].
     """
     try:
         s_val = float(stability)
         t_val = float(elapsed_days)
-        d_exp = float(decay_exponent)
+        d_val = float(decay)
+        f_val = float(factor)
     except (TypeError, ValueError):
         return 0.0
 
     if math.isnan(s_val) or math.isinf(s_val) or s_val <= 0.0:
         return 0.0
-    if math.isnan(d_exp) or math.isinf(d_exp) or d_exp <= 0.0:
+    if math.isnan(d_val) or math.isinf(d_val) or d_val >= 0.0:
+        return 0.0
+    if math.isnan(f_val) or math.isinf(f_val) or f_val <= 0.0:
         return 0.0
     if math.isnan(t_val) or t_val <= 0.0:
         return 1.0
     if math.isinf(t_val):
         return 0.0
 
-    factor = math.pow(0.9, -1.0 / d_exp) - 1.0
-    r = math.pow(1.0 + factor * (t_val / s_val), -d_exp)
+    r = math.pow(1.0 + f_val * (t_val / s_val), d_val)
     return max(0.0, min(1.0, float(r)))
 
 
@@ -218,8 +234,10 @@ def calculate_sm2(
     # Chặn trần tối đa cho khoảng cách ngày ôn tập
     new_interval = min(MAX_INTERVAL_DAYS, max(1, new_interval))
 
-    # 3. Tính toán Ease Factor mới theo phương trình SM-2 gốc
+    # 3. Tính toán Ease Factor mới theo phương trình SM-2 (giới hạn mức giảm tối đa -0.2 khi trả lời sai)
     delta_ef = 0.1 - (5 - quality_int) * (0.08 + (5 - quality_int) * 0.02)
+    if quality_int < 3:
+        delta_ef = max(-0.2, delta_ef)
     raw_new_ef = ef_float + delta_ef
 
     # 4. Cơ chế chống bẫy khó Ease Hell
@@ -250,10 +268,9 @@ def calculate_sm2(
     # Quy đổi Difficulty theo thang [1.0, 10.0] từ Ease Factor (EF càng thấp -> D càng cao)
     normalized_difficulty = max(1.0, min(10.0, 11.0 - (final_ease_factor - 1.3) * (9.0 / 1.7)))
 
-    # 6. Tính ngày đến hạn ôn tập (chuẩn UTC 00:00:00 chống Interval Drift)
+    # 6. Tính ngày đến hạn ôn tập: giữ nguyên mốc thời gian thực (now + interval ngày)
     now_utc = datetime.now(timezone.utc)
-    target_date = now_utc.date() + timedelta(days=new_interval)
-    due_date = datetime(target_date.year, target_date.month, target_date.day, 0, 0, 0, tzinfo=timezone.utc)
+    due_date = now_utc + timedelta(days=new_interval)
 
     return {
         "interval": new_interval,
@@ -286,13 +303,26 @@ class FSRSReviewOutput:
 
 class FSRSEngine:
     """
-    Động cơ tính toán độc lập chuẩn FSRS v5 DSR (Difficulty, Stability, Retrievability).
+    Động cơ tính toán độc lập chuẩn FSRS-4.5 / FSRS-5 DSR (Difficulty, Stability, Retrievability)
+    theo đặc tả open-spaced-repetition.
     """
 
+    DECAY: float = FSRS_DECAY
+    FACTOR: float = FSRS_FACTOR
+
     def __init__(self, weights: Optional[Tuple[float, ...]] = None):
-        self.w = weights or FSRS_DEFAULT_WEIGHTS
-        # Factor chuẩn sao cho tại t = S thì R(S, S) = 0.90
-        self.factor = math.pow(0.9, -1.0 / self.w[8]) - 1.0
+        if weights is None:
+            self.w = FSRS_DEFAULT_WEIGHTS
+        else:
+            w_tuple = tuple(weights)
+            if len(w_tuple) == 17:
+                self.w = w_tuple + FSRS_DEFAULT_WEIGHTS[17:19]
+            elif len(w_tuple) >= 19:
+                self.w = w_tuple
+            else:
+                raise ValueError(f"Expected 17 or 19 FSRS weights, got {len(w_tuple)}")
+        self.decay = self.DECAY
+        self.factor = self.FACTOR
 
     @staticmethod
     def _safe_float(value: Any, default: float) -> float:
@@ -305,41 +335,62 @@ class FSRSEngine:
             return default
 
     def retrievability(self, stability: float, elapsed_days: float) -> float:
-        """Xác suất nhớ tại thời điểm t ngày: R(t, S)."""
+        """
+        Xác suất nhớ tại thời điểm t ngày theo FSRS-4.5 / FSRS-5:
+          R(t, S) = (1 + FACTOR * t / S) ** DECAY
+        với DECAY = -0.5, FACTOR = 19/81 (độc lập với w[8]).
+        """
         s_val = self._safe_float(stability, 0.0)
         t_val = self._safe_float(elapsed_days, 0.0)
         if s_val <= 0.0:
             return 0.0
         if t_val <= 0.0:
             return 1.0
-        r = math.pow(1.0 + self.factor * (t_val / s_val), -self.w[8])
+        r = math.pow(1.0 + self.factor * (t_val / s_val), self.decay)
         return max(0.0, min(1.0, float(r)))
 
     def next_interval(self, stability: float, target_retention: float = DEFAULT_TARGET_RETENTION) -> int:
-        """Tính chu kỳ ngày ôn kế tiếp I = f(S, R_target)."""
+        """
+        Tính chu kỳ ngày ôn kế tiếp bằng nghiệm đảo của R(I, S) = r (FSRS-4.5 / FSRS-5):
+          I = (S / FACTOR) * (r ** (1 / DECAY) - 1)
+        Tại r = 0.9, I = S (làm tròn và kẹp trong [1, MAX_INTERVAL_DAYS]).
+        """
         s_val = self._safe_float(stability, 0.0)
         if s_val <= 0.0:
             return 1
-        tr = max(0.70, min(0.98, self._safe_float(target_retention, DEFAULT_TARGET_RETENTION)))
-        ivl = (s_val / self.factor) * (math.pow(tr, -1.0 / self.w[8]) - 1.0)
+        tr = max(0.50, min(0.99, self._safe_float(target_retention, DEFAULT_TARGET_RETENTION)))
+        ivl = (s_val / self.factor) * (math.pow(tr, 1.0 / self.decay) - 1.0)
         return max(1, min(MAX_INTERVAL_DAYS, int(round(ivl))))
 
     def init_difficulty(self, rating: FSRSRating) -> float:
-        """Khởi tạo độ khó D0."""
+        """Khởi tạo độ khó D0(G) = w[4] - exp(w[5] * (G - 1)) + 1 (FSRS-5)."""
         d = self.w[4] - math.exp(self.w[5] * (float(rating.value) - 1.0)) + 1.0
         return max(1.0, min(10.0, d))
 
     def next_difficulty(self, current_d: float, rating: FSRSRating) -> float:
-        """Cập nhật độ khó mới kèm hiện tượng hồi quy trung bình."""
+        """
+        Cập nhật độ khó mới theo FSRS-5 (open-spaced-repetition):
+        - Giảm chấn tuyến tính: delta_d = -w[6] * (G - 3), d_damped = D + delta_d * (10 - D) / 9
+        - Hồi quy trung bình về D0(EASY): D' = w[7] * D0(4) + (1 - w[7]) * d_damped
+        """
         safe_d = max(1.0, min(10.0, self._safe_float(current_d, 5.0)))
-        delta = -self.w[6] * (float(rating.value) - 3.0)
-        d_raw = safe_d + delta
-        d0_good = self.init_difficulty(FSRSRating.GOOD)
-        d_reverted = self.w[7] * d0_good + (1.0 - self.w[7]) * d_raw
-        return max(1.0, min(10.0, d_reverted))
+        delta_d = -self.w[6] * (float(rating.value) - 3.0)
+        d_damped = safe_d + delta_d * (10.0 - safe_d) / 9.0
+        d0_easy = self.init_difficulty(FSRSRating.EASY)
+        d_next = self.w[7] * d0_easy + (1.0 - self.w[7]) * d_damped
+        return max(1.0, min(10.0, d_next))
+
+    def next_short_term_stability(self, s: float, rating: FSRSRating) -> float:
+        """
+        Cập nhật Stability ngắn hạn khi ôn lại trong cùng ngày (elapsed_days < 1) theo FSRS-5:
+          S' = S * exp(w[17] * (G - 3 + w[18]))
+        """
+        safe_s = max(0.1, self._safe_float(s, 0.1))
+        s_next = safe_s * math.exp(self.w[17] * (float(rating.value) - 3.0 + self.w[18]))
+        return max(0.1, min(MAX_STABILITY_DAYS, s_next))
 
     def next_recall_stability(self, d: float, s: float, r: float, rating: FSRSRating) -> float:
-        """Cập nhật Stability khi Recall thành công."""
+        """Cập nhật Stability khi Recall thành công (FSRS-4.5 / FSRS-5; w[8] chỉ dùng tại exp(w[8]))."""
         safe_d = max(1.0, min(10.0, self._safe_float(d, 5.0)))
         safe_s = max(0.1, self._safe_float(s, 0.1))
         safe_r = max(0.0, min(1.0, self._safe_float(r, 0.9)))
@@ -347,10 +398,10 @@ class FSRSEngine:
         easy_bonus = self.w[16] if rating == FSRSRating.EASY else 1.0
         growth = 1.0 + math.exp(self.w[8]) * (11.0 - safe_d) * math.pow(safe_s, -self.w[9]) * \
                  (math.exp(self.w[10] * (1.0 - safe_r)) - 1.0) * hard_penalty * easy_bonus
-        return max(0.1, safe_s * growth)
+        return max(0.1, min(MAX_STABILITY_DAYS, safe_s * growth))
 
     def next_forget_stability(self, d: float, s: float, r: float) -> float:
-        """Cập nhật Stability khi bị quên (Lapse)."""
+        """Cập nhật Stability khi bị quên (Lapse) theo FSRS-4.5 / FSRS-5."""
         safe_d = max(1.0, min(10.0, self._safe_float(d, 5.0)))
         safe_s = max(0.1, self._safe_float(s, 0.1))
         safe_r = max(0.0, min(1.0, self._safe_float(r, 0.0)))
@@ -367,9 +418,10 @@ class FSRSEngine:
         elapsed_days: float,
         lapses: int = 0,
         target_retention: float = DEFAULT_TARGET_RETENTION,
-        fuzz: bool = True
+        fuzz: bool = True,
+        now: Optional[datetime] = None,
     ) -> FSRSReviewOutput:
-        """Đánh giá và cập nhật trạng thái thẻ FSRS."""
+        """Đánh giá và cập nhật trạng thái thẻ theo chuẩn FSRS-5."""
         r_enum = FSRSRating(max(1, min(4, int(rating))))
         s_enum = CardState(max(0, min(3, int(state))))
         safe_s = max(0.0, self._safe_float(stability, 0.0))
@@ -393,6 +445,17 @@ class FSRSEngine:
             else:
                 next_state = CardState.LEARNING
                 interval = 1
+        elif safe_elapsed < 1.0:
+            # Same-day review: FSRS-5 short-term stability update
+            new_d = self.next_difficulty(safe_d, r_enum)
+            new_s = self.next_short_term_stability(safe_s, r_enum)
+            if r_enum == FSRSRating.AGAIN:
+                new_lapses += 1
+                next_state = CardState.RELEARNING
+                interval = 1
+            else:
+                next_state = CardState.REVIEW
+                interval = self.next_interval(new_s, target_retention)
         else:
             if r_enum == FSRSRating.AGAIN:
                 new_lapses += 1
@@ -413,9 +476,11 @@ class FSRSEngine:
 
         interval = min(MAX_INTERVAL_DAYS, max(1, interval))
 
-        now_utc = datetime.now(timezone.utc)
-        target_date = now_utc.date() + timedelta(days=interval)
-        due_dt = datetime(target_date.year, target_date.month, target_date.day, 0, 0, 0, tzinfo=timezone.utc)
+        if now is None:
+            now_utc = datetime.now(timezone.utc)
+        else:
+            now_utc = now if now.tzinfo is not None else now.replace(tzinfo=timezone.utc)
+        due_dt = now_utc + timedelta(days=interval)
 
         return FSRSReviewOutput(
             interval=interval,

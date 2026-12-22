@@ -8,7 +8,6 @@ from app.vocab_import.labels import (
     slugify_section,
     split_term_list,
 )
-from app.vocab_import.schema import normalize_entry
 
 
 def _map_csv_headers(rows: List[Dict[str, Any]]) -> Dict[str, str]:
@@ -106,8 +105,6 @@ class CsvAdapter:
                     }
                 ],
             }
-            norm = normalize_entry(raw_entry)
-            if norm is not None:
-                entries.append(norm)
+            entries.append(raw_entry)
 
         return entries

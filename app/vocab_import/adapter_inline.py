@@ -9,7 +9,6 @@ from app.vocab_import.labels import (
     slugify_section,
     split_term_list,
 )
-from app.vocab_import.schema import normalize_entry
 
 INLINE_RE = re.compile(
     r"^\s*(?:\d+[.)]\s*)?([A-Za-z][A-Za-z'\- ]{0,40}?)\s*(?:\(([^)]{1,15})\))?\s*(/[^/]+/|\[[^\]]+\])?(?:\s*:\s*|\s+[\-–]\s+)(.+)$"
@@ -52,6 +51,10 @@ class InlineAdapter:
             stripped = (line or "").strip()
             if not stripped:
                 continue
+            m_inline = INLINE_RE.match(stripped)
+            if m_inline and (m_inline.group(2) or m_inline.group(3)):
+                inline_hits += 1
+                continue
             label_key, _ = parse_labeled_line(stripped)
             if label_key in ("synonyms", "antonyms"):
                 has_syn_or_ant = True
@@ -60,7 +63,7 @@ class InlineAdapter:
                 continue
             if _extract_deck_heading(stripped):
                 continue
-            if INLINE_RE.match(stripped):
+            if m_inline:
                 inline_hits += 1
 
         if inline_hits >= 5 and has_syn_or_ant:
@@ -91,52 +94,54 @@ class InlineAdapter:
             if not stripped:
                 continue
 
-            # 1. Check labeled continuation / section line first (Syn:, Ant:, Example:, Section:, etc.)
-            label_key, label_val = parse_labeled_line(stripped)
-            if label_key is not None:
-                if label_key == "section":
-                    _flush()
-                    current_section_slug = slugify_section(label_val)
-                    current_section_label = label_val[:60]
+            # 0. Inline entry with explicit POS or IPA takes priority over label/heading heuristics
+            m_inline = INLINE_RE.match(stripped)
+            if not (m_inline and (m_inline.group(2) or m_inline.group(3))):
+                # 1. Check labeled continuation / section line (Syn:, Ant:, Example:, Section:, etc.)
+                label_key, label_val = parse_labeled_line(stripped)
+                if label_key is not None:
+                    if label_key == "section":
+                        _flush()
+                        current_section_slug = slugify_section(label_val)
+                        current_section_label = label_val[:60]
+                        continue
+                    if current is not None:
+                        if label_key == "synonyms":
+                            current["synonyms"].extend(split_term_list(label_val))
+                        elif label_key == "antonyms":
+                            current["antonyms"].extend(split_term_list(label_val))
+                        elif label_key == "example":
+                            current["example_sentence"] = label_val
+                        elif label_key == "meaning" and not current.get("meaning_vi"):
+                            current["meaning_vi"] = label_val
+                        elif label_key == "ipa" and not current.get("ipa"):
+                            current["ipa"] = label_val
+                        elif label_key == "pos" and not current.get("pos_raw"):
+                            current["pos_raw"] = label_val
+                            current["pos"] = label_val
+                        elif label_key == "cefr":
+                            current["cefr_level"] = label_val
+                        elif label_key == "location":
+                            current["exam_refs"][0]["location"] = label_val
                     continue
-                if current is not None:
-                    if label_key == "synonyms":
-                        current["synonyms"].extend(split_term_list(label_val))
-                    elif label_key == "antonyms":
-                        current["antonyms"].extend(split_term_list(label_val))
-                    elif label_key == "example":
-                        current["example_sentence"] = label_val
-                    elif label_key == "meaning" and not current.get("meaning_vi"):
-                        current["meaning_vi"] = label_val
-                    elif label_key == "ipa" and not current.get("ipa"):
-                        current["ipa"] = label_val
-                    elif label_key == "pos" and not current.get("pos_raw"):
-                        current["pos_raw"] = label_val
-                        current["pos"] = label_val
-                    elif label_key == "cefr":
-                        current["cefr_level"] = label_val
-                    elif label_key == "location":
-                        current["exam_refs"][0]["location"] = label_val
-                continue
 
-            # 2. Check deck heading (# Title, Unit x, Lesson x, Đề x)
-            heading = _extract_deck_heading(stripped)
-            if heading:
-                _flush()
-                current_deck_slug = slugify_deck(heading)
-                current_deck_label = heading[:60]
-                current_section_slug = ""
-                current_section_label = ""
-                continue
+                # 2. Check deck heading (# Title, Unit x, Lesson x, Đề x)
+                heading = _extract_deck_heading(stripped)
+                if heading:
+                    _flush()
+                    current_deck_slug = slugify_deck(heading)
+                    current_deck_label = heading[:60]
+                    current_section_slug = ""
+                    current_section_label = ""
+                    continue
 
             # 3. Check inline vocabulary entry line
-            m = INLINE_RE.match(stripped)
-            if m:
+            if m_inline:
                 _flush()
-                word = m.group(1).strip()
-                pos_raw = (m.group(2) or "").strip()
-                ipa = (m.group(3) or "").strip()
-                meaning = m.group(4).strip()
+                word = m_inline.group(1).strip()
+                pos_raw = (m_inline.group(2) or "").strip()
+                ipa = (m_inline.group(3) or "").strip()
+                meaning = m_inline.group(4).strip()
                 current = {
                     "word": word,
                     "ipa": ipa,
@@ -161,10 +166,4 @@ class InlineAdapter:
                 }
 
         _flush()
-
-        entries: List[Dict[str, Any]] = []
-        for item in raw_entries:
-            norm = normalize_entry(item)
-            if norm is not None:
-                entries.append(norm)
-        return entries
+        return raw_entries

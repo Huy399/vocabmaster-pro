@@ -1,11 +1,13 @@
 """Canonical vocabulary import schema and entry normalizer."""
 import logging
 import re
+import unicodedata
 from typing import Any, Dict, List, Optional
 
 from app.vocab_engine import BUILTIN_VOCAB_DB, is_valid_vocab_word, normalize_pos
 from app.vocab_import.labels import (
     POS_TO_CANONICAL,
+    _strip_accents,
     normalize_pos_raw,
     slugify_deck,
     slugify_section,
@@ -33,17 +35,31 @@ CANONICAL_KEYS = (
 
 VALID_CEFR_LEVELS = {"A1", "A2", "B1", "B2", "C1", "C2"}
 
-_VN_DIACRITIC_RE = re.compile(
-    r"[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ\u0300-\u036f]",
+# Block Vietnamese-specific letters (ă, â, đ, ê, ô, ơ, ư) and Vietnamese tone marks
+# (horn, breve, circumflex, hook above, vowel tilde, dot below, double diacritics, ỳ/ý)
+# while allowing standard Western European Latin loanwords (café, naïve, résumé, façade, cliché, fiancé).
+_VN_SPECIFIC_NFC_RE = re.compile(
+    r"[ăằắẳẵặâầấẩẫậđêềếểễệôồốổỗộơờớởỡợưừứửữựảẻỉỏủỷãẽĩõũỹạẹịọụỵỳý]",
     re.IGNORECASE,
 )
+_VN_SPECIFIC_NFD_RE = re.compile(
+    r"[\u0302\u0306\u0309\u031b\u0323]|[aeiouy]\u0303|[\u0300-\u036f]{2,}",
+    re.IGNORECASE,
+)
+_LATIN_LOAN_LETTERS = "ÀÁÄÅÆÇÈÉËÌÍÏÑÒÓÖØÙÚÜàáäåæçèéëìíïñòóöøùúüÿ"
 _TYPO_APOSTROPHE_RE = re.compile(r"[\u2018\u2019\u02bc\u0060\u00b4]")
 _TYPO_DASH_RE = re.compile(r"[\u2010\u2011\u2012\u2013\u2014\u2015]")
-_IMPORT_SINGLE_WORD_RE = re.compile(r"^[A-Za-z][A-Za-z'\-]{1,49}$")
+_IMPORT_SINGLE_WORD_RE = re.compile(
+    rf"^[A-Za-z{_LATIN_LOAN_LETTERS}][A-Za-z{_LATIN_LOAN_LETTERS}'\-]{{1,49}}$"
+)
+_IMPORT_PHRASE_RE = re.compile(
+    rf"^[A-Za-z{_LATIN_LOAN_LETTERS}][A-Za-z{_LATIN_LOAN_LETTERS}0-9\s'\-/().,]+$"
+)
 
 
 def _normalize_word_punctuation(word: str) -> str:
-    s = _TYPO_APOSTROPHE_RE.sub("'", word)
+    s = unicodedata.normalize("NFC", word)
+    s = _TYPO_APOSTROPHE_RE.sub("'", s)
     s = _TYPO_DASH_RE.sub("-", s)
     return re.sub(r"\s+", " ", s.strip())
 
@@ -51,8 +67,8 @@ def _normalize_word_punctuation(word: str) -> str:
 def is_valid_import_word(word: str) -> bool:
     """
     Validate headword or multi-word phrase/idiom for structured vocabulary import.
-    Allows valid structured single words (including ones like 'unite'/'work'/'table'
-    that prose-noise extraction filters out) and multi-word phrases/idioms.
+    Allows valid structured single words (including Latin loanwords and common English words)
+    and multi-word phrases/idioms while rejecting Vietnamese words.
     """
     if not word or not isinstance(word, str):
         return False
@@ -61,11 +77,12 @@ def is_valid_import_word(word: str) -> bool:
         return False
     if "<" in w or ">" in w:
         return False
-    if _VN_DIACRITIC_RE.search(w):
+    if _VN_SPECIFIC_NFC_RE.search(w) or _VN_SPECIFIC_NFD_RE.search(unicodedata.normalize("NFD", w)):
         return False
-    if not re.search(r"[A-Za-z]", w):
+    w_ascii = _strip_accents(w)
+    if not re.search(r"[A-Za-z]", w_ascii):
         return False
-    wl = w.lower()
+    wl = w_ascii.lower()
     if "synonym" in wl or "antonym" in wl:
         return False
     if re.search(r"\d", wl):
@@ -77,7 +94,7 @@ def is_valid_import_word(word: str) -> bool:
             return True
         return bool(_IMPORT_SINGLE_WORD_RE.match(w))
     # Multi-word phrase / collocation / idiom
-    return bool(re.match(r"^[A-Za-z][A-Za-z0-9\s'\-/().,]+$", w))
+    return bool(_IMPORT_PHRASE_RE.match(w))
 
 
 def _dedupe_ci(items: List[Any], exclude_lower: set) -> List[str]:
