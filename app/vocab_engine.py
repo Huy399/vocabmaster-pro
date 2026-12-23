@@ -8,6 +8,7 @@ Vocabulary Extraction Engine supporting:
    - Comprehensive noise & stop-word filtration.
 """
 import os
+import copy
 import html
 import unicodedata
 import re
@@ -16,7 +17,6 @@ import random
 import requests
 import sqlite3
 from typing import List, Dict, Any, Optional, Set, Tuple
-from collections import Counter
 import math
 from collections import OrderedDict, Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -46,30 +46,112 @@ from app.ai_client import (
 
 # ======================= BỘ TĂNG TỐC TRA CỨU =======================
 # Cache LRU cho kết quả Thesaurus — tra lại từ đã tra sẽ tức thời (~0ms)
-_THESAURUS_CACHE: OrderedDict = OrderedDict()  # {word: {"result": dict, "timestamp": float}}
+_THESAURUS_CACHE: OrderedDict = OrderedDict()  # {word: {"result": dict, "timestamp": float, "expires_at": float}}
 _THESAURUS_CACHE_LOCK = threading.Lock()
 _THESAURUS_CACHE_MAX = 10000
-_THESAURUS_CACHE_TTL = 86400  # 24 giờ
+_THESAURUS_CACHE_TTL = 86400.0  # 24 giờ
+_NEGATIVE_CACHE_TTL = 60.0      # Tối đa 60 giây cho not_found / lỗi mạng tạm thời
 
 def _get_cached_thesaurus(word: str) -> Optional[Dict[str, Any]]:
-    """Lấy kết quả thesaurus từ cache nếu còn hạn (O(1) OrderedDict LRU)."""
+    """Lấy bản sao kết quả thesaurus từ cache nếu còn hạn (O(1) OrderedDict LRU)."""
     with _THESAURUS_CACHE_LOCK:
         entry = _THESAURUS_CACHE.get(word)
-        if entry and (time.time() - entry["timestamp"]) < _THESAURUS_CACHE_TTL:
+        if not entry:
+            return None
+        expires_at = entry.get("expires_at", entry["timestamp"] + _THESAURUS_CACHE_TTL)
+        if time.time() < expires_at:
             _THESAURUS_CACHE.move_to_end(word)
-            return entry["result"]
-        elif entry:
-            del _THESAURUS_CACHE[word]  # Hết hạn, xóa
+            return copy.deepcopy(entry["result"])
+        del _THESAURUS_CACHE[word]  # Hết hạn, xóa
     return None
 
-def _set_cached_thesaurus(word: str, result: Dict[str, Any]):
-    """Lưu kết quả thesaurus vào cache với TTL (O(1) eviction)."""
+def _set_cached_thesaurus(word: str, result: Dict[str, Any], ttl: Optional[float] = None):
+    """Lưu bản sao kết quả thesaurus vào cache với TTL (tối đa 60s cho not_found/error)."""
+    is_negative = bool(
+        not isinstance(result, dict)
+        or result.get("not_found")
+        or result.get("error")
+        or not (result.get("meaning_vi") or "").strip()
+    )
+    if is_negative:
+        eff_ttl = min(float(ttl) if ttl is not None else _NEGATIVE_CACHE_TTL, _NEGATIVE_CACHE_TTL)
+    else:
+        eff_ttl = float(ttl) if ttl is not None else _THESAURUS_CACHE_TTL
+    now = time.time()
     with _THESAURUS_CACHE_LOCK:
         if word in _THESAURUS_CACHE:
             _THESAURUS_CACHE.move_to_end(word)
-        _THESAURUS_CACHE[word] = {"result": result, "timestamp": time.time()}
+        _THESAURUS_CACHE[word] = {
+            "result": copy.deepcopy(result),
+            "timestamp": now,
+            "expires_at": now + eff_ttl,
+        }
         while len(_THESAURUS_CACHE) > _THESAURUS_CACHE_MAX:
             _THESAURUS_CACHE.popitem(last=False)
+
+# Circuit breaker theo nhà cung cấp ngoài ("gtx", "mymemory", "datamuse")
+_CIRCUIT_BREAKER_LOCK = threading.Lock()
+_CIRCUIT_BREAKER_THRESHOLD = 3
+_CIRCUIT_BREAKER_COOLDOWN = 60.0
+_PROVIDER_CIRCUITS: Dict[str, Dict[str, Any]] = {}
+
+
+def is_provider_circuit_open(provider: str) -> bool:
+    """Trả về True nếu circuit breaker của provider đang mở (chưa hết cooldown)."""
+    now = time.monotonic()
+    with _CIRCUIT_BREAKER_LOCK:
+        state = _PROVIDER_CIRCUITS.get(provider)
+        if not state:
+            return False
+        open_until = state.get("open_until", 0.0)
+        if open_until > now:
+            return True
+        if open_until > 0.0:
+            state["open_until"] = 0.0
+            state["failures"] = 0
+        return False
+
+
+def record_provider_failure(provider: str) -> None:
+    """Ghi nhận 1 lỗi liên tiếp cho provider; mở circuit sau khi đạt ngưỡng."""
+    now = time.monotonic()
+    with _CIRCUIT_BREAKER_LOCK:
+        state = _PROVIDER_CIRCUITS.setdefault(provider, {"failures": 0, "open_until": 0.0})
+        state["failures"] = int(state.get("failures", 0)) + 1
+        if state["failures"] >= _CIRCUIT_BREAKER_THRESHOLD:
+            state["open_until"] = now + _CIRCUIT_BREAKER_COOLDOWN
+
+
+def record_provider_success(provider: str) -> None:
+    """Reset bộ đếm lỗi của provider khi gọi thành công."""
+    with _CIRCUIT_BREAKER_LOCK:
+        state = _PROVIDER_CIRCUITS.get(provider)
+        if state:
+            state["failures"] = 0
+            state["open_until"] = 0.0
+
+
+def reset_provider_circuits(provider: Optional[str] = None) -> None:
+    """Reset trạng thái circuit breaker (dùng cho test hoặc phục hồi thủ công)."""
+    with _CIRCUIT_BREAKER_LOCK:
+        if provider is None:
+            _PROVIDER_CIRCUITS.clear()
+        else:
+            _PROVIDER_CIRCUITS.pop(provider, None)
+
+
+# ThreadPoolExecutor dùng chung cấp module (tránh tạo/hủy pool theo từng request)
+_SHARED_IO_EXECUTOR: Optional[ThreadPoolExecutor] = None
+_SHARED_IO_EXECUTOR_LOCK = threading.Lock()
+
+
+def _get_io_executor() -> ThreadPoolExecutor:
+    global _SHARED_IO_EXECUTOR
+    if _SHARED_IO_EXECUTOR is None:
+        with _SHARED_IO_EXECUTOR_LOCK:
+            if _SHARED_IO_EXECUTOR is None:
+                _SHARED_IO_EXECUTOR = ThreadPoolExecutor(max_workers=8, thread_name_prefix="vocab-io")
+    return _SHARED_IO_EXECUTOR
 
 # HTTP Session với connection pooling — tái sử dụng kết nối TCP thay vì tạo mới mỗi request
 _HTTP_SESSION = None
@@ -474,17 +556,97 @@ try:
 except Exception as e:
     logger.warning(f"Could not load offline_dict.json: {e}")
 
-_TRANSLATION_CACHE = {}
+_TRANSLATION_CACHE: OrderedDict = OrderedDict()  # {key_lower: (value, expires_at)}
 _TRANSLATION_CACHE_LOCK = threading.Lock()
+_TRANSLATION_CACHE_MAX = 4096
+_TRANSLATION_CACHE_TTL = 86400.0
+_LEAD_ARTICLE_RE = re.compile(r'^(?:to\s+|the\s+|a\s+|an\s+)')
+_NUMBERED_TRANS_RE = re.compile(r'\[(\d+)\]\s*([^\[\n]+)')
+_OPENDICT_MEANING_RE = re.compile(r'<td id="C_C"[^>]*>(.*?)</td>')
+_HTML_TAG_NAMED_RE = re.compile(r'</?[a-zA-Z][^>]*>')
+_HTML_TAG_ANY_RE = re.compile(r'<[^>]*>')
+_VN_MONO_PREFIX_RE = re.compile(
+    r'(?<!\w)(sự|nghỉ|thuở|chỗ|nghề|thợ)([a-zàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]{2,})(?!\w)',
+    re.IGNORECASE,
+)
+_WHITESPACE_RE = re.compile(r'\s+')
+_TRAILING_PUNCT_RE = re.compile(r'[\.,;:]+$')
+_UNTRANSLATED_PREFIXES = (
+    "(thuật ngữ",
+    "(không tìm thấy",
+    "(từ riêng",
+    "(từ không hợp lệ",
+    "mymemory",
+    "nghĩa đang cập nhật",
+)
 
-def get_translation_cache() -> Dict[str, str]:
-    """Tải trước toàn bộ kho từ vựng đã dịch vào RAM để tra cứu tức thì O(1)."""
-    global _TRANSLATION_CACHE
+
+def _is_sentence_text(text: str) -> bool:
+    """Nhận diện câu dài (>3 từ hoặc kết thúc bằng dấu câu .?!) để không gửi sang endpoint từ đơn."""
+    s = (text or "").strip()
+    if not s:
+        return False
+    return len(s.split()) > 3 or s[-1] in ".?!"
+
+
+def _is_untranslated_or_error(source_text: str, translated: Any) -> bool:
+    if not isinstance(translated, str):
+        return True
+    tv = translated.strip()
+    if not tv:
+        return True
+    tl = tv.lower()
+    if tl == (source_text or "").strip().lower():
+        return True
+    return tl.startswith(_UNTRANSLATED_PREFIXES)
+
+
+def _get_cached_translation(key: str) -> Optional[str]:
+    kl = (key or "").strip().lower()
+    if not kl:
+        return None
+    now = time.time()
+    with _TRANSLATION_CACHE_LOCK:
+        entry = _TRANSLATION_CACHE.get(kl)
+        if entry is None:
+            return None
+        if isinstance(entry, tuple) and len(entry) == 2:
+            val, expires_at = entry
+            if now < expires_at:
+                _TRANSLATION_CACHE.move_to_end(kl)
+                return copy.deepcopy(val)
+            del _TRANSLATION_CACHE[kl]
+            return None
+        _TRANSLATION_CACHE.move_to_end(kl)
+        return copy.deepcopy(entry)
+
+
+def _set_cached_translation(key: str, value: str, ttl: float = _TRANSLATION_CACHE_TTL) -> None:
+    kl = (key or "").strip().lower()
+    if not kl or _is_untranslated_or_error(kl, value):
+        return
+    expires_at = time.time() + float(ttl)
+    with _TRANSLATION_CACHE_LOCK:
+        if kl in _TRANSLATION_CACHE:
+            _TRANSLATION_CACHE.move_to_end(kl)
+        _TRANSLATION_CACHE[kl] = (value, expires_at)
+        while len(_TRANSLATION_CACHE) > _TRANSLATION_CACHE_MAX:
+            _TRANSLATION_CACHE.popitem(last=False)
+
+
+def _ensure_translation_cache_warmed() -> None:
+    """Tải trước kho từ vựng đã dịch vào OrderedDict LRU có giới hạn kích thước."""
     if not _TRANSLATION_CACHE:
+        now = time.time()
+        expires_at = now + _TRANSLATION_CACHE_TTL
         with _TRANSLATION_CACHE_LOCK:
             if not _TRANSLATION_CACHE:
                 for w, info in BUILTIN_VOCAB_DB.items():
-                    _TRANSLATION_CACHE[w.lower()] = info["vi"]
+                    if len(_TRANSLATION_CACHE) >= _TRANSLATION_CACHE_MAX:
+                        break
+                    vi = info.get("vi")
+                    if vi and not _is_untranslated_or_error(w, vi):
+                        _TRANSLATION_CACHE[w.lower()] = (vi, expires_at)
                 conn = None
                 try:
                     data_dir = os.environ.get("VOCAB_DATA_DIR", "").strip()
@@ -493,14 +655,16 @@ def get_translation_cache() -> Dict[str, str]:
                         if data_dir
                         else os.path.join(os.path.dirname(os.path.dirname(__file__)), "vocab.db")
                     )
-                    if os.path.exists(db_path):
+                    if os.path.exists(db_path) and len(_TRANSLATION_CACHE) < _TRANSLATION_CACHE_MAX:
                         conn = sqlite3.connect(db_path, timeout=5.0)
                         cursor = conn.cursor()
                         cursor.execute("SELECT word, meaning_vi FROM words WHERE meaning_vi != '' AND meaning_vi NOT LIKE '(Thuật ngữ%'")
                         for r in cursor.fetchall():
+                            if len(_TRANSLATION_CACHE) >= _TRANSLATION_CACHE_MAX:
+                                break
                             wl = r[0].lower()
-                            if wl not in _TRANSLATION_CACHE:
-                                _TRANSLATION_CACHE[wl] = r[1]
+                            if wl not in _TRANSLATION_CACHE and not _is_untranslated_or_error(wl, r[1]):
+                                _TRANSLATION_CACHE[wl] = (r[1], expires_at)
                 except Exception as e:
                     logger.warning(f"Could not pre-populate translation cache from DB: {e}", exc_info=True)
                 finally:
@@ -509,14 +673,36 @@ def get_translation_cache() -> Dict[str, str]:
                             conn.close()
                         except Exception:
                             pass
-    return _TRANSLATION_CACHE
+
+
+def get_translation_cache() -> Dict[str, str]:
+    """Trả về bản sao nông các mục chưa hết hạn trong translation cache (không lộ dict nội bộ)."""
+    _ensure_translation_cache_warmed()
+    now = time.time()
+    with _TRANSLATION_CACHE_LOCK:
+        snapshot: Dict[str, str] = {}
+        for k, entry in _TRANSLATION_CACHE.items():
+            if isinstance(entry, tuple) and len(entry) == 2:
+                val, expires_at = entry
+                if now < expires_at:
+                    snapshot[k] = val
+            else:
+                snapshot[k] = entry
+        return snapshot
 
 def translate_single_word_robust(word: str) -> Optional[str]:
-    """Dịch đơn lẻ một từ bằng chuỗi dự phòng đa tầng (Android GTX -> MyMemory -> OpenDict)."""
-    wl = word.strip().lower()
-    if not wl:
+    """Dịch đơn lẻ một từ bằng chuỗi dự phòng đa tầng (Android GTX -> MyMemory -> OpenDict).
+    Câu dài (>3 từ hoặc kết thúc .?!) được định tuyến sang translate_chunk_gtx, không gửi tới endpoint từ đơn."""
+    raw = (word or "").strip()
+    if not raw:
         return None
-    wl_base = re.sub(r'^(?:to\s+|the\s+|a\s+|an\s+)', '', wl).strip()
+    if _is_sentence_text(raw):
+        sent_res = translate_chunk_gtx([raw])
+        trans = sent_res.get(raw)
+        return trans if (trans and trans.strip().lower() != raw.lower()) else None
+
+    wl = raw.lower()
+    wl_base = _LEAD_ARTICLE_RE.sub('', wl).strip()
     if 'BUILTIN_VOCAB_DB' in globals():
         if wl in BUILTIN_VOCAB_DB and BUILTIN_VOCAB_DB[wl].get("vi"):
             return BUILTIN_VOCAB_DB[wl]["vi"]
@@ -536,28 +722,38 @@ def translate_single_word_robust(word: str) -> Optional[str]:
         logger.debug(f"Offline 108K lookup failed: {e}")
 
     # 1. Google Translate Android API (client=at)
-    try:
-        url = f"https://translate.googleapis.com/translate_a/single?client=at&sl=en&tl=vi&dt=t&q={requests.utils.quote(wl)}"
-        headers = {"User-Agent": "GoogleTranslate/6.28.0.05.419074577 (Linux; U; Android 12; Pixel 6)"}
-        r = get_http_session().get(url, headers=headers, timeout=4)
-        if r.status_code == 200:
-            data = r.json()
-            t = "".join([item[0] for item in data[0] if item[0]]).strip()
-            if t and t.lower() != wl:
-                return t
-    except Exception as e:
-        logger.debug(f"Android GTX translate failed: {e}")
+    if not is_provider_circuit_open("gtx"):
+        try:
+            url = f"https://translate.googleapis.com/translate_a/single?client=at&sl=en&tl=vi&dt=t&q={requests.utils.quote(wl)}"
+            headers = {"User-Agent": "GoogleTranslate/6.28.0.05.419074577 (Linux; U; Android 12; Pixel 6)"}
+            r = get_http_session().get(url, headers=headers, timeout=4)
+            if r.status_code == 200:
+                record_provider_success("gtx")
+                data = r.json()
+                t = "".join([item[0] for item in data[0] if item[0]]).strip()
+                if t and t.lower() != wl:
+                    return t
+            else:
+                record_provider_failure("gtx")
+        except Exception as e:
+            record_provider_failure("gtx")
+            logger.debug(f"Android GTX translate failed: {e}")
 
     # 2. MyMemory Translation API
-    try:
-        url = f"https://api.mymemory.translated.net/get?q={requests.utils.quote(wl)}&langpair=en|vi"
-        r = get_http_session().get(url, timeout=3)
-        if r.status_code == 200:
-            t = r.json().get("responseData", {}).get("translatedText", "").strip()
-            if t and t.lower() != wl and not t.startswith("MYMEMORY") and t != ".":
-                return t
-    except Exception as e:
-        logger.debug(f"MyMemory translate failed: {e}")
+    if not is_provider_circuit_open("mymemory"):
+        try:
+            url = f"https://api.mymemory.translated.net/get?q={requests.utils.quote(wl)}&langpair=en|vi"
+            r = get_http_session().get(url, timeout=3)
+            if r.status_code == 200:
+                record_provider_success("mymemory")
+                t = r.json().get("responseData", {}).get("translatedText", "").strip()
+                if t and t.lower() != wl and not t.startswith("MYMEMORY") and t != ".":
+                    return t
+            else:
+                record_provider_failure("mymemory")
+        except Exception as e:
+            record_provider_failure("mymemory")
+            logger.debug(f"MyMemory translate failed: {e}")
 
     # 3. Open English-Vietnamese Dictionary
     try:
@@ -566,9 +762,9 @@ def translate_single_word_robust(word: str) -> Optional[str]:
         if r.status_code == 200:
             data = r.json()
             content = data.get("en_vn", {}).get("data", {}).get("content", "")
-            meanings = re.findall(r'<td id="C_C"[^>]*>(.*?)</td>', content)
+            meanings = _OPENDICT_MEANING_RE.findall(content)
             for m in meanings:
-                txt = re.sub(r'<[^>]+>', '', m).strip()
+                txt = _HTML_TAG_ANY_RE.sub('', m).strip()
                 if txt and not txt.startswith('[') and txt != '■':
                     return txt
     except Exception as e:
@@ -577,16 +773,18 @@ def translate_single_word_robust(word: str) -> Optional[str]:
     return offline_en_fallback
 
 def translate_chunk_gtx(chunk: List[str]) -> Dict[str, str]:
-    """Dịch đa tầng (Multi-Tier Translation Engine): Android Client -> GTX Web -> MyMemory -> Local DB."""
+    """Dịch đa tầng (Multi-Tier Translation Engine): Offline Dict -> Android GTX -> Web GTX -> Single-word fallback."""
     results = {}
     missing = [w for w in chunk if w]
     if not missing:
         return results
 
-    # Bước 1: Ưu tiên tra từ điển local offline trước nếu có bản dịch chuẩn
+    # Bước 1: Ưu tiên tra từ điển local offline trước (chỉ áp dụng cho từ/cụm ngắn, không gửi câu)
     for w in list(missing):
+        if _is_sentence_text(w):
+            continue
         wl = w.lower().strip()
-        wl_base = re.sub(r'^(?:to\s+|the\s+|a\s+|an\s+)', '', wl).strip()
+        wl_base = _LEAD_ARTICLE_RE.sub('', wl).strip()
         if wl in BUILTIN_VOCAB_DB and BUILTIN_VOCAB_DB[wl].get("vi"):
             results[w] = BUILTIN_VOCAB_DB[wl]["vi"]
             missing.remove(w)
@@ -594,19 +792,20 @@ def translate_chunk_gtx(chunk: List[str]) -> Dict[str, str]:
             results[w] = BUILTIN_VOCAB_DB[wl_base]["vi"]
             missing.remove(w)
 
-    # Bước 1.5: Tra cứu siêu tốc từ điển 108.000 từ Offline (O(1) SQLite)
-    if missing:
+    # Bước 1.5: Tra cứu siêu tốc từ điển 108.000 từ Offline (O(1) SQLite) cho từ không phải câu
+    non_sentence_missing = [w for w in missing if not _is_sentence_text(w)]
+    if non_sentence_missing:
         try:
             from app.offline_full_dict import lookup_full_dict_bulk, VN_CHAR_REGEX
             query_keys = []
-            for w in missing:
+            for w in non_sentence_missing:
                 wl = w.lower().strip()
-                wl_base = re.sub(r'^(?:to\s+|the\s+|a\s+|an\s+)', '', wl).strip()
+                wl_base = _LEAD_ARTICLE_RE.sub('', wl).strip()
                 query_keys.extend([w, wl, wl_base])
             bulk_entries = lookup_full_dict_bulk(list(set(query_keys)))
-            for w in list(missing):
+            for w in list(non_sentence_missing):
                 wl = w.lower().strip()
-                wl_base = re.sub(r'^(?:to\s+|the\s+|a\s+|an\s+)', '', wl).strip()
+                wl_base = _LEAD_ARTICLE_RE.sub('', wl).strip()
                 entry = bulk_entries.get(w) or bulk_entries.get(wl) or bulk_entries.get(wl_base)
                 if entry:
                     m = entry.get("meaning_vi")
@@ -622,7 +821,7 @@ def translate_chunk_gtx(chunk: List[str]) -> Dict[str, str]:
     # Hàm trợ giúp gửi request Google Translate với delimiter đánh số và micro-batching chống gộp dòng
     def _call_gtx_service(url: str, headers: dict, words_batch: List[str]) -> Dict[str, str]:
         batch_res = {}
-        if not words_batch:
+        if not words_batch or is_provider_circuit_open("gtx"):
             return batch_res
 
         # Chiến lược 1: Thử với delimiter đánh số: "[0] word\n[1] word2..." để bảo toàn index chính xác
@@ -630,9 +829,10 @@ def translate_chunk_gtx(chunk: List[str]) -> Dict[str, str]:
         try:
             res = get_http_session().post(url, headers=headers, data={"q": numbered_text}, timeout=5)
             if res.status_code == 200:
+                record_provider_success("gtx")
                 data = res.json()
                 translated_text = "".join([item[0] for item in data[0] if item[0]])
-                matches = re.findall(r'\[(\d+)\]\s*([^\[\n]+)', translated_text)
+                matches = _NUMBERED_TRANS_RE.findall(translated_text)
                 for idx_str, trans_val in matches:
                     idx = int(idx_str)
                     if 0 <= idx < len(words_batch):
@@ -640,11 +840,14 @@ def translate_chunk_gtx(chunk: List[str]) -> Dict[str, str]:
                         tv = trans_val.strip()
                         if tv and tv.lower() != orig_w.lower():
                             batch_res[orig_w] = tv
+            else:
+                record_provider_failure("gtx")
         except Exception as e:
+            record_provider_failure("gtx")
             logger.debug(f"GTX numbered translation failed: {e}")
 
         unresolved = [wb for wb in words_batch if wb not in batch_res]
-        if not unresolved:
+        if not unresolved or is_provider_circuit_open("gtx"):
             return batch_res
 
         # Chiến lược 2: Thử newline chuẩn nếu còn từ chưa dịch
@@ -652,6 +855,7 @@ def translate_chunk_gtx(chunk: List[str]) -> Dict[str, str]:
         try:
             res = get_http_session().post(url, headers=headers, data={"q": raw_text}, timeout=5)
             if res.status_code == 200:
+                record_provider_success("gtx")
                 data = res.json()
                 translated_text = "".join([item[0] for item in data[0] if item[0]])
                 lines = [line.strip() for line in translated_text.split("\n") if line.strip()]
@@ -660,13 +864,15 @@ def translate_chunk_gtx(chunk: List[str]) -> Dict[str, str]:
                         if t and t.lower() != w.lower():
                             batch_res[w] = t
                 else:
-                    # Khi len(lines) != len(unresolved), KHÔNG BỎ CUỘC!
-                    # Tách thành các cụm siêu nhỏ (micro-batches) 2-3 từ để dịch chuẩn xác
+                    # Tách thành các cụm nhỏ (micro-batches) 2-3 mục để dịch chuẩn xác
                     for mini_chunk in [unresolved[j:j+3] for j in range(0, len(unresolved), 3)]:
+                        if is_provider_circuit_open("gtx"):
+                            break
                         mini_text = "\n".join(mini_chunk)
                         try:
                             m_res = get_http_session().post(url, headers=headers, data={"q": mini_text}, timeout=3)
                             if m_res.status_code == 200:
+                                record_provider_success("gtx")
                                 m_data = m_res.json()
                                 m_trans = "".join([item[0] for item in m_data[0] if item[0]])
                                 m_lines = [l.strip() for l in m_trans.split("\n") if l.strip()]
@@ -674,116 +880,67 @@ def translate_chunk_gtx(chunk: List[str]) -> Dict[str, str]:
                                     for mw, mt in zip(mini_chunk, m_lines):
                                         if mt and mt.lower() != mw.lower():
                                             batch_res[mw] = mt
+                            else:
+                                record_provider_failure("gtx")
                         except Exception:
-                            pass
+                            record_provider_failure("gtx")
+            else:
+                record_provider_failure("gtx")
         except Exception as e:
+            record_provider_failure("gtx")
             logger.debug(f"GTX raw text translation failed: {e}")
 
         return batch_res
 
     # Tier 1: Google Translate Android Client (client=at)
-    url_android = "https://translate.googleapis.com/translate_a/single?client=at&sl=en&tl=vi&dt=t"
-    headers_android = {
-        "User-Agent": "GoogleTranslate/6.28.0.05.419074577 (Linux; U; Android 12; Pixel 6)"
-    }
-    t1_res = _call_gtx_service(url_android, headers_android, missing)
-    for w, t in t1_res.items():
-        results[w] = t
-    missing = [w for w in missing if w not in results]
+    if not is_provider_circuit_open("gtx"):
+        url_android = "https://translate.googleapis.com/translate_a/single?client=at&sl=en&tl=vi&dt=t"
+        headers_android = {
+            "User-Agent": "GoogleTranslate/6.28.0.05.419074577 (Linux; U; Android 12; Pixel 6)"
+        }
+        t1_res = _call_gtx_service(url_android, headers_android, missing)
+        for w, t in t1_res.items():
+            results[w] = t
+        missing = [w for w in missing if w not in results]
 
     if not missing:
         return results
 
     # Tier 2: Google Translate Web Client (client=gtx)
-    url_gtx = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=vi&dt=t"
-    headers_web = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
-    }
-    t2_res = _call_gtx_service(url_gtx, headers_web, missing)
-    for w, t in t2_res.items():
-        results[w] = t
-    missing = [w for w in missing if w not in results]
+    if not is_provider_circuit_open("gtx"):
+        url_gtx = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=vi&dt=t"
+        headers_web = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
+        }
+        t2_res = _call_gtx_service(url_gtx, headers_web, missing)
+        for w, t in t2_res.items():
+            results[w] = t
+        missing = [w for w in missing if w not in results]
 
     if not missing:
         return results
 
-    # Tier 3: Dịch đơn lẻ qua translate_single_word_robust và MyMemory
+    # Tier 3: Dịch đơn lẻ qua translate_single_word_robust (chỉ cho từ đơn, không gửi câu)
     for w in list(missing):
+        if _is_sentence_text(w):
+            continue
         single_vi = translate_single_word_robust(w)
         if single_vi and single_vi.lower() != w.lower():
             results[w] = single_vi
             missing.remove(w)
 
-    if not missing:
-        return results
-
-    # Tier 4: Tra cứu gốc từ (stem/lemma) trong 108K offline dictionary và BUILTIN_VOCAB_DB
-    # ĐẢM BẢO KHÔNG BAO GIỜ TRẢ VỀ TỪ TIẾNG ANH CHƯA DỊCH
-    try:
-        from app.offline_full_dict import lookup_full_dict
-        for w in list(missing):
-            wl = w.lower().strip()
-            wl_base = re.sub(r'^(?:to\s+|the\s+|a\s+|an\s+)', '', wl).strip()
-            # Thử tra wl_base
-            dict_res = lookup_full_dict(wl_base) or lookup_full_dict(wl)
-            if dict_res and dict_res.get("meaning_vi") and dict_res["meaning_vi"].lower() != wl:
-                results[w] = dict_res["meaning_vi"]
-                missing.remove(w)
-                continue
-
-            # Thử cởi bỏ các hậu tố phổ biến: -ing, -ed, -s, -es, -ly, -ness, -ment, -er, -est, -tion
-            stems = []
-            if wl.endswith("ing") and len(wl) > 5:
-                stems.extend([wl[:-3], wl[:-3] + "e"])
-            elif wl.endswith("ed") and len(wl) > 4:
-                stems.extend([wl[:-2], wl[:-1]])
-            elif wl.endswith("ly") and len(wl) > 4:
-                stems.extend([wl[:-2], wl[:-3] + "y"])
-            elif wl.endswith("ness") and len(wl) > 6:
-                stems.extend([wl[:-4], wl[:-4] + "y"])
-            elif wl.endswith("ment") and len(wl) > 6:
-                stems.append(wl[:-4])
-            elif wl.endswith("es") and len(wl) > 4:
-                stems.extend([wl[:-2], wl[:-1]])
-            elif wl.endswith("s") and len(wl) > 3:
-                stems.append(wl[:-1])
-
-            stem_found = False
-            for stem in stems:
-                stem_dict = lookup_full_dict(stem)
-                if stem_dict and stem_dict.get("meaning_vi") and stem_dict["meaning_vi"].lower() != stem:
-                    results[w] = stem_dict["meaning_vi"]
-                    missing.remove(w)
-                    stem_found = True
-                    break
-    except Exception as e:
-        logger.debug(f"Stem fallback lookup failed: {e}")
-
-    # Fallback cuối cùng cho những từ còn lại
-    for w in chunk:
-        if w not in results:
-            wl = w.lower().strip()
-            wl_base = re.sub(r'^(?:to\s+|the\s+|a\s+|an\s+)', '', wl).strip()
-            if wl in BUILTIN_VOCAB_DB and BUILTIN_VOCAB_DB[wl].get("vi"):
-                results[w] = BUILTIN_VOCAB_DB[wl]["vi"]
-            elif wl_base in BUILTIN_VOCAB_DB and BUILTIN_VOCAB_DB[wl_base].get("vi"):
-                results[w] = BUILTIN_VOCAB_DB[wl_base]["vi"]
-            else:
-                s = translate_single_word_robust(wl_base)
-                results[w] = s if (s and s.lower() != wl) else w
-
     return results
 
 def batch_translate_gtx(words: List[str], batch_size: int = 60, max_workers: int = 8) -> Dict[str, str]:
-    """Dịch siêu tốc danh sách từ vựng EN sang VI với cache O(1) và đa luồng."""
-    cache = get_translation_cache()
+    """Dịch siêu tốc danh sách từ vựng EN sang VI với cache LRU O(1) và shared thread pool."""
+    _ensure_translation_cache_warmed()
     translations = {}
     missing_words = []
 
     for w in words:
-        wl = w.lower()
-        if wl in cache:
-            translations[w] = cache[wl]
+        cached = _get_cached_translation(w)
+        if cached is not None:
+            translations[w] = cached
         else:
             missing_words.append(w)
 
@@ -791,16 +948,16 @@ def batch_translate_gtx(words: List[str], batch_size: int = 60, max_workers: int
         return translations
 
     chunks = [missing_words[i:i + batch_size] for i in range(0, len(missing_words), batch_size)]
-    with ThreadPoolExecutor(max_workers=max_workers) as executor:
-        future_to_chunk = {executor.submit(translate_chunk_gtx, chunk): chunk for chunk in chunks}
-        for future in as_completed(future_to_chunk):
-            try:
-                res_dict = future.result()
-                translations.update(res_dict)
-                for k, v in res_dict.items():
-                    cache[k.lower()] = v
-            except Exception as e:
-                logger.warning(f"Translation worker thread exception: {e}")
+    executor = _get_io_executor()
+    future_to_chunk = {executor.submit(translate_chunk_gtx, chunk): chunk for chunk in chunks}
+    for future in as_completed(future_to_chunk):
+        try:
+            res_dict = future.result()
+            translations.update(res_dict)
+            for k, v in res_dict.items():
+                _set_cached_translation(k, v)
+        except Exception as e:
+            logger.warning(f"Translation worker thread exception: {e}")
 
     return translations
 
@@ -832,6 +989,23 @@ GLUED_VN_MAP = {
     'phụnữ': 'phụ nữ', 'phụhuynh': 'phụ huynh'
 }
 
+_GLUED_VN_LOWER = {k.lower(): v for k, v in GLUED_VN_MAP.items()}
+_GLUED_VN_RE = re.compile(
+    "|".join(re.escape(k) for k in sorted(GLUED_VN_MAP, key=len, reverse=True)),
+    re.IGNORECASE,
+)
+
+
+def _glued_vn_repl(match: re.Match) -> str:
+    m_text = match.group(0)
+    separated = _GLUED_VN_LOWER[m_text.lower()]
+    if m_text.isupper():
+        return separated.upper()
+    if m_text[0].isupper():
+        return separated.capitalize()
+    return separated
+
+
 def clean_vietnamese_text(text: str) -> str:
     """Loại bỏ lỗi dính chữ do font chữ OCR/PDF trong văn bản tiếng Việt, loại bỏ triệt để thẻ HTML, giải mã HTML entity và chuẩn hóa Unicode."""
     if not text:
@@ -839,30 +1013,20 @@ def clean_vietnamese_text(text: str) -> str:
     # Giải mã HTML entity (ví dụ &#39;, &quot;, &amp;)
     s = html.unescape(text.strip())
     # Loại bỏ triệt để tất cả các thẻ HTML mở và đóng (kể cả thẻ hỏng như </i>)
-    s = re.sub(r'</?[a-zA-Z][^>]*>', '', s)
-    s = re.sub(r'<[^>]*>', '', s)
+    s = _HTML_TAG_NAMED_RE.sub('', s)
+    s = _HTML_TAG_ANY_RE.sub('', s)
     # Chuẩn hóa Unicode NFC chống lỗi vỡ dấu tổ hợp NFD
     s = unicodedata.normalize('NFC', s)
-    
-    for glued, separated in GLUED_VN_MAP.items():
-        pattern = re.compile(re.escape(glued), re.IGNORECASE)
-        def repl(match):
-            m_text = match.group(0)
-            if m_text.isupper():
-                return separated.upper()
-            elif m_text[0].isupper():
-                return separated.capitalize()
-            return separated
-        s = pattern.sub(repl, s)
-        
+    # Tách từ dính trong một lượt regex pre-compiled
+    s = _GLUED_VN_RE.sub(_glued_vn_repl, s)
     # Tách từ cho tiền tố monosyllabic phổ biến: sự, nghỉ, thuở, chỗ, nghề, thợ
-    s = re.sub(r'(?<!\w)(sự|nghỉ|thuở|chỗ|nghề|thợ)([a-zàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]{2,})(?!\w)', r'\1 \2', s, flags=re.IGNORECASE)
+    s = _VN_MONO_PREFIX_RE.sub(r'\1 \2', s)
     # Loại bỏ thẻ HTML còn sót và chuẩn hóa khoảng trắng
-    s = re.sub(r'</?[a-zA-Z][^>]*>', '', s)
-    s = re.sub(r'<[^>]*>', '', s)
-    s = re.sub(r'\s+', ' ', s).strip()
+    s = _HTML_TAG_NAMED_RE.sub('', s)
+    s = _HTML_TAG_ANY_RE.sub('', s)
+    s = _WHITESPACE_RE.sub(' ', s).strip()
     # Loại bỏ dấu câu thừa ở đuôi bản dịch
-    s = re.sub(r'[\.,;:]+$', '', s).strip()
+    s = _TRAILING_PUNCT_RE.sub('', s).strip()
     return s
 
 CURATED_SENTENCES = {
@@ -1181,6 +1345,20 @@ def generate_smart_distractors(item: Dict[str, Any], pool: Optional[Any] = None,
 
     return formatted_selected
 
+_STRUCT_PIPE4_RE = re.compile(r'^([A-Za-z][A-Za-z0-9\s\(\)\-\'\,\./]{1,40}?)\s*\|\s*([A-Za-z\s\.,\(\)]+?)\s*\|\s*(/[^/\n]+/|\[[^\]\n]+\])\s*\|\s*(.+)$', re.I)
+_STRUCT_PIPE3_RE = re.compile(r'^([A-Za-z][A-Za-z0-9\s\(\)\-\'\,\./]{1,40}?)\s*\|\s*(/[^/\n]+/|\[[^\]\n]+\])\s*\|\s*(.+)$', re.I)
+_STRUCT_STD_RE = re.compile(
+    r'^([A-Za-z][A-Za-z0-9\s\(\)\-\'\,\./]{1,40}?)\s+'
+    r'((?:(?:adj(?:ective)?|adv(?:erb)?|v(?:erb)?|n(?:oun)?|prep(?:osition)?|conj(?:unction)?|pron(?:oun)?|phrase|phrasal(?:\s+verb)?|idiom)\.?[\s,]*)+)\s+'
+    r'(/[^/\n]+/|\[[^\]\n]+\])\s*(.*)$',
+    re.I
+)
+_STRUCT_COLON_RE = re.compile(
+    r'^([A-Za-z][A-Za-z0-9\s\-\'\.]{1,40}?)\s*(?:\(([a-z\s,\.]+)\)\s*)?(?:(/[^/\n]+/|\[[^\]\n]+\])\s*)?[:–-]\s*([^\n]+)$',
+    re.I
+)
+
+
 def extract_structured_vocab_entries(text: str, max_words: Optional[int] = 0) -> List[Dict[str, Any]]:
     """
     CHIẾN LƯỢC 1: Bóc tách danh sách / bảng từ vựng có cấu trúc từ tài liệu:
@@ -1195,18 +1373,8 @@ def extract_structured_vocab_entries(text: str, max_words: Optional[int] = 0) ->
     seen = set()
     is_unlimited = (max_words is None or max_words <= 0)
 
-    reg_pipe4 = re.compile(r'^([A-Za-z][A-Za-z0-9\s\(\)\-\'\,\./]{1,40}?)\s*\|\s*([A-Za-z\s\.,\(\)]+?)\s*\|\s*(/[^/\n]+/|\[[^\]\n]+\])\s*\|\s*(.+)$', re.I)
-    reg_pipe3 = re.compile(r'^([A-Za-z][A-Za-z0-9\s\(\)\-\'\,\./]{1,40}?)\s*\|\s*(/[^/\n]+/|\[[^\]\n]+\])\s*\|\s*(.+)$', re.I)
-    reg_std = re.compile(
-        r'^([A-Za-z][A-Za-z0-9\s\(\)\-\'\,\./]{1,40}?)\s+'
-        r'((?:(?:adj(?:ective)?|adv(?:erb)?|v(?:erb)?|n(?:oun)?|prep(?:osition)?|conj(?:unction)?|pron(?:oun)?|phrase|phrasal(?:\s+verb)?|idiom)\.?[\s,]*)+)\s+'
-        r'(/[^/\n]+/|\[[^\]\n]+\])\s*(.*)$',
-        re.I
-    )
-    reg_colon = re.compile(
-        r'^([A-Za-z][A-Za-z0-9\s\-\'\.]{1,40}?)\s*(?:\(([a-z\s,\.]+)\)\s*)?(?:(/[^/\n]+/|\[[^\]\n]+\])\s*)?[:–-]\s*([^\n]+)$',
-        re.I
-    )
+    reg_std = _STRUCT_STD_RE
+    reg_colon = _STRUCT_COLON_RE
 
     sentences = split_into_sentences(text)
     context_map = build_word_context_map(sentences)
@@ -1342,11 +1510,6 @@ def extract_structured_vocab_entries(text: str, max_words: Optional[int] = 0) ->
         if not item.get("example_vi"):
             sent = item.get("example_sentence", "").strip()
             trans_vi = trans_sentences_map.get(sent, "")
-            if not trans_vi and sent:
-                try:
-                    trans_vi = translate_single_word_robust(sent)
-                except Exception:
-                    pass
             if not trans_vi or trans_vi.lower() == sent.lower():
                 w = item.get("word", "")
                 m = item.get("meaning_vi", "")
@@ -1520,11 +1683,6 @@ def extract_prose_vocab_entries(text: str, max_words: Optional[int] = 0) -> List
         if not item.get("example_vi"):
             sent = item.get("example_sentence", "").strip()
             trans_vi = trans_sentences_map.get(sent, "")
-            if not trans_vi and sent:
-                try:
-                    trans_vi = translate_single_word_robust(sent)
-                except Exception:
-                    pass
             if not trans_vi or trans_vi.lower() == sent.lower():
                 w = item.get("word", "")
                 m = item.get("meaning_vi", "")
@@ -1541,9 +1699,9 @@ def extract_with_builtin_engine(text: str, max_words: Optional[int] = 0) -> List
     - Sinh các phương án gây nhiễu (distractors) thực tế cùng từ loại cho bài kiểm tra trắc nghiệm.
     """
     is_unlimited = (max_words is None or max_words <= 0)
-    
-    # Thử bóc tách theo cấu trúc danh sách / bảng từ vựng trước
-    structured = extract_structured_vocab_entries(text, max_words=0)
+    # Áp dụng giới hạn max_words TRƯỚC khi dịch câu ví dụ (tối thiểu 5 để phân biệt structured vs prose)
+    structured_limit = 0 if is_unlimited else max(5, int(max_words))
+    structured = extract_structured_vocab_entries(text, max_words=structured_limit)
     if len(structured) >= 5:
         results = structured if is_unlimited else structured[:max_words]
     else:
@@ -1670,30 +1828,31 @@ def extract_with_ai(
         items = _coerce_vocab_items_list(parsed)
         return items, used_m, err
 
-    workers = min(4, len(text_chunks))
-    with ThreadPoolExecutor(max_workers=workers) as executor:
-        futures = [executor.submit(_run_chunk, chunk) for chunk in text_chunks]
-        for f in as_completed(futures):
-            try:
-                items, used_m, err = f.result()
-                if used_m and not used_model_holder:
-                    used_model_holder = used_m
-                if err and not last_error:
-                    last_error = err
-                if items:
-                    for item in items:
-                        if not isinstance(item, dict):
-                            continue
-                        w_clean = (item.get("word") or "").strip().lower()
-                        if w_clean and is_valid_vocab_word(w_clean) and w_clean not in seen_words:
-                            seen_words.add(w_clean)
-                            if item.get("meaning_vi"):
-                                item["meaning_vi"] = clean_vietnamese_text(str(item["meaning_vi"]))
-                            all_extracted.append(item)
-                            if len(all_extracted) >= effective_max:
-                                return all_extracted, used_model_holder or eff_model, None
-            except Exception as e:
-                logger.warning(f"AI chunk future retrieval failed: {e}")
+    executor = _get_io_executor()
+    futures = [executor.submit(_run_chunk, chunk) for chunk in text_chunks]
+    for f in as_completed(futures):
+        try:
+            items, used_m, err = f.result()
+            if used_m and not used_model_holder:
+                used_model_holder = used_m
+            if err and not last_error:
+                last_error = err
+            if items:
+                for item in items:
+                    if not isinstance(item, dict):
+                        continue
+                    w_clean = (item.get("word") or "").strip().lower()
+                    if w_clean and is_valid_vocab_word(w_clean) and w_clean not in seen_words:
+                        seen_words.add(w_clean)
+                        if item.get("meaning_vi"):
+                            item["meaning_vi"] = clean_vietnamese_text(str(item["meaning_vi"]))
+                        all_extracted.append(item)
+                        if len(all_extracted) >= effective_max:
+                            for rem in futures:
+                                rem.cancel()
+                            return all_extracted, used_model_holder or eff_model, None
+        except Exception as e:
+            logger.warning(f"AI chunk future retrieval failed: {e}")
 
     if all_extracted:
         return all_extracted, used_model_holder or eff_model, None
@@ -1744,7 +1903,7 @@ def process_document_vocabulary(
             meta_out["ai_warning"] = redact_secret(eff_cfg["config_error"], gemini_api_key)
 
     if eff_cfg["is_configured"]:
-        ai_limit = 100 if is_unlimited else min(100, limit)
+        ai_limit = 500 if is_unlimited else limit
         ai_words, used_model, ai_err = extract_with_ai(
             text=text,
             provider=eff_cfg["provider"],
@@ -3919,8 +4078,11 @@ _TFIDF_STOPWORDS = frozenset({
 })
 
 
+_TFIDF_TOKEN_RE = re.compile(r"[a-z]+")
+
+
 def _tokenize_tfidf(text: str) -> List[str]:
-    return [tok for tok in re.findall(r"[a-z]+", text.lower()) if tok not in _TFIDF_STOPWORDS]
+    return [tok for tok in _TFIDF_TOKEN_RE.findall(text.lower()) if tok not in _TFIDF_STOPWORDS]
 
 
 def _pure_tfidf_cosine_similarities(corpus: List[str]) -> List[float]:
@@ -4330,33 +4492,38 @@ Return ONLY JSON without markdown commentary.
     need_syn = len(raw_syns) < 12
     need_def = True
 
-    datamuse_results = {}
-    if need_syn or need_ant or need_def:
-        def _fetch_dm(endpoint_params: dict) -> list:
-            try:
-                r = get_http_session().get("https://api.datamuse.com/words", params=endpoint_params, timeout=1.5)
-                if r.status_code == 200:
-                    return r.json()
-            except Exception as e:
-                logger.debug(f"Datamuse API call failed: {e}")
+    def _fetch_dm(endpoint_params: dict) -> list:
+        if is_provider_circuit_open("datamuse"):
             return []
+        try:
+            r = get_http_session().get("https://api.datamuse.com/words", params=endpoint_params, timeout=1.5)
+            if r.status_code == 200:
+                record_provider_success("datamuse")
+                return r.json()
+            record_provider_failure("datamuse")
+        except Exception as e:
+            record_provider_failure("datamuse")
+            logger.debug(f"Datamuse API call failed: {e}")
+        return []
 
-        with ThreadPoolExecutor(max_workers=4) as dm_executor:
-            dm_futures = {}
-            if need_syn:
-                dm_futures["syn"] = dm_executor.submit(_fetch_dm, {"rel_syn": clean_word, "md": "dp", "max": 35})
-                dm_futures["ml"] = dm_executor.submit(_fetch_dm, {"ml": clean_word, "md": "dp", "max": 35})
-            if need_ant and not is_non_polar:
-                dm_futures["ant"] = dm_executor.submit(_fetch_dm, {"rel_ant": clean_word, "md": "dp", "max": 25})
-            # Luôn luôn fetch định nghĩa tiếng Anh của từ gốc từ Datamuse để phục vụ TF-IDF cosine similarity
-            dm_futures["def"] = dm_executor.submit(_fetch_dm, {"sp": clean_word, "md": "dp", "max": 1})
+    datamuse_results = {}
+    if (need_syn or need_ant or need_def) and not is_provider_circuit_open("datamuse"):
+        dm_executor = _get_io_executor()
+        dm_futures = {}
+        if need_syn:
+            dm_futures["syn"] = dm_executor.submit(_fetch_dm, {"rel_syn": clean_word, "md": "dp", "max": 35})
+            dm_futures["ml"] = dm_executor.submit(_fetch_dm, {"ml": clean_word, "md": "dp", "max": 35})
+        if need_ant and not is_non_polar:
+            dm_futures["ant"] = dm_executor.submit(_fetch_dm, {"rel_ant": clean_word, "md": "dp", "max": 25})
+        # Luôn luôn fetch định nghĩa tiếng Anh của từ gốc từ Datamuse để phục vụ TF-IDF cosine similarity
+        dm_futures["def"] = dm_executor.submit(_fetch_dm, {"sp": clean_word, "md": "dp", "max": 1})
 
-            for key, fut in dm_futures.items():
-                try:
-                    datamuse_results[key] = fut.result()
-                except Exception as e:
-                    logger.debug(f"Datamuse future {key} failed: {e}")
-                    datamuse_results[key] = []
+        for key, fut in dm_futures.items():
+            try:
+                datamuse_results[key] = fut.result()
+            except Exception as e:
+                logger.debug(f"Datamuse future {key} failed: {e}")
+                datamuse_results[key] = []
 
     # Xử lý kết quả định nghĩa và POS từ Datamuse nếu có
     datamuse_def_sentence = ""
@@ -4884,6 +5051,8 @@ _TOPIC_CACHE_TTL = 3600
 
 def _translate_vi_to_en_topic(vi_text: str) -> str:
     """Dịch nhanh chủ đề tiếng Việt sang từ khóa tiếng Anh để mở rộng ngữ nghĩa."""
+    if is_provider_circuit_open("gtx"):
+        return ""
     try:
         r = get_http_session().get(
             "https://translate.googleapis.com/translate_a/single",
@@ -4892,12 +5061,16 @@ def _translate_vi_to_en_topic(vi_text: str) -> str:
             timeout=1.5,
         )
         if r.status_code == 200:
+            record_provider_success("gtx")
             data = r.json()
             en = "".join(item[0] for item in (data[0] or []) if item and item[0]).strip().lower()
             en = re.sub(r"[^a-zA-Z\s\-]", "", en).strip()
             if en and len(en) >= 2:
                 return en
+        else:
+            record_provider_failure("gtx")
     except Exception as e:
+        record_provider_failure("gtx")
         logger.debug(f"Topic vi->en translate failed: {e}")
     return ""
 
@@ -4935,7 +5108,7 @@ def search_topic_vocabulary(
         cached = _TOPIC_SEARCH_CACHE.get(cache_key)
         if cached and (time.time() - cached["ts"]) < _TOPIC_CACHE_TTL:
             _TOPIC_SEARCH_CACHE.move_to_end(cache_key)
-            return cached["data"]
+            return copy.deepcopy(cached["data"])
 
     q_lower = q.lower()
     vi_terms: List[str] = []
@@ -4983,7 +5156,7 @@ def search_topic_vocabulary(
     dm_pos_hints: Dict[str, str] = {}
     dm_dict_map: Dict[str, Dict[str, Any]] = {}
 
-    if en_terms:
+    if en_terms and not is_provider_circuit_open("datamuse"):
         en_primary = en_terms[0]
         dm_raw: List[Dict[str, Any]] = []
         try:
@@ -4994,18 +5167,25 @@ def search_topic_vocabulary(
                 timeout=1.5,
             )
             if r1.status_code == 200:
+                record_provider_success("datamuse")
                 dm_raw.extend(r1.json() or [])
                 dm_used = True
-            if " " not in en_primary:
+            else:
+                record_provider_failure("datamuse")
+            if " " not in en_primary and not is_provider_circuit_open("datamuse"):
                 r2 = sess.get(
                     "https://api.datamuse.com/words",
                     params={"rel_trg": en_primary, "md": "p", "max": 30},
                     timeout=1.5,
                 )
                 if r2.status_code == 200:
+                    record_provider_success("datamuse")
                     dm_raw.extend(r2.json() or [])
                     dm_used = True
+                else:
+                    record_provider_failure("datamuse")
         except Exception as e:
+            record_provider_failure("datamuse")
             logger.debug(f"Datamuse topic lookup failed: {e}")
 
         dm_words: List[str] = []
@@ -5134,7 +5314,7 @@ def search_topic_vocabulary(
 
     if dm_used or not en_terms:
         with _TOPIC_CACHE_LOCK:
-            _TOPIC_SEARCH_CACHE[cache_key] = {"data": payload, "ts": time.time()}
+            _TOPIC_SEARCH_CACHE[cache_key] = {"data": copy.deepcopy(payload), "ts": time.time()}
             if len(_TOPIC_SEARCH_CACHE) > _TOPIC_CACHE_MAX:
                 _TOPIC_SEARCH_CACHE.popitem(last=False)
 

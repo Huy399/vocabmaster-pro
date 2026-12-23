@@ -220,8 +220,13 @@ html.dark .uiv-flashcard-shell:hover::after {
 
 .uiv-flashcard-shell .flashcard-inner {
   transform-style: preserve-3d;
-  will-change: transform;
   transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.uiv-flashcard-shell:hover .flashcard-inner,
+.uiv-flashcard-shell:focus-within .flashcard-inner,
+.uiv-flashcard-shell .flashcard-inner.is-flipped {
+  will-change: transform;
 }
 
 .uiv-flashcard-shell .flashcard-inner.is-flipped {
@@ -789,7 +794,6 @@ html.dark .extracted-vocab-card:hover {
   opacity: 0.18;
   pointer-events: none;
   z-index: -2;
-  will-change: transform;
   animation: uivBorderBeamRotate 8s linear infinite;
   animation-play-state: paused;
   transition: opacity 0.3s ease;
@@ -820,6 +824,7 @@ html.dark .extracted-vocab-card:hover {
 
 .uiv-beam-card:hover::before {
   opacity: 0.75;
+  will-change: transform;
   animation-play-state: running;
 }
 
@@ -856,6 +861,7 @@ html.dark .uiv-beam-card:hover {
 
 html.dark .uiv-beam-card:hover::before {
   opacity: 0.75;
+  will-change: transform;
   animation-play-state: running;
 }
 
@@ -882,7 +888,6 @@ html.dark .uiv-beam-card:hover::after {
   border-radius: 50%;
   filter: blur(18px);
   opacity: 0.15;
-  will-change: transform;
   animation: uivFloatingOrb 4.2s ease-in-out infinite;
   animation-play-state: paused;
   transition: opacity 0.35s ease;
@@ -894,6 +899,7 @@ html.dark .uiv-floating-orbs .uiv-orb {
 
 .uiv-beam-card:hover .uiv-floating-orbs .uiv-orb {
   opacity: 0.28;
+  will-change: transform;
   animation-play-state: running;
 }
 

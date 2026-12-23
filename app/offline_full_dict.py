@@ -922,7 +922,7 @@ def get_db_connection() -> Optional[sqlite3.Connection]:
             conn = sqlite3.connect(uri, uri=True, check_same_thread=False, timeout=5.0)
             conn.execute("PRAGMA query_only = ON")
             conn.execute("PRAGMA mmap_size = 268435456")  # 256MB Memory Map
-            conn.execute("PRAGMA cache_size = -64000")    # 64MB RAM Page Cache
+            conn.execute("PRAGMA cache_size = -8000")     # 8MB RAM Page Cache
             conn.execute("PRAGMA temp_store = MEMORY")
             _local.dict_conn = conn
         except Exception as e:
@@ -1768,6 +1768,7 @@ TOPIC_DOMAIN_MAP: Dict[str, Tuple[List[str], List[str], List[str]]] = {
     "military": (["quân sự"], ["military", "army"], ["quân sự"]),
     "quân sự": (["quân sự"], ["military", "army"], ["quân sự"]),
     "job": (["việc làm", "nghề nghiệp", "phỏng vấn"], ["job", "career", "interview"], ["việc làm", "nghề nghiệp"]),
+    "interview": (["phỏng vấn", "tuyển dụng", "việc làm"], ["interview", "recruitment", "job"], ["phỏng vấn", "việc làm"]),
     "career": (["nghề nghiệp", "việc làm"], ["career", "employment"], ["nghề nghiệp", "việc làm"]),
     "việc làm": (["việc làm", "nghề nghiệp"], ["job", "employment"], ["việc làm", "nghề nghiệp"]),
     "phỏng vấn": (["phỏng vấn", "tuyển dụng"], ["interview", "recruitment"], ["phỏng vấn"]),

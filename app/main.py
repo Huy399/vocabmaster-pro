@@ -9,6 +9,7 @@ import hmac
 import json
 import shutil
 import time
+import asyncio
 import logging
 import threading
 import urllib.parse
@@ -40,7 +41,7 @@ from app.parsers import (
     extract_text_from_csv, clean_text
 )
 from fastapi.middleware.gzip import GZipMiddleware
-from app.offline_full_dict import VN_CHAR_REGEX
+from app.offline_full_dict import VN_CHAR_REGEX, ensure_fts_index
 from app.vocab_engine import (
     process_document_vocabulary, clean_vietnamese_text, generate_smart_distractors,
     fetch_thesaurus, get_http_session, translate_smart_with_ai, search_topic_vocabulary, IDIOMS_MAP
@@ -76,11 +77,59 @@ CONTRACTION_REPLACEMENTS = {
     r"\b([a-zA-Z]+)['’]s\b": r"\1 is",
 }
 
+def _warn_if_ephemeral_data_dir(data_dir: str, mounts_path: str = "/proc/mounts") -> bool:
+    """Warn on startup when VOCAB_DATA_DIR resides on ephemeral rootfs '/' in Render/container."""
+    raw_dir = (data_dir or "").strip() or os.path.dirname(os.path.abspath(app_db.DB_PATH))
+    resolved = os.path.realpath(raw_dir)
+    on_render = bool((os.environ.get("RENDER") or "").strip())
+    in_container_app = resolved == "/app" or resolved.startswith("/app/")
+    if not on_render and not in_container_app:
+        return False
+
+    matched_mount = None
+    try:
+        if os.path.exists(mounts_path):
+            with open(mounts_path, "r", encoding="utf-8", errors="ignore") as f:
+                for line in f:
+                    parts = line.split()
+                    if len(parts) < 2:
+                        continue
+                    mp = parts[1].replace("\\040", " ")
+                    if resolved == mp or (mp == "/" or resolved.startswith(mp.rstrip("/") + "/")):
+                        if matched_mount is None or len(mp) > len(matched_mount):
+                            matched_mount = mp
+    except OSError:
+        matched_mount = None
+
+    if matched_mount is None:
+        cur = resolved
+        while True:
+            if os.path.ismount(cur) or cur == "/":
+                matched_mount = cur
+                break
+            parent = os.path.dirname(cur)
+            if parent == cur:
+                matched_mount = "/"
+                break
+            cur = parent
+
+    if matched_mount == "/":
+        logger.warning(
+            "VOCAB_DATA_DIR (%s) is not mounted on a persistent disk; SQLite data may be lost on container restart.",
+            raw_dir,
+        )
+        return True
+    return False
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Initialize DB and purge leftover adversarial XSS payloads on startup."""
+    """Initialize DB, verify FTS index, check persistent disk, and purge leftover adversarial XSS payloads on startup."""
     init_db()
     cleanup_adversarial_records()
+    await run_in_threadpool(ensure_fts_index)
+    effective_data_dir = (os.environ.get("VOCAB_DATA_DIR") or "").strip() or os.path.dirname(os.path.abspath(app_db.DB_PATH))
+    _warn_if_ephemeral_data_dir(effective_data_dir)
     yield
 
 
@@ -95,14 +144,21 @@ DEFAULT_CORS_ORIGINS = [
     "http://127.0.0.1:8000",
     "http://localhost:3000",
 ]
+_CORS_RENDER_PLACEHOLDER = "https://<service>.onrender.com"
+
+
 def _resolve_cors_origins() -> list[str]:
     """Resolve allowed CORS/CSRF origins: explicit CORS_ORIGINS env, or defaults + RENDER_EXTERNAL_URL + PORT."""
     env_val = os.environ.get("CORS_ORIGINS", "")
-    explicit = [o.strip().rstrip("/") for o in env_val.split(",") if o.strip()]
+    raw_explicit = [o.strip().rstrip("/") for o in env_val.split(",") if o.strip()]
+    had_placeholder = any(o.lower() == _CORS_RENDER_PLACEHOLDER for o in raw_explicit)
+    explicit = [o for o in raw_explicit if o.lower() != _CORS_RENDER_PLACEHOLDER]
+    render_url = (os.environ.get("RENDER_EXTERNAL_URL") or "").strip().rstrip("/")
     if explicit:
+        if had_placeholder and render_url and render_url not in explicit:
+            explicit.append(render_url)
         return explicit
     origins = list(DEFAULT_CORS_ORIGINS)
-    render_url = (os.environ.get("RENDER_EXTERNAL_URL") or "").strip().rstrip("/")
     if render_url and render_url not in origins:
         origins.append(render_url)
     port = (os.environ.get("PORT") or "").strip()
@@ -115,48 +171,80 @@ def _resolve_cors_origins() -> list[str]:
 
 CORS_ORIGINS = _resolve_cors_origins()
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=CORS_ORIGINS,
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-_RATE_LIMIT_STORE = defaultdict(list)
+_RATE_LIMIT_STORE: OrderedDict = OrderedDict()
 _RATE_LIMIT_LOCK = threading.Lock()
 _RATE_LIMIT_WINDOW = 60  # seconds
 _LAST_RATE_LIMIT_CLEANUP = 0.0
+MAX_RATE_LIMIT_KEYS = 4096
+_STRICT_RATE_LIMIT = 25
+_STRICT_RATE_LIMIT_GROUPS = {
+    "/api/test-ai-key": "ai_key_test",
+    "/api/test-gemini-key": "ai_key_test",
+    "/api/ai/models": "ai_models",
+    "/api/words/enrich-thesaurus": "enrich",
+    "/api/translate-smart": "translate_smart",
+    "/api/upload": "upload",
+    "/api/upload-background": "upload",
+}
+
+
+def _classify_rate_limit(path: str) -> tuple[str, int]:
+    norm_path = path.rstrip("/") or "/"
+    strict_group = _STRICT_RATE_LIMIT_GROUPS.get(norm_path)
+    if strict_group is not None:
+        return strict_group, _STRICT_RATE_LIMIT
+    if "/api/thesaurus" in norm_path or "/api/tts" in norm_path:
+        return "medium", 180
+    return "default", 350
+
+
+def _record_rate_limit_hit(bucket_key: str, now: float, max_reqs: int) -> bool:
+    """Record a rate-limit hit under bounded OrderedDict; returns True if allowed, False if 429."""
+    global _LAST_RATE_LIMIT_CLEANUP
+    with _RATE_LIMIT_LOCK:
+        if (now - _LAST_RATE_LIMIT_CLEANUP > 60) or (len(_RATE_LIMIT_STORE) >= MAX_RATE_LIMIT_KEYS):
+            _LAST_RATE_LIMIT_CLEANUP = now
+            stale_keys = [
+                k for k, ts in list(_RATE_LIMIT_STORE.items())
+                if not ts or (now - ts[-1] >= _RATE_LIMIT_WINDOW)
+            ]
+            for k in stale_keys:
+                _RATE_LIMIT_STORE.pop(k, None)
+
+        existing = _RATE_LIMIT_STORE.get(bucket_key)
+        timestamps = [t for t in existing if now - t < _RATE_LIMIT_WINDOW] if existing else []
+        if len(timestamps) >= max_reqs:
+            _RATE_LIMIT_STORE[bucket_key] = timestamps
+            _RATE_LIMIT_STORE.move_to_end(bucket_key)
+            return False
+
+        if bucket_key not in _RATE_LIMIT_STORE:
+            while len(_RATE_LIMIT_STORE) >= MAX_RATE_LIMIT_KEYS:
+                _RATE_LIMIT_STORE.popitem(last=False)
+
+        timestamps.append(now)
+        _RATE_LIMIT_STORE[bucket_key] = timestamps
+        _RATE_LIMIT_STORE.move_to_end(bucket_key)
+        return True
+
 
 @app.middleware("http")
 async def rate_limit_middleware(request, call_next):
-    # Bỏ qua giới hạn cho static files và trang chủ
+    # Bỏ qua preflight OPTIONS, static files và trang chủ
+    if request.method.upper() == "OPTIONS":
+        return await call_next(request)
     path = request.url.path
     if path.startswith("/static") or path == "/" or path == "/favicon.ico":
         return await call_next(request)
 
     client_ip = request.client.host if request.client else "127.0.0.1"
-    now = time.time()
-
-    with _RATE_LIMIT_LOCK:
-        # Dọn dẹp các IP quá hạn để chống rò rỉ bộ nhớ
-        global _LAST_RATE_LIMIT_CLEANUP
-        if now - _LAST_RATE_LIMIT_CLEANUP > 60:
-            _LAST_RATE_LIMIT_CLEANUP = now
-            stale_ips = [ip for ip, ts in list(_RATE_LIMIT_STORE.items()) if not ts or (now - ts[-1] >= _RATE_LIMIT_WINDOW)]
-            for ip in stale_ips:
-                _RATE_LIMIT_STORE.pop(ip, None)
-
-        # Lọc các timestamp trong cửa sổ 60s gần nhất
-        timestamps = [t for t in _RATE_LIMIT_STORE[client_ip] if now - t < _RATE_LIMIT_WINDOW]
-        max_reqs = 180 if ("/api/thesaurus" in path or path == "/api/upload" or "/api/tts" in path or "/api/translate-smart" in path) else 350
-        if len(timestamps) >= max_reqs:
-            return JSONResponse(
-                status_code=429,
-                content={"detail": "Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau 1 phút."}
-            )
-        timestamps.append(now)
-        _RATE_LIMIT_STORE[client_ip] = timestamps
+    group, max_reqs = _classify_rate_limit(path)
+    bucket_key = f"{client_ip}:{group}"
+    if not _record_rate_limit_hit(bucket_key, time.time(), max_reqs):
+        return JSONResponse(
+            status_code=429,
+            content={"detail": "Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau 1 phút."}
+        )
     return await call_next(request)
 
 def _get_allowed_origins() -> set[str]:
@@ -171,6 +259,17 @@ async def origin_csrf_middleware(request: Request, call_next):
         if origin and origin.rstrip("/").lower() not in _get_allowed_origins():
             return JSONResponse(status_code=403, content={"detail": "Forbidden: disallowed Origin"})
     return await call_next(request)
+
+
+# Register CORSMiddleware AFTER rate_limit_middleware & origin_csrf_middleware (Starlette LIFO)
+# so 429 and 403 responses still carry Access-Control-Allow-Origin headers.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=CORS_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.middleware("http")
@@ -397,7 +496,7 @@ def api_list_ai_models(
     return result
 
 @app.get("/api/health")
-def api_health():
+async def api_health():
     return {"status": "ok", "service": "VocabMaster API", "version": "2.0.0"}
 
 @app.api_route("/", methods=["GET", "HEAD"])
@@ -651,7 +750,7 @@ def api_get_words(
         if limit is not None
         else len(words)
     )
-    return {"words": words, "items": words, "count": len(words), "total": total_count}
+    return {"words": words, "count": len(words), "total": total_count}
 
 
 @app.get("/api/words/due")
@@ -851,8 +950,12 @@ def api_clear_all_words(x_admin_key: Optional[str] = Header(None, alias="X-Admin
     clear_all_words_db()
     return {"success": True, "message": "Đã xóa toàn bộ từ vựng"}
 
+ENRICH_MAX_CONCURRENCY = 5
+ENRICH_TIME_BUDGET_SECONDS = 20.0
+
+
 @app.post("/api/words/enrich-thesaurus")
-def api_enrich_thesaurus(
+async def api_enrich_thesaurus(
     payload: EnrichThesaurusPayload,
     x_gemini_api_key: Optional[str] = Header(None, alias="X-Gemini-API-Key"),
     x_ai_api_key: Optional[str] = Header(None, alias="X-AI-API-Key"),
@@ -860,7 +963,7 @@ def api_enrich_thesaurus(
     x_ai_model: Optional[str] = Header(None, alias="X-AI-Model"),
     x_ai_base_url: Optional[str] = Header(None, alias="X-AI-Base-URL"),
 ):
-    """Tùy chọn bổ sung đồng/trái nghĩa còn thiếu cho một deck bằng fetch_thesaurus (chỉ ghi cột rỗng)."""
+    """Tùy chọn bổ sung đồng/trái nghĩa còn thiếu cho một deck bằng fetch_thesaurus song song (tối đa 5 luồng, có giới hạn thời gian)."""
     if not payload.deck or not _EXAM_DECK_RE.match(payload.deck):
         raise HTTPException(status_code=422, detail="Tham số deck không hợp lệ")
 
@@ -872,57 +975,96 @@ def api_enrich_thesaurus(
         x_ai_base_url=x_ai_base_url,
     )
 
-    deck_words = get_all_words(deck=payload.deck)
+    deck_words = await run_in_threadpool(get_all_words, deck=payload.deck)
     candidates = [
         w for w in deck_words
         if (not w.get("synonyms") or not w.get("antonyms"))
     ][:payload.limit]
 
-    enriched_count = 0
-    for w in candidates:
+    if not candidates:
+        return {
+            "success": True,
+            "deck": payload.deck,
+            "checked": 0,
+            "enriched_count": 0,
+            "timed_out": False,
+        }
+
+    sem = asyncio.Semaphore(max(1, int(ENRICH_MAX_CONCURRENCY)))
+    deadline = time.monotonic() + float(ENRICH_TIME_BUDGET_SECONDS)
+
+    def _extract_terms(items, target_word: str):
+        out = []
+        for it in (items or []):
+            val = it.get("word") if isinstance(it, dict) else str(it or "")
+            val = str(val or "").strip()
+            if val and val.lower() != target_word:
+                out.append(val)
+        return out
+
+    async def _enrich_one(w: Dict[str, Any]) -> bool:
         word_text = (w.get("word") or "").strip().lower()
         if not word_text:
-            continue
-        try:
-            res = fetch_thesaurus(
-                word_text,
-                gemini_api_key=effective_key,
-                gemini_model=effective_model,
-                context=(w.get("example_sentence") or "").strip()[:300] or None,
-                ai_provider=eff_provider,
-                ai_model=effective_model,
-                ai_base_url=effective_base_url,
-            )
-        except Exception as e:
-            logger.warning(f"Enrich thesaurus failed for '{word_text}': {e}")
-            continue
+            return False
+        async with sem:
+            if time.monotonic() >= deadline:
+                return False
+            try:
+                res = await run_in_threadpool(
+                    fetch_thesaurus,
+                    word_text,
+                    gemini_api_key=effective_key,
+                    gemini_model=effective_model,
+                    context=(w.get("example_sentence") or "").strip()[:300] or None,
+                    ai_provider=eff_provider,
+                    ai_model=effective_model,
+                    ai_base_url=effective_base_url,
+                )
+            except Exception as e:
+                logger.warning(f"Enrich thesaurus failed for '{word_text}': {e}")
+                return False
 
-        def _extract_terms(items):
-            out = []
-            for it in (items or []):
-                val = it.get("word") if isinstance(it, dict) else str(it or "")
-                val = str(val or "").strip()
-                if val and val.lower() != word_text:
-                    out.append(val)
-            return out
+            fetched_syns = _extract_terms(res.get("synonyms"), word_text) if isinstance(res, dict) else []
+            fetched_ants = _extract_terms(res.get("antonyms"), word_text) if isinstance(res, dict) else []
 
-        fetched_syns = _extract_terms(res.get("synonyms")) if isinstance(res, dict) else []
-        fetched_ants = _extract_terms(res.get("antonyms")) if isinstance(res, dict) else []
+            existing_syns_low = {s.lower() for s in (w.get("synonyms") or [])}
+            existing_ants_low = {a.lower() for a in (w.get("antonyms") or [])}
+            clean_syns = [s for s in fetched_syns if s.lower() not in existing_ants_low]
+            clean_syns_low = {s.lower() for s in clean_syns}
+            clean_ants = [a for a in fetched_ants if a.lower() not in existing_syns_low and a.lower() not in clean_syns_low]
 
-        # Avoid overlap with existing opposite side or between fetched sets
-        existing_syns_low = {s.lower() for s in (w.get("synonyms") or [])}
-        existing_ants_low = {a.lower() for a in (w.get("antonyms") or [])}
-        clean_syns = [s for s in fetched_syns if s.lower() not in existing_ants_low]
-        clean_ants = [a for a in fetched_ants if a.lower() not in existing_syns_low and a.lower() not in {s.lower() for s in clean_syns}]
+            return bool(await run_in_threadpool(enrich_word_thesaurus, w["id"], payload.deck, clean_syns, clean_ants))
 
-        if enrich_word_thesaurus(w["id"], payload.deck, clean_syns, clean_ants):
-            enriched_count += 1
+    tasks = [asyncio.create_task(_enrich_one(w)) for w in candidates]
+    pending = set(tasks)
+    enriched_count = 0
+    timed_out = False
+
+    while pending:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            timed_out = True
+            break
+        done, pending = await asyncio.wait(pending, timeout=remaining, return_when=asyncio.FIRST_COMPLETED)
+        if not done:
+            timed_out = True
+            break
+        for task in done:
+            try:
+                if task.result():
+                    enriched_count += 1
+            except Exception as e:
+                logger.warning(f"Enrich task exception: {e}")
+
+    for task in pending:
+        task.cancel()
 
     return {
         "success": True,
         "deck": payload.deck,
         "checked": len(candidates),
         "enriched_count": enriched_count,
+        "timed_out": timed_out,
     }
 
 
@@ -1650,7 +1792,7 @@ async def api_search_topics(
     saved_map = {}
     if words:
         try:
-            saved_map = check_words_saved_status(words)
+            saved_map = await run_in_threadpool(check_words_saved_status, words)
         except Exception:
             saved_map = {}
 
@@ -1661,11 +1803,64 @@ async def api_search_topics(
     return res
 
 
-_TTS_CACHE = LRUCache(maxsize=2000)
+class ByteBoundedLRUCache:
+    """Thread-safe OrderedDict LRU cache bounded by total byte size."""
+
+    def __init__(self, max_bytes: int = 25 * 1024 * 1024):
+        self._cache: OrderedDict = OrderedDict()
+        self._max_bytes = max(1, int(max_bytes))
+        self._total_bytes = 0
+        self._lock = threading.Lock()
+
+    @property
+    def total_bytes(self) -> int:
+        with self._lock:
+            return self._total_bytes
+
+    def get(self, key: str, default=None):
+        with self._lock:
+            val = self._cache.get(key)
+            if val is not None:
+                self._cache.move_to_end(key)
+                return val
+            return default
+
+    def __contains__(self, key: str) -> bool:
+        with self._lock:
+            return key in self._cache
+
+    def __setitem__(self, key: str, value: bytes):
+        if not isinstance(value, (bytes, bytearray)):
+            return
+        raw = bytes(value)
+        item_size = len(raw)
+        if item_size > self._max_bytes:
+            return
+        with self._lock:
+            old = self._cache.pop(key, None)
+            if old is not None:
+                self._total_bytes -= len(old)
+            self._cache[key] = raw
+            self._total_bytes += item_size
+            while self._total_bytes > self._max_bytes and self._cache:
+                _, evicted = self._cache.popitem(last=False)
+                self._total_bytes -= len(evicted)
+
+    def clear(self) -> None:
+        with self._lock:
+            self._cache.clear()
+            self._total_bytes = 0
+
+    def __len__(self) -> int:
+        with self._lock:
+            return len(self._cache)
+
+
+_TTS_CACHE = ByteBoundedLRUCache(max_bytes=25 * 1024 * 1024)
 
 @app.api_route("/api/tts", methods=["GET", "HEAD"])
 def api_text_to_speech(text: str, lang: str = "en"):
-    """Phát âm chuẩn tiếng Anh (US/UK/AU) sử dụng Google TTS Engine với cache tức thì và chunking cho câu dài."""
+    """Phát âm chuẩn tiếng Anh (US/UK/AU) sử dụng Google TTS Engine với cache 25MB và chunking cho câu dài."""
     clean_text = text.strip()
     if not clean_text:
         raise HTTPException(status_code=400, detail="Text is required")
@@ -1680,8 +1875,8 @@ def api_text_to_speech(text: str, lang: str = "en"):
         target_lang = "en-au"
 
     cache_key = f"{target_lang}:{clean_text.lower()}"
-    if cache_key in _TTS_CACHE:
-        cached_data = _TTS_CACHE[cache_key]
+    cached_data = _TTS_CACHE.get(cache_key)
+    if cached_data is not None:
         return Response(
             content=cached_data,
             media_type="audio/mpeg",
@@ -1712,6 +1907,8 @@ def api_text_to_speech(text: str, lang: str = "en"):
         chunks.append(" ".join(curr))
 
     parts = []
+    complete = True
+    received_audio_chunk = False
     try:
         for chunk in chunks:
             url = "https://translate.google.com/translate_tts"
@@ -1719,10 +1916,12 @@ def api_text_to_speech(text: str, lang: str = "en"):
             res = get_http_session().get(url, params=params, headers=headers, timeout=6)
             if res.status_code == 200 and len(res.content) > 50:
                 parts.append(res.content)
+                received_audio_chunk = True
             else:
+                complete = False
                 break
 
-        if parts:
+        if complete and received_audio_chunk and len(parts) == len(chunks):
             full_audio = b"".join(parts)
             _TTS_CACHE[cache_key] = full_audio
             return Response(
@@ -1800,6 +1999,25 @@ def test_gemini_key(
     result["message"] = redact_secret(result.get("message", ""), raw_key)
     return result
 
+def _write_custom_background_sync(uploads_dir: str, filename: str, content: bytes) -> None:
+    """Persist custom background atomically and prune obsolete background variants."""
+    os.makedirs(uploads_dir, exist_ok=True)
+    target_path = os.path.join(uploads_dir, filename)
+    temp_target = os.path.join(uploads_dir, f".tmp_{filename}")
+    with open(temp_target, "wb") as f:
+        f.write(content)
+    os.replace(temp_target, target_path)
+
+    for old_file in os.listdir(uploads_dir):
+        if old_file.startswith("custom_background") and old_file != filename:
+            try:
+                os.remove(os.path.join(uploads_dir, old_file))
+            except OSError as e:
+                logger.warning(f"Failed to remove obsolete background {old_file}: {e}")
+            except Exception as e:
+                logger.warning(f"Unexpected error removing background {old_file}: {e}")
+
+
 @app.post("/api/upload-background")
 async def api_upload_background(
     file: UploadFile = File(...),
@@ -1812,7 +2030,6 @@ async def api_upload_background(
         raise HTTPException(status_code=400, detail="Chỉ chấp nhận các định dạng ảnh: JPG, PNG, WEBP, GIF")
 
     uploads_dir = get_uploads_dir()
-    os.makedirs(uploads_dir, exist_ok=True)
 
     # Stream chunks với giới hạn an toàn tối đa 10MB
     MAX_IMG_SIZE = 10 * 1024 * 1024
@@ -1843,23 +2060,7 @@ async def api_upload_background(
         raise HTTPException(status_code=400, detail="Nội dung tệp không khớp với định dạng hình ảnh hợp lệ.")
 
     filename = f"custom_background{ext}"
-    target_path = os.path.join(uploads_dir, filename)
-    temp_target = os.path.join(uploads_dir, f".tmp_{filename}")
-
-    # Ghi file tạm rồi đổi tên nguyên tử tránh race condition
-    with open(temp_target, "wb") as f:
-        f.write(content)
-    os.replace(temp_target, target_path)
-
-    # Dọn dẹp các tệp ảnh nền cũ khác định dạng
-    for old_file in os.listdir(uploads_dir):
-        if old_file.startswith("custom_background") and old_file != filename:
-            try:
-                os.remove(os.path.join(uploads_dir, old_file))
-            except OSError as e:
-                logger.warning(f"Failed to remove obsolete background {old_file}: {e}")
-            except Exception as e:
-                logger.warning(f"Unexpected error removing background {old_file}: {e}")
+    await run_in_threadpool(_write_custom_background_sync, uploads_dir, filename, content)
 
     return {
         "success": True,

@@ -336,7 +336,6 @@ button[onclick*="speakSrsWord"]:active {
   transform: scale(0);
   transform-origin: center center;
   animation: uivRipple 0.62s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  will-change: transform, opacity;
 }
 
 html:not(.dark) .quiz-opt-btn .uiv-ripple-wave,
@@ -611,16 +610,15 @@ header [onclick*="switchTab"]:hover > div:first-child,
   animation: uivSparkleTwinkle 1.6s ease-in-out infinite;
 }
 
-.uiv-cube-3d,
-.uiv-wave-bar,
-.uiv-beam-card::before,
-.uiv-orb,
-.uiv-three-body,
-.uiv-three-body__dot::after {
+.uiv-cube-scene:hover .uiv-cube-3d,
+.uiv-audio-wave.is-speaking .uiv-wave-bar,
+.uiv-audio-wave:hover .uiv-wave-bar,
+.uiv-beam-card:hover::before,
+.uiv-beam-card:hover .uiv-orb {
   will-change: transform;
 }
 
-.uiv-celebrate-svg {
+.uiv-burst-wrap.is-bursting .uiv-celebrate-svg {
   will-change: transform, opacity;
 }
 

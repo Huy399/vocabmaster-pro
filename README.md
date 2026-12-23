@@ -59,7 +59,9 @@ cd VocabMaster_Pro
 ```bash
 cd VocabMaster_Pro
 pip install -r requirements.txt
-python3 -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+# Cài thêm công cụ test (pytest, httpx) nếu cần chạy bộ kiểm thử:
+# pip install -r requirements-dev.txt
+DEV_NO_AUTH=1 python3 -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
 Sau khi khởi chạy, mở trình duyệt và truy cập:
@@ -84,14 +86,18 @@ curl http://127.0.0.1:8000/api/health
 
 ---
 
-## ☁️ Triển khai lên Render
+## ☁️ Deploy lên Render
 
-Dự án đã có sẵn tệp [`render.yaml`](render.yaml) (Blueprint) sử dụng `runtime: docker` và `healthCheckPath: /api/health`.
+Dự án đã có sẵn tệp [`render.yaml`](render.yaml) (Blueprint) sử dụng `runtime: docker`, `VOCAB_DATA_DIR=/app/data` và `healthCheckPath: /api/health`.
 
 1. Đẩy repository lên GitHub/GitLab và tạo **New Blueprint Instance** trên Render trỏ tới repo chứa `render.yaml`.
-2. **Lưu ý quan trọng về SQLite persistence**:
-   * Trên gói `free` của Render, hệ thống tệp là **tạm thời (ephemeral)** — mọi dữ liệu trong `vocab.db` và ảnh nền tải lên trong `/app/data/uploads` sẽ bị đặt lại khi service restart hoặc deploy phiên bản mới.
-   * Để lưu trữ dữ liệu bền vững trên Render, hãy chuyển sang gói trả phí (từ `starter` trở lên) và bỏ comment khối `disk:` trong `render.yaml` (`mountPath: /app/data`, `sizeGB: 1`) khớp với `VOCAB_DATA_DIR=/app/data`.
+2. Cấu hình các biến môi trường bắt buộc trên Render Dashboard:
+   * **`ADMIN_API_KEY`** (`sync: false`): nhập một chuỗi bí mật mạnh để bảo vệ các endpoint quản trị/xóa dữ liệu (ứng dụng **fail closed** với HTTP `403` nếu biến này bị bỏ trống trên production).
+   * **`CORS_ORIGINS`**: thay placeholder `https://<service>.onrender.com` bằng URL thực tế của service Render (hoặc custom domain), phân tách bằng dấu phẩy nếu có nhiều origin.
+   * **Không** bật `DEV_NO_AUTH` và **không** bật `ALLOW_LOCAL_AI` trên môi trường production.
+3. **Lưu ý quan trọng về SQLite persistence**:
+   * `render.yaml` giữ `plan: free` theo mặc định — gói miễn phí sử dụng hệ thống tệp **tạm thời (ephemeral container storage)**, nên dữ liệu trong `vocab.db` và ảnh nền tại `/app/data/uploads` sẽ bị đặt lại sau mỗi lần restart hoặc redeploy.
+   * Để lưu trữ dữ liệu bền vững trên Render, hãy nâng cấp lên gói `starter` trở lên và bỏ comment khối `disk:` trong `render.yaml` (`mountPath: /app/data`, `sizeGB: 1`).
 
 ---
 
@@ -99,9 +105,11 @@ Dự án đã có sẵn tệp [`render.yaml`](render.yaml) (Blueprint) sử dụ
 
 | Biến | Mặc định | Mô tả |
 | --- | --- | --- |
-| `VOCAB_DATA_DIR` | *(trống — lưu tại gốc dự án)* | Đường dẫn thư mục lưu trữ bền vững cho `vocab.db` và thư mục `uploads/` (ảnh nền tùy chỉnh). Trong Docker/Render đặt là `/app/data`. |
-| `ADMIN_API_KEY` | *(trống — không khóa)* | Khóa bảo vệ tùy chọn cho các endpoint xóa hàng loạt (`DELETE /api/words`, `DELETE /api/documents`). Khi được thiết lập, client phải gửi header `X-Admin-Key` khớp giá trị này (nếu không sẽ nhận HTTP `403`). |
-| `CORS_ORIGINS` | `http://localhost:8000,http://127.0.0.1:8000,http://localhost:3000` | Danh sách origin được phép gọi API CORS, phân tách bằng dấu phẩy. |
+| `ADMIN_API_KEY` | *(trống — fail closed)* | **Bắt buộc trên production.** Khóa bảo vệ các endpoint quản trị/xóa dữ liệu (`DELETE /api/words/{id}`, `DELETE /api/words`, `DELETE /api/documents/{id}`, `DELETE /api/documents`, `POST /api/upload-background`, `DELETE /api/delete-background`). Client phải gửi header `X-Admin-Key` khớp giá trị này; nếu bỏ trống trên production, các endpoint trên sẽ trả về HTTP `403` (trừ khi bật `DEV_NO_AUTH=1`). |
+| `DEV_NO_AUTH` | *(tắt)* | Chỉ dùng cho **phát triển cục bộ** (`DEV_NO_AUTH=1`) để bỏ qua kiểm tra `ADMIN_API_KEY` khi chưa đặt khóa. **Tuyệt đối không đặt trên production.** |
+| `ALLOW_LOCAL_AI` | *(tắt)* | Mặc định chặn mọi URL AI trỏ tới mạng nội bộ/loopback để chống **SSRF**. Chỉ đặt `ALLOW_LOCAL_AI=1` khi chạy cục bộ với Ollama hoặc LM Studio (các địa chỉ link-local / cloud metadata luôn bị chặn). |
+| `CORS_ORIGINS` | `http://localhost:8000,http://127.0.0.1:8000,http://localhost:3000` *(+ `RENDER_EXTERNAL_URL`)* | Danh sách origin được phép gọi API CORS, phân tách bằng dấu phẩy. Trên production nên đặt tường minh (ví dụ `https://<service>.onrender.com`). |
+| `VOCAB_DATA_DIR` | *(trống — lưu tại gốc dự án)* | Đường dẫn thư mục lưu trữ dữ liệu cho `vocab.db` và thư mục `uploads/` (ảnh nền tùy chỉnh). Trong Docker/Render đặt là `/app/data`. |
 | `PORT` | `8000` | Cổng lắng nghe của Uvicorn (Render tự động truyền biến này). |
 | `PYTHONUNBUFFERED` | `1` (trong Docker/Render) | Xuất log Python trực tiếp không qua bộ đệm. |
 
@@ -129,8 +137,17 @@ VocabMaster_Pro/
 ├── docker-compose.yml       # Triển khai Docker Compose với volume vocab_data:/app/data
 ├── render.yaml              # Render Blueprint (healthCheckPath, VOCAB_DATA_DIR, hướng dẫn disk)
 ├── seed_data.py             # Script nạp từ vựng mẫu ban đầu
-├── requirements.txt         # Danh sách thư viện phụ thuộc
+├── requirements.txt         # Danh sách thư viện production (pinned versions)
+├── requirements-dev.txt     # Thư viện kiểm thử (pytest, httpx)
 ├── run.sh / run.bat         # Script khởi động máy chủ nhanh
 ├── test_*.py                # Bộ kiểm thử tự động (unit, E2E, lexical benchmark, security)
 └── README.md                # Tài liệu hướng dẫn
 ```
+
+---
+
+## 📄 Giấy phép & Lưu ý phụ thuộc (License)
+
+* Thư viện **`PyMuPDF` (`pymupdf`)** được phát hành theo giấy phép **GNU AGPL-3.0**.
+* Nếu bạn triển khai ứng dụng công khai qua mạng (bao gồm dịch vụ web trên Render) có sử dụng `pymupdf`, điều khoản AGPL-3.0 yêu cầu cung cấp mã nguồn tương ứng cho người dùng truy cập qua mạng (hoặc mua giấy phép thương mại từ Artifex).
+* Nếu cần triển khai/phân phối theo giấy phép độc quyền (proprietary) mà không chịu ràng buộc AGPL-3.0, hãy gỡ `pymupdf` khỏi `requirements.txt` — trình phân tích PDF trong `app/parsers.py` sẽ tự động chuyển sang dùng fallback **`pypdf`** (giấy phép BSD-3-Clause).

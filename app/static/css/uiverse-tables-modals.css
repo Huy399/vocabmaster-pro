@@ -51,11 +51,12 @@
 }
 
 /* --------------------------------------------------------------------------
-   2. Modals & Backdrop Blur (#modal-upload, #modal-settings, #modal-add-word, #premade-modal)
+   2. Modals & Backdrop Blur (#modal-upload, #modal-settings, #modal-add-word, #modal-import-report, #premade-modal)
    -------------------------------------------------------------------------- */
 #modal-upload:not(.hidden),
 #modal-settings:not(.hidden),
-#modal-add-word:not(.hidden) {
+#modal-add-word:not(.hidden),
+#modal-import-report:not(.hidden) {
   background: rgba(15, 23, 42, 0.48);
   backdrop-filter: blur(10px) saturate(1.15);
   -webkit-backdrop-filter: blur(10px) saturate(1.15);
@@ -64,7 +65,8 @@
 
 html.dark #modal-upload:not(.hidden),
 html.dark #modal-settings:not(.hidden),
-html.dark #modal-add-word:not(.hidden) {
+html.dark #modal-add-word:not(.hidden),
+html.dark #modal-import-report:not(.hidden) {
   background: rgba(3, 7, 18, 0.72);
 }
 
@@ -85,6 +87,7 @@ html.dark #premade-modal {
 #modal-upload > div,
 #modal-settings > div,
 #modal-add-word > div,
+#modal-import-report > div,
 #premade-modal > div {
   position: relative;
   max-height: 90dvh;
@@ -110,6 +113,7 @@ html.dark .uiv-modal-panel,
 html.dark #modal-upload > div,
 html.dark #modal-settings > div,
 html.dark #modal-add-word > div,
+html.dark #modal-import-report > div,
 html.dark #premade-modal > div {
   background-color: rgba(14, 19, 34, 0.92) !important;
   background-image: radial-gradient(
@@ -127,9 +131,11 @@ html.dark #premade-modal > div {
 #modal-upload:not(.hidden) > div,
 #modal-settings:not(.hidden) > div,
 #modal-add-word:not(.hidden) > div,
+#modal-import-report:not(.hidden) > div,
 #modal-upload:not(.hidden) .uiv-modal-panel,
 #modal-settings:not(.hidden) .uiv-modal-panel,
-#modal-add-word:not(.hidden) .uiv-modal-panel {
+#modal-add-word:not(.hidden) .uiv-modal-panel,
+#modal-import-report:not(.hidden) .uiv-modal-panel {
   animation: uivModalIn 0.34s var(--uiv-ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) both;
 }
 
@@ -841,12 +847,15 @@ html.dark #bg-blur-slider::-moz-range-thumb {
   #modal-upload:not(.hidden),
   #modal-settings:not(.hidden),
   #modal-add-word:not(.hidden),
+  #modal-import-report:not(.hidden),
   #modal-upload:not(.hidden) > div,
   #modal-settings:not(.hidden) > div,
   #modal-add-word:not(.hidden) > div,
+  #modal-import-report:not(.hidden) > div,
   #modal-upload:not(.hidden) .uiv-modal-panel,
   #modal-settings:not(.hidden) .uiv-modal-panel,
   #modal-add-word:not(.hidden) .uiv-modal-panel,
+  #modal-import-report:not(.hidden) .uiv-modal-panel,
   #drop-zone:hover #drop-icon-box,
   #drop-zone.border-indigo-500 #drop-icon-box,
   .bg-preset-thumb.active .check-icon {

@@ -85,7 +85,6 @@ html.dark .uiv-glow-ring {
   );
   transform: translate(-50%, -50%) rotate(80deg);
   transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
-  will-change: transform;
 }
 
 .uiv-search-glow--sm .uiv-glow-halo::before,
@@ -104,6 +103,7 @@ html.dark .uiv-glow-ring {
 
 .uiv-search-glow:hover .uiv-glow-halo::before,
 .uiv-search-glow:hover .uiv-glow-ring::before {
+  will-change: transform;
   transform: translate(-50%, -50%) rotate(200deg);
 }
 
@@ -122,6 +122,7 @@ html.dark .uiv-search-glow:focus-within .uiv-glow-halo {
 
 .uiv-search-glow:focus-within .uiv-glow-halo::before,
 .uiv-search-glow:focus-within .uiv-glow-ring::before {
+  will-change: transform;
   transform: translate(-50%, -50%) rotate(260deg);
 }
 
@@ -273,7 +274,13 @@ html.dark body.has-custom-bg .sidebar-nav {
     height 0.35s ease,
     opacity 0.25s ease;
   pointer-events: none;
-  will-change: transform, height;
+}
+
+.sidebar-nav:hover .uiv-glider,
+.sidebar-nav:hover #sidebar-glider,
+.sidebar-nav:focus-within .uiv-glider,
+.sidebar-nav:focus-within #sidebar-glider {
+  will-change: transform;
 }
 
 .uiv-glider::before,
@@ -373,7 +380,7 @@ html.dark .sidebar-nav .tab-btn:not(.active):hover .tab-icon-box {
 }
 
 .sidebar-nav .tab-btn.active {
-  background: linear-gradient(135deg, var(--primary), var(--accent-2, var(--primary-hover))) !important;
+  background: linear-gradient(135deg, var(--primary-btn-bg, var(--primary)), var(--accent-2, var(--primary-hover))) !important;
   border-color: rgba(255, 255, 255, 0.24) !important;
   color: #ffffff !important;
   box-shadow:
@@ -793,7 +800,7 @@ html.dark .uiv-liquid-tab.active:hover {
   left: var(--gap);
   width: calc((100% - (var(--gap) * 2)) / var(--tab-count, 3));
   border-radius: 0.68rem;
-  background: linear-gradient(135deg, var(--primary), var(--accent-2, var(--primary-hover)));
+  background: linear-gradient(135deg, var(--primary-btn-bg, var(--primary)), var(--accent-2, var(--primary-hover)));
   box-shadow:
     0 4px 14px -2px var(--primary-ring),
     inset 0 1px 0 rgba(255, 255, 255, 0.28);
@@ -801,6 +808,10 @@ html.dark .uiv-liquid-tab.active:hover {
   pointer-events: none;
   transition: transform 0.5s cubic-bezier(0.22, 0.9, 0.25, 1);
   transform: translateX(calc(var(--tab-idx, 0) * 100%));
+}
+
+.uiv-liquid-tabs:hover .uiv-liquid-slider,
+.uiv-liquid-tabs:focus-within .uiv-liquid-slider {
   will-change: transform;
 }
 
@@ -907,7 +918,7 @@ html.dark .uiv-glass-tab.active:hover {
   border-radius: 0.72rem;
   z-index: 1;
   pointer-events: none;
-  background: linear-gradient(135deg, var(--primary), var(--accent-2, var(--primary-hover)));
+  background: linear-gradient(135deg, var(--primary-btn-bg, var(--primary)), var(--accent-2, var(--primary-hover)));
   box-shadow:
     0 4px 16px -2px var(--primary-ring),
     inset 0 1px 0 rgba(255, 255, 255, 0.28);
@@ -916,32 +927,36 @@ html.dark .uiv-glass-tab.active:hover {
     background 0.35s ease,
     box-shadow 0.35s ease;
   transform: translateX(calc(var(--tab-idx, 0) * 100%));
+}
+
+.uiv-glass-tabs:hover .uiv-glass-glider,
+.uiv-glass-tabs:focus-within .uiv-glass-glider {
   will-change: transform;
 }
 
 .uiv-glass-tabs[data-active-index="0"] .uiv-glass-glider {
-  background: linear-gradient(135deg, var(--primary), var(--accent-2, var(--primary-hover)));
+  background: linear-gradient(135deg, var(--primary-btn-bg, var(--primary)), var(--accent-2, var(--primary-hover)));
   box-shadow:
     0 4px 16px -2px var(--primary-ring),
     inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
 .uiv-glass-tabs[data-active-index="1"] .uiv-glass-glider {
-  background: linear-gradient(135deg, #0ea5e9, #38bdf8);
+  background: linear-gradient(135deg, #0369a1, #0284c7);
   box-shadow:
     0 4px 16px -2px rgba(14, 165, 233, 0.4),
     inset 0 1px 0 rgba(255, 255, 255, 0.32);
 }
 
 .uiv-glass-tabs[data-active-index="2"] .uiv-glass-glider {
-  background: linear-gradient(135deg, #f59e0b, #fbbf24);
+  background: linear-gradient(135deg, #b45309, #c2410c);
   box-shadow:
     0 4px 16px -2px rgba(245, 158, 11, 0.4),
     inset 0 1px 0 rgba(255, 255, 255, 0.32);
 }
 
 .uiv-glass-tabs[data-active-index="3"] .uiv-glass-glider {
-  background: linear-gradient(135deg, #10b981, #34d399);
+  background: linear-gradient(135deg, #047857, #0f766e);
   box-shadow:
     0 4px 16px -2px rgba(16, 185, 129, 0.4),
     inset 0 1px 0 rgba(255, 255, 255, 0.32);

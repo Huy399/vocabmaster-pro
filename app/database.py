@@ -71,6 +71,8 @@ def get_connection():
     """Tạo kết nối SQLite có cấu hình an toàn."""
     conn = sqlite3.connect(DB_PATH, timeout=20.0)
     conn.execute("PRAGMA foreign_keys = ON;")
+    conn.execute("PRAGMA synchronous = NORMAL;")
+    conn.execute("PRAGMA temp_store = MEMORY;")
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -203,6 +205,8 @@ def init_db():
 
         # Chỉ mục trên cột mới phải tạo SAU vòng migration
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_words_pos_raw ON words(pos_raw);")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_review_logs_mode ON review_logs(mode);")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_words_cross_exam_count ON words(cross_exam_count);")
 
 def save_document(filename: str, file_type: str, text_content: str, word_count: int = 0) -> int:
     with get_db_context(write=True) as conn:
@@ -514,19 +518,22 @@ def _append_exam_filter_clauses(
     """Append parameterized Smart Deck SQL filter clauses."""
     if deck and section:
         query += (
-            " AND EXISTS (SELECT 1 FROM json_each(words.exam_refs) j"
+            " AND json_valid(words.exam_refs) = 1"
+            " AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(words.exam_refs) = 1 THEN words.exam_refs ELSE '[]' END) j"
             " WHERE json_extract(j.value, '$.deck') = ? AND json_extract(j.value, '$.section') = ?)"
         )
         params.extend([deck, section])
     elif deck:
         query += (
-            " AND EXISTS (SELECT 1 FROM json_each(words.exam_refs) j"
+            " AND json_valid(words.exam_refs) = 1"
+            " AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(words.exam_refs) = 1 THEN words.exam_refs ELSE '[]' END) j"
             " WHERE json_extract(j.value, '$.deck') = ?)"
         )
         params.append(deck)
     elif section:
         query += (
-            " AND EXISTS (SELECT 1 FROM json_each(words.exam_refs) j"
+            " AND json_valid(words.exam_refs) = 1"
+            " AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(words.exam_refs) = 1 THEN words.exam_refs ELSE '[]' END) j"
             " WHERE json_extract(j.value, '$.section') = ?)"
         )
         params.append(section)
@@ -665,9 +672,9 @@ def get_decks_tree() -> Dict[str, Any]:
                 COUNT(DISTINCT CASE WHEN w.status = 'new' THEN w.id END) AS new_cnt,
                 COUNT(DISTINCT CASE WHEN w.status = 'learning' THEN w.id END) AS learning_cnt,
                 COUNT(DISTINCT CASE WHEN w.status = 'mastered' THEN w.id END) AS mastered_cnt,
-                COUNT(DISTINCT CASE WHEN json_array_length(w.synonyms) > 0 AND json_array_length(w.antonyms) > 0 THEN w.id END) AS trap_ready
-            FROM words w, json_each(w.exam_refs) j
-            WHERE json_valid(w.exam_refs)
+                COUNT(DISTINCT CASE WHEN json_valid(w.synonyms) = 1 AND json_array_length(w.synonyms) > 0 AND json_valid(w.antonyms) = 1 AND json_array_length(w.antonyms) > 0 THEN w.id END) AS trap_ready
+            FROM words w, json_each(CASE WHEN json_valid(w.exam_refs) = 1 THEN w.exam_refs ELSE '[]' END) j
+            WHERE json_valid(w.exam_refs) = 1
               AND COALESCE(json_extract(j.value, '$.deck'), '') != ''
             GROUP BY deck
             ORDER BY first_id ASC
@@ -684,8 +691,8 @@ def get_decks_tree() -> Dict[str, Any]:
                 COUNT(DISTINCT CASE WHEN w.status = 'new' THEN w.id END) AS new_cnt,
                 COUNT(DISTINCT CASE WHEN w.status = 'learning' THEN w.id END) AS learning_cnt,
                 COUNT(DISTINCT CASE WHEN w.status = 'mastered' THEN w.id END) AS mastered_cnt
-            FROM words w, json_each(w.exam_refs) j
-            WHERE json_valid(w.exam_refs)
+            FROM words w, json_each(CASE WHEN json_valid(w.exam_refs) = 1 THEN w.exam_refs ELSE '[]' END) j
+            WHERE json_valid(w.exam_refs) = 1
               AND COALESCE(json_extract(j.value, '$.deck'), '') != ''
               AND COALESCE(json_extract(j.value, '$.section'), '') != ''
             GROUP BY deck, section

@@ -190,6 +190,7 @@
       toastTimer = null;
     }
 
+    toast.removeAttribute('inert');
     toast.classList.remove('translate-y-20', 'opacity-0', 'pointer-events-none');
     toast.classList.add('translate-y-0', 'opacity-100', 'uiv-toast-visible');
 
@@ -220,6 +221,7 @@
 
     toast.classList.remove('uiv-toast-visible', 'translate-y-0', 'opacity-100');
     toast.classList.add('translate-y-20', 'opacity-0', 'pointer-events-none');
+    toast.setAttribute('inert', '');
   }
 
   function bindThemeToggle() {

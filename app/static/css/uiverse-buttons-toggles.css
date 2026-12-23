@@ -35,7 +35,7 @@
   line-height: 1.2;
   color: #ffffff;
   border: 1.5px solid rgba(255, 255, 255, 0.26);
-  background: linear-gradient(135deg, var(--primary, #6366f1), var(--accent-2, #8b5cf6));
+  background: linear-gradient(135deg, var(--primary-btn-bg, var(--primary, #4f46e5)), var(--accent-2, #6d28d9));
   box-shadow:
     0 8px 20px -6px var(--primary-ring, rgba(99, 102, 241, 0.45)),
     inset 0 1px 0 rgba(255, 255, 255, 0.25);
@@ -91,15 +91,6 @@
   height: 1rem;
   color: #ffffff;
   flex-shrink: 0;
-}
-
-@keyframes uivCtaShine {
-  0% {
-    left: -120%;
-  }
-  100% {
-    left: 150%;
-  }
 }
 
 .uiv-cta-btn:hover:not(:disabled) {
@@ -290,21 +281,6 @@ html.dark .uiv-cta-btn:hover:not(:disabled) .uiv-cta-icon {
 .uiv-learn-btn .uiv-chev-three {
   opacity: 1;
   transition: transform 0.25s ease;
-}
-
-@keyframes uivChevronWave {
-  0% {
-    color: currentColor;
-    filter: brightness(1);
-  }
-  50% {
-    color: var(--accent-2, #8b5cf6);
-    filter: brightness(1.22);
-  }
-  100% {
-    color: currentColor;
-    filter: brightness(1);
-  }
 }
 
 .uiv-learn-btn:hover:not(:disabled) {
@@ -569,7 +545,7 @@ html.dark .uiv-theme-switch .uiv-switch-input:focus {
   font-size: 0.9375rem;
   font-weight: 700;
   color: #ffffff;
-  background: linear-gradient(135deg, var(--primary, #6366f1) 0%, var(--accent-2, #8b5cf6) 100%);
+  background: linear-gradient(135deg, var(--primary-btn-bg, var(--primary, #4f46e5)) 0%, var(--accent-2, #6d28d9) 100%);
   border: 1.5px solid rgba(255, 255, 255, 0.32);
   border-radius: 0.95rem;
   cursor: pointer;
@@ -668,7 +644,7 @@ html.dark .uiv-ai-glow-btn::after {
 
 html.dark .uiv-ai-glow-btn:not(:disabled):hover {
   color: #ffffff;
-  background: linear-gradient(135deg, var(--primary, #6366f1) 0%, var(--accent-2, #8b5cf6) 100%);
+  background: linear-gradient(135deg, var(--primary-btn-bg, var(--primary, #4f46e5)) 0%, var(--accent-2, #6d28d9) 100%);
   border-color: rgba(255, 255, 255, 0.46);
   box-shadow:
     0 0 1em 0.1em rgba(var(--primary-rgb, 99, 102, 241), 0.45),
@@ -873,7 +849,7 @@ html .uiv-sparkle-chip {
 }
 
 html .uiv-sparkle-chip:not(:disabled):hover {
-  background: linear-gradient(135deg, var(--accent-2, #8b5cf6), var(--primary, #6366f1));
+  background: linear-gradient(135deg, var(--accent-2, #6d28d9), var(--primary-btn-bg, var(--primary, #4f46e5)));
   color: #ffffff !important;
   border-color: transparent;
   box-shadow:
@@ -913,7 +889,7 @@ html.dark .uiv-sparkle-chip {
 }
 
 html.dark .uiv-sparkle-chip:not(:disabled):hover {
-  background: linear-gradient(135deg, var(--accent-2, #a78bfa), var(--primary, #6366f1));
+  background: linear-gradient(135deg, var(--accent-2, #6d28d9), var(--primary-btn-bg, var(--primary, #4f46e5)));
   color: #ffffff !important;
   border-color: transparent;
   box-shadow:
@@ -1021,7 +997,7 @@ html.dark .uiv-push-3d:active:not(:disabled)::before {
 
 /* Primary Filled Mechanical Push Variant */
 html .uiv-push-3d.uiv-push-3d--primary {
-  background-color: var(--primary, #6366f1);
+  background-color: var(--primary-btn-bg, var(--primary, #4f46e5));
   border-color: var(--primary-hover, #4f46e5);
   color: #ffffff;
 }
@@ -1046,7 +1022,7 @@ html .uiv-push-3d.uiv-push-3d--primary:active:not(:disabled)::before {
 }
 
 html.dark .uiv-push-3d.uiv-push-3d--primary {
-  background-color: var(--primary, #6366f1);
+  background-color: var(--primary-btn-bg, var(--primary, #4f46e5));
   border-color: var(--primary-hover, #4f46e5);
   color: #ffffff;
 }

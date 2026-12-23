@@ -15,4 +15,9 @@ temp_test*
 .DS_Store
 node_modules/
 tools/
+requirements-dev.txt
+test_*.py
+.env*
+*.bak*
+app/static/uploads/*
 

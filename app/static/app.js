@@ -475,6 +475,8 @@ function getEnglishLemmaCandidates(word) {
 }
 
 let _lastModalTriggerEl = null;
+const MODAL_IDS = ['modal-upload', 'modal-settings', 'modal-add-word', 'premade-modal', 'modal-import-report'];
+const FOCUSABLE_MODAL_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 
 function refreshIcons(root) {
   try {
@@ -484,22 +486,95 @@ function refreshIcons(root) {
   } catch (_) {}
 }
 
+function fisherYatesShuffle(arr) {
+  const copy = Array.isArray(arr) ? arr.slice() : [];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = tmp;
+  }
+  return copy;
+}
+
+function getActiveOpenModal() {
+  for (let i = MODAL_IDS.length - 1; i >= 0; i--) {
+    const el = document.getElementById(MODAL_IDS[i]);
+    if (el && !el.classList.contains('hidden')) return el;
+  }
+  return null;
+}
+
+function setBackgroundLandmarksInert(isInert) {
+  document.querySelectorAll('body > header, body > main').forEach((el) => {
+    if (isInert) {
+      el.setAttribute('inert', '');
+      el.setAttribute('aria-hidden', 'true');
+    } else {
+      el.removeAttribute('inert');
+      el.removeAttribute('aria-hidden');
+    }
+  });
+}
+
+function syncModalInertState() {
+  const activeModal = getActiveOpenModal();
+  setBackgroundLandmarksInert(Boolean(activeModal));
+}
+
+function getVisibleModalFocusables(modalEl) {
+  if (!modalEl) return [];
+  return Array.from(modalEl.querySelectorAll(FOCUSABLE_MODAL_SELECTOR)).filter((el) => {
+    if (el.closest('.hidden') || el.hasAttribute('inert')) return false;
+    const style = window.getComputedStyle(el);
+    return style.display !== 'none' && style.visibility !== 'hidden';
+  });
+}
+
+function handleModalFocusTrapKeydown(e) {
+  if (e.key !== 'Tab') return;
+  const activeModal = getActiveOpenModal();
+  if (!activeModal) return;
+  const focusables = getVisibleModalFocusables(activeModal);
+  if (focusables.length === 0) {
+    e.preventDefault();
+    return;
+  }
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  const current = document.activeElement;
+  if (e.shiftKey) {
+    if (!activeModal.contains(current) || current === first) {
+      e.preventDefault();
+      last.focus();
+    }
+  } else {
+    if (!activeModal.contains(current) || current === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+}
+
 function captureModalFocusTrigger() {
-  if (document.activeElement && document.activeElement !== document.body) {
+  if (document.activeElement && document.activeElement !== document.body && !getActiveOpenModal()) {
     _lastModalTriggerEl = document.activeElement;
   }
 }
 
 function focusModalSafely(modalEl) {
   if (!modalEl) return;
-  const focusTarget = modalEl.querySelector('input:not([type="hidden"]), select, textarea, button, [tabindex]:not([tabindex="-1"])');
-  if (focusTarget) {
+  syncModalInertState();
+  const focusables = getVisibleModalFocusables(modalEl);
+  const focusTarget = focusables[0] || modalEl;
+  if (focusTarget && typeof focusTarget.focus === 'function') {
     window.requestAnimationFrame(() => focusTarget.focus());
   }
 }
 
 function restoreModalFocusTrigger() {
-  if (_lastModalTriggerEl && _lastModalTriggerEl.isConnected && typeof _lastModalTriggerEl.focus === 'function') {
+  syncModalInertState();
+  if (!getActiveOpenModal() && _lastModalTriggerEl && _lastModalTriggerEl.isConnected && typeof _lastModalTriggerEl.focus === 'function') {
     const el = _lastModalTriggerEl;
     _lastModalTriggerEl = null;
     window.requestAnimationFrame(() => el.focus());
@@ -521,6 +596,42 @@ function closeAllModals() {
 
   const importReport = document.getElementById('modal-import-report');
   if (importReport && !importReport.classList.contains('hidden')) closeImportReportModal();
+}
+
+// Per-flow AbortController + monotonic request-ID registry
+const asyncFlows = {
+  loadWords: { ctrl: null, seq: 0 },
+  trapQuiz: { ctrl: null, seq: 0 },
+  topicSearch: { ctrl: null, seq: 0 },
+  lookupWord: { ctrl: null, seq: 0 },
+  smartTranslation: { ctrl: null, seq: 0 },
+};
+
+function beginAsyncFlow(name) {
+  const flow = asyncFlows[name];
+  if (!flow) return { signal: undefined, seq: 0 };
+  if (flow.ctrl) {
+    try { flow.ctrl.abort(); } catch (_) {}
+  }
+  const ctrl = new AbortController();
+  flow.ctrl = ctrl;
+  flow.seq += 1;
+  return { signal: ctrl.signal, seq: flow.seq, ctrl };
+}
+
+function isFlowCurrent(name, seq) {
+  const flow = asyncFlows[name];
+  return Boolean(flow && flow.seq === seq);
+}
+
+function abortAsyncFlow(name) {
+  const flow = asyncFlows[name];
+  if (!flow) return;
+  if (flow.ctrl) {
+    try { flow.ctrl.abort(); } catch (_) {}
+    flow.ctrl = null;
+  }
+  flow.seq += 1;
 }
 
 // ==========================================
@@ -562,7 +673,11 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   loadDocuments();
 
-  // Keyboard Shortcuts
+  // Initial icon pass (lucide.min.js is loaded with defer)
+  refreshIcons(document);
+
+  // Keyboard Shortcuts & Modal Focus Trap
+  document.addEventListener('keydown', handleModalFocusTrapKeydown);
   document.addEventListener('keydown', handleGlobalKeydown);
 });
 
@@ -712,10 +827,24 @@ function switchTab(tabName) {
     thesaurusAbortCtrl = null;
   }
 
-  // Abort pending Reader document loading if navigating away
-  if (tabName !== 'reader' && typeof readerAbortCtrl !== 'undefined' && readerAbortCtrl) {
-    readerAbortCtrl.abort();
-    readerAbortCtrl = null;
+  // Abort pending Reader document loading & lookup if navigating away
+  if (tabName !== 'reader') {
+    if (typeof readerAbortCtrl !== 'undefined' && readerAbortCtrl) {
+      readerAbortCtrl.abort();
+      readerAbortCtrl = null;
+    }
+    abortAsyncFlow('lookupWord');
+  }
+
+  // Abort pending tab-specific Quiz / Topic Search / Translator flows on tab switch
+  if (tabName !== 'quiz') abortAsyncFlow('trapQuiz');
+  if (tabName !== 'topics') {
+    abortAsyncFlow('topicSearch');
+    if (typeof topicSearchState !== 'undefined') topicSearchState.isLoading = false;
+  }
+  if (tabName !== 'translator') {
+    abortAsyncFlow('smartTranslation');
+    if (typeof translatorState !== 'undefined') translatorState.isLoading = false;
   }
 
   // Clear pending vocab filter debounce timer
@@ -770,9 +899,9 @@ function switchTab(tabName) {
   window.VocabUI?.updateSidebarGlider?.(tabName);
   window.VocabUI?.animatePaneEntrance?.(tabName);
 
-  // Smooth scroll pane into view on mobile/tablet devices
-  if (window.innerWidth < 1024 && pane) {
-    pane.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  // Keep active tab centered inside horizontal mobile tab strip without vertically scrolling the window
+  if (window.innerWidth < 1024 && activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+    activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
   }
 }
 
@@ -959,7 +1088,7 @@ function renderExamFilterBar() {
   }
   if (cxTotal > 0) {
     const isCx = Boolean(f.crossOnly);
-    quickHtml += `<button type="button" onclick="toggleExamFilterCross()" class="px-2.5 py-1 rounded-full text-xs font-bold border transition cursor-pointer ${isCx ? 'bg-amber-500 text-white border-amber-500' : idleChipCls}">🔥 Lặp nhiều bộ (${cxTotal})</button>`;
+    quickHtml += `<button type="button" onclick="toggleExamFilterCross()" class="px-2.5 py-1 rounded-full text-xs font-bold border transition cursor-pointer ${isCx ? 'bg-amber-700 text-white border-amber-700' : idleChipCls}">🔥 Lặp nhiều bộ (${cxTotal})</button>`;
   }
   quickWrap.innerHTML = quickHtml;
 }
@@ -1080,16 +1209,20 @@ function renderImportedDecksInModal() {
 }
 
 async function loadWords() {
+  const { signal, seq } = beginAsyncFlow('loadWords');
   try {
-    const res = await fetch(buildFilteredApiUrl('/api/words'));
+    const res = await fetch(buildFilteredApiUrl('/api/words'), { signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
+    if (!isFlowCurrent('loadWords', seq)) return;
     state.words = data.words || [];
     const navTotal = document.getElementById('nav-badge-total');
     if (navTotal) navTotal.textContent = state.words.length;
     renderFlashcard();
     renderVocabTable();
   } catch (err) {
+    if (err && err.name === 'AbortError') return;
+    if (!isFlowCurrent('loadWords', seq)) return;
     console.error('Error fetching words:', err);
     const tbody = document.getElementById('vocab-table-body');
     if (tbody && (!state.words || state.words.length === 0)) {
@@ -1126,11 +1259,9 @@ async function loadDocuments() {
 }
 
 // ==========================================
-// Audio Pronunciation Engine (Web Audio API + DOM Audio + Web Speech)
+// Unified Audio & TTS Manager (Web Audio API + DOM Audio + Web Speech)
 // ==========================================
 let audioCtx = null;
-let activeWebAudioSource = null;
-let activeSpeechUtterance = null; // Giữ tham chiếu chống Chromium Garbage Collection bug
 
 function getAudioContext() {
   if (!audioCtx) {
@@ -1152,122 +1283,174 @@ document.addEventListener('click', () => {
   }
 }, { passive: true });
 
-async function playWithWebAudio(audioUrl) {
-  const ctx = getAudioContext();
-  if (!ctx) throw new Error('AudioContext không được hỗ trợ');
-  if (ctx.state === 'suspended') {
-    await ctx.resume();
-  }
+const ttsManager = {
+  fetchCtrl: null,
+  webAudioSource: null,
+  activeBlobUrl: null,
+  activeUtterance: null,
+  seq: 0,
 
-  // Dừng nguồn âm thanh Web Audio đang phát trước đó
-  if (activeWebAudioSource) {
-    try {
-      activeWebAudioSource.stop();
-      activeWebAudioSource.disconnect();
-    } catch (e) {}
-    activeWebAudioSource = null;
-  }
+  stopAll() {
+    this.seq += 1;
+    if (this.fetchCtrl) {
+      try { this.fetchCtrl.abort(); } catch (_) {}
+      this.fetchCtrl = null;
+    }
+    if (this.webAudioSource) {
+      try {
+        this.webAudioSource.stop();
+        this.webAudioSource.disconnect();
+      } catch (_) {}
+      this.webAudioSource = null;
+    }
+    const player = document.getElementById('global-tts-audio');
+    if (player) {
+      try {
+        player.pause();
+        player.currentTime = 0;
+        player.removeAttribute('src');
+        player.load();
+      } catch (_) {}
+    }
+    if (this.activeBlobUrl) {
+      try { URL.revokeObjectURL(this.activeBlobUrl); } catch (_) {}
+      this.activeBlobUrl = null;
+    }
+    if ('speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch (_) {}
+    }
+    this.activeUtterance = null;
+  },
 
-  const res = await fetch(audioUrl);
-  if (!res.ok) throw new Error(`Lỗi máy chủ TTS (HTTP ${res.status})`);
-  const arrayBuf = await res.arrayBuffer();
-  if (!arrayBuf || arrayBuf.byteLength < 50) {
-    throw new Error('Dữ liệu âm thanh nhận được không hợp lệ');
-  }
-
-  // Giải mã định dạng MP3 thành PCM AudioBuffer trong bộ nhớ
-  const audioBuf = await new Promise((resolve, reject) => {
-    ctx.decodeAudioData(arrayBuf.slice(0), resolve, (err) => {
-      reject(err || new Error('Không thể giải mã file MP3'));
+  async playWithWebAudio(audioUrl, signal, seq) {
+    const ctx = getAudioContext();
+    if (!ctx) throw new Error('AudioContext không được hỗ trợ');
+    if (ctx.state === 'suspended') {
+      await ctx.resume();
+    }
+    const res = await fetch(audioUrl, { signal });
+    if (!res.ok) throw new Error(`Lỗi máy chủ TTS (HTTP ${res.status})`);
+    const arrayBuf = await res.arrayBuffer();
+    if (this.seq !== seq || (signal && signal.aborted)) return null;
+    if (!arrayBuf || arrayBuf.byteLength < 50) {
+      throw new Error('Dữ liệu âm thanh nhận được không hợp lệ');
+    }
+    const audioBuf = await new Promise((resolve, reject) => {
+      ctx.decodeAudioData(arrayBuf.slice(0), resolve, (err) => {
+        reject(err || new Error('Không thể giải mã file MP3'));
+      });
     });
-  });
+    if (this.seq !== seq || (signal && signal.aborted)) return null;
+    const source = ctx.createBufferSource();
+    source.buffer = audioBuf;
+    source.connect(ctx.destination);
+    this.webAudioSource = source;
+    source.onended = () => {
+      if (this.webAudioSource === source) this.webAudioSource = null;
+    };
+    source.start(0);
+    return source;
+  },
 
-  const source = ctx.createBufferSource();
-  source.buffer = audioBuf;
-  source.connect(ctx.destination);
-  activeWebAudioSource = source;
-  source.onended = () => {
-    if (activeWebAudioSource === source) activeWebAudioSource = null;
-  };
-  source.start(0);
-  return source;
-}
+  async playWithDomAudio(audioUrl, seq) {
+    if (this.seq !== seq) return null;
+    let player = document.getElementById('global-tts-audio');
+    if (!player) {
+      player = new Audio();
+      player.id = 'global-tts-audio';
+      document.body.appendChild(player);
+    }
+    try {
+      player.pause();
+      player.currentTime = 0;
+    } catch (_) {}
+    player.src = audioUrl;
+    return await player.play();
+  },
 
-async function playWithDomAudio(audioUrl) {
-  let player = document.getElementById('global-tts-audio');
-  if (!player) {
-    player = new Audio();
-    player.id = 'global-tts-audio';
-    document.body.appendChild(player);
+  speakWebSpeech(text, lang, rate = 0.9) {
+    if (!('speechSynthesis' in window)) {
+      showToast('Thiết bị không hỗ trợ phát âm');
+      return;
+    }
+    try {
+      window.speechSynthesis.cancel();
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
+      const utterance = new SpeechSynthesisUtterance(text);
+      this.activeUtterance = utterance;
+      utterance.lang = lang || 'en-US';
+      utterance.rate = rate;
+      utterance.onend = () => { if (this.activeUtterance === utterance) this.activeUtterance = null; };
+      utterance.onerror = (e) => {
+        console.error('Web Speech error:', e);
+        if (this.activeUtterance === utterance) this.activeUtterance = null;
+      };
+      window.VocabUI?.triggerAudioWave?.(Math.min(4500, Math.max(1200, (text || '').length * 90)));
+      window.speechSynthesis.speak(utterance);
+    } catch (e) {
+      console.error('Speech synthesis error:', e);
+    }
+  },
+
+  async speak(text, langOverride = null, options = {}) {
+    if (!text) return;
+    const clean = String(text).trim();
+    if (!clean) return;
+
+    this.stopAll();
+    const seq = this.seq;
+    const targetLang = langOverride || state.ttsVoice || 'en-US';
+
+    if (options.webSpeechOnly) {
+      this.speakWebSpeech(clean, targetLang, options.rate || 0.95);
+      return;
+    }
+
+    const encodedText = encodeURIComponent(clean);
+    const audioUrl = `/api/tts?text=${encodedText}&lang=${encodeURIComponent(targetLang)}`;
+    const ctrl = new AbortController();
+    this.fetchCtrl = ctrl;
+
+    // Ưu tiên 1: Web Audio API
+    try {
+      await this.playWithWebAudio(audioUrl, ctrl.signal, seq);
+      if (this.seq !== seq) return;
+      window.VocabUI?.triggerAudioWave?.(Math.min(4500, Math.max(1200, clean.length * 90)));
+      return;
+    } catch (errWebAudio) {
+      if ((errWebAudio && errWebAudio.name === 'AbortError') || this.seq !== seq) return;
+      console.warn('Web Audio API gặp sự cố, chuyển sang DOM Audio:', errWebAudio);
+    }
+
+    if (this.seq !== seq) return;
+
+    // Ưu tiên 2: DOM Audio Player
+    try {
+      await this.playWithDomAudio(audioUrl, seq);
+      if (this.seq !== seq) return;
+      window.VocabUI?.triggerAudioWave?.(Math.min(4500, Math.max(1200, clean.length * 90)));
+      return;
+    } catch (errDom) {
+      if (this.seq !== seq) return;
+      console.warn('DOM Audio gặp sự cố, chuyển sang Web Speech Fallback:', errDom);
+    }
+
+    if (this.seq !== seq) return;
+
+    // Ưu tiên 3: Web Speech API
+    this.speakWebSpeech(clean, targetLang, options.rate || 0.9);
   }
-  try {
-    player.pause();
-    player.currentTime = 0;
-  } catch (e) {}
-  player.src = audioUrl;
-  return await player.play();
-}
+};
 
 async function speakText(text, langOverride = null) {
-  if (!text) return;
-  const clean = text.trim();
-  if (!clean) return;
-
-  const targetLang = langOverride || state.ttsVoice || 'en-US';
-  const encodedText = encodeURIComponent(clean);
-  const audioUrl = `/api/tts?text=${encodedText}&lang=${encodeURIComponent(targetLang)}`;
-
-  // Dừng Web Speech API nếu đang đọc dở
-  if ('speechSynthesis' in window) {
-    try { window.speechSynthesis.cancel(); } catch (e) {}
-  }
-
-  // Ưu tiên 1: Web Audio API (Chơi trực tiếp qua DSP, hoàn toàn miễn nhiễm với Brave Shields / Autoplay Block)
-  try {
-    await playWithWebAudio(audioUrl);
-    window.VocabUI?.triggerAudioWave?.(Math.min(4500, Math.max(1200, (text || '').length * 90)));
-    return;
-  } catch (errWebAudio) {
-    console.warn('Web Audio API gặp sự cố, chuyển sang DOM Audio:', errWebAudio);
-  }
-
-  // Ưu tiên 2: DOM Audio Player (Element gắn sẵn trong trang)
-  try {
-    await playWithDomAudio(audioUrl);
-    window.VocabUI?.triggerAudioWave?.(Math.min(4500, Math.max(1200, (text || '').length * 90)));
-    return;
-  } catch (errDom) {
-    console.warn('DOM Audio gặp sự cố, chuyển sang Web Speech Fallback:', errDom);
-  }
-
-  // Ưu tiên 3: Web Speech API (Dự phòng khi mất kết nối máy chủ)
-  speakWithWebSpeech(clean, targetLang);
+  return ttsManager.speak(text, langOverride);
 }
 
 function speakWithWebSpeech(text, lang) {
-  if (!('speechSynthesis' in window)) {
-    showToast('Thiết bị không hỗ trợ phát âm');
-    return;
-  }
-  try {
-    window.speechSynthesis.cancel();
-    if (window.speechSynthesis.paused) {
-      window.speechSynthesis.resume();
-    }
-    const utterance = new SpeechSynthesisUtterance(text);
-    activeSpeechUtterance = utterance;
-    utterance.lang = lang || 'en-US';
-    utterance.rate = 0.9;
-    utterance.onend = () => { activeSpeechUtterance = null; };
-    utterance.onerror = (e) => {
-      console.error('Web Speech error:', e);
-      activeSpeechUtterance = null;
-    };
-    window.VocabUI?.triggerAudioWave?.(Math.min(4500, Math.max(1200, (text || '').length * 90)));
-    window.speechSynthesis.speak(utterance);
-  } catch (e) {
-    console.error('Speech synthesis error:', e);
-  }
+  ttsManager.stopAll();
+  ttsManager.speakWebSpeech(text, lang, 0.9);
 }
 
 // Kiểm tra loa máy tính bằng tiếng chuông tổng hợp (Không cần mạng, không cần file)
@@ -2051,11 +2234,13 @@ async function startTrapQuizSession(mode) {
   document.getElementById('quiz-score').textContent = 'Điểm: 0';
   document.getElementById('quiz-streak').textContent = 'Chuỗi: 0 🔥';
 
+  const { signal, seq } = beginAsyncFlow('trapQuiz');
   try {
     const baseUrl = `/api/quiz/trap?mode=${encodeURIComponent(mode)}&count=10`;
-    const res = await fetch(buildFilteredApiUrl(baseUrl));
+    const res = await fetch(buildFilteredApiUrl(baseUrl), { signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
+    if (!isFlowCurrent('trapQuiz', seq)) return;
     const questions = Array.isArray(data.questions) ? data.questions : [];
 
     state.trapSession = {
@@ -2082,6 +2267,8 @@ async function startTrapQuizSession(mode) {
 
     renderTrapQuestion();
   } catch (err) {
+    if (err && err.name === 'AbortError') return;
+    if (!isFlowCurrent('trapQuiz', seq)) return;
     console.error('Error loading trap quiz:', err);
     if (stemEl) stemEl.textContent = 'Không thể tải câu hỏi Trap Quiz. Vui lòng thử lại.';
   }
@@ -2373,7 +2560,7 @@ function nextQuizQuestion() {
   } else {
     // Lấy nghĩa ngẫu nhiên từ các từ vựng khác
     const others = state.words.filter(w => w.id !== target.id);
-    const shuffledOthers = others.sort(() => 0.5 - Math.random());
+    const shuffledOthers = fisherYatesShuffle(others);
     for (let i = 0; i < Math.min(6, shuffledOthers.length); i++) {
       rawChoices.push(shuffledOthers[i].meaning_vi);
     }
@@ -2393,7 +2580,7 @@ function nextQuizQuestion() {
 
   // Bổ sung thêm nếu chưa đủ 3 phương án gây nhiễu
   if (formattedDistractors.length < 3) {
-    const remainingOthers = state.words.filter(w => w.id !== target.id).sort(() => 0.5 - Math.random());
+    const remainingOthers = fisherYatesShuffle(state.words.filter(w => w.id !== target.id));
     for (const other of remainingOthers) {
       const fmtChoice = formatQuizChoice(other.meaning_vi);
       if (fmtChoice && !choiceSet.has(fmtChoice)) {
@@ -2438,7 +2625,7 @@ function nextQuizQuestion() {
 
   let finalChoices = [formattedCorrect, ...formattedDistractors];
   // Shuffle choices
-  finalChoices = finalChoices.sort(() => 0.5 - Math.random());
+  finalChoices = fisherYatesShuffle(finalChoices);
 
   if (optionsContainer) {
     optionsContainer.innerHTML = '';
@@ -2924,7 +3111,7 @@ function startMatchGame() {
 
   // Select up to 6 words with distinct definitions to eliminate card matching collisions
   const sampleCount = Math.min(6, state.words.length);
-  const shuffledCandidates = [...state.words].sort(() => 0.5 - Math.random());
+  const shuffledCandidates = fisherYatesShuffle(state.words);
   const selectedWords = [];
   const usedMeanings = new Set();
 
@@ -2955,7 +3142,7 @@ function startMatchGame() {
   });
 
   // Shuffle cards
-  cards = cards.sort(() => 0.5 - Math.random());
+  cards = fisherYatesShuffle(cards);
   state.matchCards = cards;
   state.selectedMatchCards = [];
   state.matchedPairsCount = 0;
@@ -3235,7 +3422,7 @@ function renderThesaurusResult(data) {
     if (loadingEl) loadingEl.classList.add('hidden');
     if (emptyEl) emptyEl.classList.add('hidden');
     if (resultEl) resultEl.classList.remove('hidden');
-    if (window.lucide) lucide.createIcons();
+    refreshIcons(resultEl || document.getElementById('pane-thesaurus'));
     return;
   }
 
@@ -3278,7 +3465,7 @@ function renderThesaurusResult(data) {
   if (loadingEl) loadingEl.classList.add('hidden');
   if (emptyEl) emptyEl.classList.add('hidden');
   if (resultEl) resultEl.classList.remove('hidden');
-  if (window.lucide) lucide.createIcons();
+  refreshIcons(resultEl || document.getElementById('pane-thesaurus'));
 }
 
 function renderThesaurusInitialFast(data) {
@@ -3344,7 +3531,7 @@ function renderThesaurusInitialFast(data) {
         <span>Đang nạp từ trái nghĩa...</span>
       </div>`;
   }
-  if (window.lucide) lucide.createIcons();
+  refreshIcons(resultEl || document.getElementById('pane-thesaurus'));
 }
 
 async function searchThesaurus(rawWord, rawContext) {
@@ -4065,7 +4252,7 @@ async function lookupWord(word, contextSentence = '') {
         document.getElementById('lookup-meaning').textContent = cleanVietnamese(cached.meaning_vi);
         if (cached.ipa) document.getElementById('lookup-ipa').textContent = cached.ipa;
         saveBtn.disabled = false;
-        if (window.lucide) lucide.createIcons();
+        refreshIcons(saveBtn);
         return;
       }
     }
@@ -4082,11 +4269,12 @@ async function lookupWord(word, contextSentence = '') {
       return true;
     };
 
+    const { signal, seq } = beginAsyncFlow('lookupWord');
     let resolvedData = null;
 
     try {
       // 2. Tra trực tiếp /api/translate
-      const transRes = await fetch(`/api/translate?word=${encodeURIComponent(cleanWord)}`);
+      const transRes = await fetch(`/api/translate?word=${encodeURIComponent(cleanWord)}`, { signal });
       if (transRes.ok) {
         const transData = await transRes.json();
         if (isValidMeaning(transData.meaning_vi, transData)) {
@@ -4095,11 +4283,12 @@ async function lookupWord(word, contextSentence = '') {
       }
 
       // 3. Fallback Lemmatization: Thử các gốc từ nếu từ phái sinh (-ly, -ed, -ing, -s, -ment, irregulars)
-      if (!resolvedData) {
+      if (!resolvedData && isFlowCurrent('lookupWord', seq)) {
         const lemmas = getEnglishLemmaCandidates(cleanWord);
         for (const lemma of lemmas) {
+          if (!isFlowCurrent('lookupWord', seq)) return;
           try {
-            const lemmaRes = await fetch(`/api/translate?word=${encodeURIComponent(lemma)}`);
+            const lemmaRes = await fetch(`/api/translate?word=${encodeURIComponent(lemma)}`, { signal });
             if (lemmaRes.ok) {
               const lemmaData = await lemmaRes.json();
               if (isValidMeaning(lemmaData.meaning_vi, lemmaData)) {
@@ -4113,17 +4302,20 @@ async function lookupWord(word, contextSentence = '') {
                 break;
               }
             }
-          } catch (le) {}
+          } catch (le) {
+            if (le && le.name === 'AbortError') return;
+          }
         }
       }
 
       // 4. Fallback Smart Translate: Gọi POST /api/translate-smart
-      if (!resolvedData) {
+      if (!resolvedData && isFlowCurrent('lookupWord', seq)) {
         try {
           const smartRes = await fetch('/api/translate-smart', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text: cleanWord, source_lang: 'en', target_lang: 'vi' })
+            body: JSON.stringify({ text: cleanWord, source_lang: 'en', target_lang: 'vi' }),
+            signal
           });
           if (smartRes.ok) {
             const smartData = await smartRes.json();
@@ -4138,13 +4330,15 @@ async function lookupWord(word, contextSentence = '') {
               };
             }
           }
-        } catch (se) {}
+        } catch (se) {
+          if (se && se.name === 'AbortError') return;
+        }
       }
 
       // 5. Fallback Thesaurus: Tra nghĩa từ thesaurus nếu có
-      if (!resolvedData) {
+      if (!resolvedData && isFlowCurrent('lookupWord', seq)) {
         try {
-          const theoRes = await fetch(`/api/thesaurus?word=${encodeURIComponent(cleanWord)}`);
+          const theoRes = await fetch(`/api/thesaurus?word=${encodeURIComponent(cleanWord)}`, { signal });
           if (theoRes.ok) {
             const theoData = await theoRes.json();
             if (isValidMeaning(theoData.meaning_vi, theoData)) {
@@ -4157,12 +4351,17 @@ async function lookupWord(word, contextSentence = '') {
               };
             }
           }
-        } catch (te) {}
+        } catch (te) {
+          if (te && te.name === 'AbortError') return;
+        }
       }
 
     } catch (e) {
+      if (e && e.name === 'AbortError') return;
       console.warn('Network error in lookupWord:', e);
     }
+
+    if (!isFlowCurrent('lookupWord', seq)) return;
 
     // Hiển thị kết quả tra cứu
     if (state.activeLookupWord === cleanWord) {
@@ -4186,7 +4385,7 @@ async function lookupWord(word, contextSentence = '') {
     }
   }
 
-  if (window.lucide) lucide.createIcons();
+  refreshIcons(document.getElementById('pane-reader'));
 }
 
 function speakLookupWord() {
@@ -4505,7 +4704,7 @@ function setSelectedUploadFile(file) {
       dropTextEl.innerHTML = `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300 mr-1.5 uppercase font-mono">${escapeHtml(ext.toUpperCase())}</span> Đã chọn: <strong class="text-slate-800 dark:text-zinc-100">${escapeHtml(file.name)}</strong> (${sizeStr})`;
     }
   }
-  if (window.lucide) lucide.createIcons();
+  refreshIcons(document.getElementById('drop-zone'));
 }
 
 function resetUploadDropZone() {
@@ -4521,7 +4720,7 @@ function resetUploadDropZone() {
   if (dropTextEl) {
     dropTextEl.innerHTML = `Kéo thả file vào đây hoặc <span class="text-indigo-600 dark:text-indigo-400 underline font-bold">chọn từ máy tính</span>`;
   }
-  if (window.lucide) lucide.createIcons();
+  refreshIcons(document.getElementById('drop-zone'));
 }
 
 function initUploadDropZone() {
@@ -4603,7 +4802,7 @@ function showImportReportModal(uploadData) {
   const enrichHtml = (trapReady < total && allDeckSlugs.length > 0)
     ? `<div class="pt-2 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between gap-2">
         <span class="text-xs text-slate-500 dark:text-zinc-400">Còn ${total - trapReady} từ thiếu đồng/trái nghĩa cho chế độ Bẫy.</span>
-        <button id="btn-enrich-thesaurus-modal" type="button" data-decks="${escapeHtml(JSON.stringify(allDeckSlugs))}" onclick="if(typeof enrichDeckThesaurus==='function') enrichDeckThesaurus(this.getAttribute('data-decks'))" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-xl transition cursor-pointer whitespace-nowrap">Bổ sung đồng/trái nghĩa</button>
+        <button id="btn-enrich-thesaurus-modal" type="button" data-decks="${escapeHtml(JSON.stringify(allDeckSlugs))}" onclick="if(typeof enrichDeckThesaurus==='function') enrichDeckThesaurus(this.getAttribute('data-decks'))" class="px-3 py-1.5 bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold rounded-xl transition cursor-pointer whitespace-nowrap">Bổ sung đồng/trái nghĩa</button>
       </div>`
     : '';
 
@@ -4765,7 +4964,7 @@ async function startUpload() {
     } else {
       btn.innerHTML = 'Bắt đầu trích xuất';
     }
-    if (window.lucide) lucide.createIcons();
+    refreshIcons(btn);
   }
 }
 
@@ -5311,7 +5510,7 @@ function setKeyVisibilityState(visible) {
   }
   if (toggleBtn) {
     toggleBtn.innerHTML = `<i data-lucide="${visible ? 'eye-off' : 'eye'}" class="w-3.5 h-3.5"></i>`;
-    if (window.lucide) lucide.createIcons();
+    refreshIcons(toggleBtn);
   }
 }
 
@@ -5530,9 +5729,16 @@ function openSettingsModal() {
   applyPerfMode(localStorage.getItem('vocab_perf_mode') || 'auto');
   applyBackgroundDOM();
   const modal = document.getElementById('modal-settings');
-  modal.classList.remove('hidden');
-  refreshIcons(modal);
-  focusModalSafely(modal);
+  if (modal) {
+    modal.querySelectorAll('img[data-src]').forEach((img) => {
+      if (img.dataset.src && img.getAttribute('src') !== img.dataset.src) {
+        img.src = img.dataset.src;
+      }
+    });
+    modal.classList.remove('hidden');
+    refreshIcons(modal);
+    focusModalSafely(modal);
+  }
 }
 
 function closeSettingsModal() {
@@ -5750,6 +5956,7 @@ function showToast(message) {
   if (!toast || !msg) return;
 
   msg.textContent = message;
+  toast.removeAttribute('inert');
   toast.classList.remove('translate-y-20', 'opacity-0');
   toast.classList.add('translate-y-0', 'opacity-100');
 
@@ -5764,6 +5971,7 @@ function showToast(message) {
     toastHideTimer = setTimeout(() => {
       toast.classList.remove('translate-y-0', 'opacity-100');
       toast.classList.add('translate-y-20', 'opacity-0');
+      toast.setAttribute('inert', '');
       toastHideTimer = null;
     }, 2600);
   }
@@ -5877,7 +6085,13 @@ function exportWordsToCSV() {
   showToast(`✅ Đã xuất thành công ${state.words.length} từ vựng ra file CSV cho Anki!`);
 }
 
+let _premadeCloseTimer = null;
+
 function openPremadeDecksModal() {
+  if (_premadeCloseTimer) {
+    clearTimeout(_premadeCloseTimer);
+    _premadeCloseTimer = null;
+  }
   captureModalFocusTrigger();
   loadExamDeckTree();
   const modal = document.getElementById('premade-modal');
@@ -5897,10 +6111,15 @@ function openPremadeDecksModal() {
 function closePremadeModal() {
   const modal = document.getElementById('premade-modal');
   if (modal) {
+    if (_premadeCloseTimer) {
+      clearTimeout(_premadeCloseTimer);
+      _premadeCloseTimer = null;
+    }
     modal.classList.add('opacity-0');
     const inner = modal.querySelector('div');
     if (inner) inner.classList.add('scale-95');
-    setTimeout(() => {
+    _premadeCloseTimer = setTimeout(() => {
+      _premadeCloseTimer = null;
       modal.classList.add('hidden');
       modal.classList.remove('flex');
       restoreModalFocusTrigger();
@@ -6072,11 +6291,7 @@ function speakTranslatorOutput() {
     return;
   }
   if ('speechSynthesis' in window) {
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(text);
-    utter.lang = 'vi-VN';
-    utter.rate = 0.95;
-    window.speechSynthesis.speak(utter);
+    ttsManager.speak(text, 'vi-VN', { webSpeechOnly: true, rate: 0.95 });
   } else {
     showToast('Trình duyệt không hỗ trợ phát âm tiếng Việt.');
   }
@@ -6128,7 +6343,7 @@ async function executeSmartTranslation() {
     return;
   }
 
-  if (translatorState.isLoading) return;
+  const { signal, seq } = beginAsyncFlow('smartTranslation');
   translatorState.isLoading = true;
 
   const emptyState = document.getElementById('translator-empty-state');
@@ -6168,11 +6383,13 @@ async function executeSmartTranslation() {
     const res = await fetch('/api/translate-smart', {
       method: 'POST',
       headers: fetchHeaders,
-      body: JSON.stringify(payload)
+      body: JSON.stringify(payload),
+      signal
     });
 
     if (res.ok) {
       const data = await res.json();
+      if (!isFlowCurrent('smartTranslation', seq)) return;
       translation = data.translated_text || data.translation || data.meaning_vi || '';
       vocabList = data.vocabulary || data.words || data.extracted_vocabs || [];
       notes = data.notes || data.grammar_notes || '';
@@ -6184,25 +6401,31 @@ async function executeSmartTranslation() {
       throw new Error(`HTTP ${res.status}`);
     }
   } catch (err) {
+    if ((err && err.name === 'AbortError') || !isFlowCurrent('smartTranslation', seq)) return;
     console.warn('POST /api/translate-smart failed, activating resilient fallback cascade:', err);
 
     // Fallback 1: Thử gọi GET /api/translate cho câu/đoạn
     try {
-      const fbRes = await fetch(`/api/translate?word=${encodeURIComponent(rawText)}`);
+      const fbRes = await fetch(`/api/translate?word=${encodeURIComponent(rawText)}`, { signal });
       if (fbRes.ok) {
         const fbData = await fbRes.json();
+        if (!isFlowCurrent('smartTranslation', seq)) return;
         if (fbData.meaning_vi && fbData.meaning_vi.toLowerCase().trim() !== rawText.toLowerCase().trim()) {
           translation = fbData.meaning_vi;
         }
       }
     } catch (fbErr) {
+      if (fbErr && fbErr.name === 'AbortError') return;
       console.warn('Fallback GET /api/translate failed:', fbErr);
     }
   }
 
+  if (!isFlowCurrent('smartTranslation', seq)) return;
+
   // Fallback 2: Nếu danh sách từ vựng bóc tách rỗng, tự động trích xuất các từ quan trọng qua 108K Dict
   if (!vocabList || vocabList.length === 0) {
-    vocabList = await extractVocabFallbackFromText(rawText);
+    vocabList = await extractVocabFallbackFromText(rawText, signal);
+    if (!isFlowCurrent('smartTranslation', seq)) return;
   }
 
   // Nếu vẫn chưa có bản dịch hoàn chỉnh, kết hợp nghĩa các từ vựng chính
@@ -6259,7 +6482,7 @@ async function executeSmartTranslation() {
 /**
  * Trích xuất từ vựng dự phòng trực tiếp từ văn bản bằng bộ lọc stopwords và tra cứu song song 108K dict
  */
-async function extractVocabFallbackFromText(text) {
+async function extractVocabFallbackFromText(text, signal = undefined) {
   if (!text) return [];
   const tokens = text.match(/\b[a-zA-Z]+(?:[-'][a-zA-Z]+)*\b/g) || [];
   const stopwords = new Set([
@@ -6287,7 +6510,7 @@ async function extractVocabFallbackFromText(text) {
       if (translateCache.has(word)) {
         return translateCache.get(word);
       }
-      const res = await fetch(`/api/translate?word=${encodeURIComponent(word)}`);
+      const res = await fetch(`/api/translate?word=${encodeURIComponent(word)}`, { signal });
       if (res.ok) {
         const data = await res.json();
         translateCache.set(word, data);
@@ -6439,7 +6662,7 @@ async function saveTranslatorWordToDeck(btn, word, meaning_vi, ipa, pos, example
         btn.disabled = true;
         btn.className = 'btn-add-extracted w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center space-x-1.5 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 cursor-default';
         btn.innerHTML = '<i data-lucide="check" class="w-3.5 h-3.5"></i><span>Đã lưu vào kho</span>';
-        if (window.lucide) lucide.createIcons();
+        refreshIcons(btn);
       }
       showToast(`Đã lưu "${word}" vào Flashcards!`);
       await loadWords();
@@ -6472,21 +6695,30 @@ async function saveAllTranslatorWordsToDeck() {
   }
 
   let savedCount = 0;
-  for (const item of unSaved) {
-    try {
-      const res = await fetch('/api/words/manual', {
+  const payloadWords = unSaved.map((item) => ({
+    word: item.word,
+    meaning_vi: cleanVietnamese(item.meaning_vi || item.word),
+    ipa: item.ipa || `/${item.word}/`,
+    pos: item.pos || 'vocabulary',
+    example_sentence: item.example_sentence || translatorState.lastText || '',
+    cefr_level: item.cefr_level || 'B1',
+  }));
+
+  try {
+    for (let i = 0; i < payloadWords.length; i += 50) {
+      const chunk = payloadWords.slice(i, i + 50);
+      const res = await fetch('/api/words/batch', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          word: item.word,
-          meaning_vi: item.meaning_vi,
-          ipa: item.ipa,
-          pos: item.pos,
-          example_sentence: item.example_sentence || translatorState.lastText || ''
-        })
+        body: JSON.stringify({ words: chunk }),
       });
-      if (res.ok) savedCount++;
-    } catch (e) {}
+      if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        savedCount += Number(data.saved_count) || chunk.length;
+      }
+    }
+  } catch (e) {
+    console.error('Batch save translator words failed:', e);
   }
 
   showToast(`🎉 Đã lưu thành công ${savedCount}/${unSaved.length} từ vựng vào Flashcards!`);
@@ -6496,7 +6728,7 @@ async function saveAllTranslatorWordsToDeck() {
 
   // Cập nhật lại giao diện lưới thẻ để đánh dấu đã lưu
   renderTranslatorVocabGrid(words, translatorState.lastText);
-  if (window.lucide) lucide.createIcons();
+  refreshIcons(document.getElementById('translator-vocab-grid'));
 }
 
 // ==========================================
@@ -6556,6 +6788,7 @@ async function executeTopicSearch() {
   if (loadingEl) loadingEl.classList.remove('hidden');
   if (metaEl) metaEl.textContent = '';
 
+  const { signal, seq } = beginAsyncFlow('topicSearch');
   topicSearchState.isLoading = true;
   topicSearchState.selected.clear();
   updateTopicBatchBtn();
@@ -6567,9 +6800,10 @@ async function executeTopicSearch() {
       cefr_only: cefrOnly ? 'true' : 'false',
       limit: '40',
     });
-    const res = await fetch(`/api/topics/search?${params.toString()}`);
+    const res = await fetch(`/api/topics/search?${params.toString()}`, { signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
+    if (!isFlowCurrent('topicSearch', seq)) return;
     topicSearchState.items = Array.isArray(data.items) ? data.items : [];
 
     if (loadingEl) loadingEl.classList.add('hidden');
@@ -6588,11 +6822,15 @@ async function executeTopicSearch() {
     renderTopicResults();
     if (wrapEl) wrapEl.classList.remove('hidden');
   } catch (err) {
+    if (err && err.name === 'AbortError') return;
+    if (!isFlowCurrent('topicSearch', seq)) return;
     if (loadingEl) loadingEl.classList.add('hidden');
     if (noResEl) noResEl.classList.remove('hidden');
     showToast('Không thể tìm kiếm chủ đề lúc này.');
   } finally {
-    topicSearchState.isLoading = false;
+    if (isFlowCurrent('topicSearch', seq)) {
+      topicSearchState.isLoading = false;
+    }
   }
 }
 
@@ -6634,7 +6872,7 @@ function renderTopicResults() {
     `;
   }).join('');
 
-  if (window.lucide) lucide.createIcons();
+  refreshIcons(listEl);
   updateTopicBatchBtn();
 }
 

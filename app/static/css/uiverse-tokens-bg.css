@@ -18,6 +18,7 @@
   --primary-border: #818cf8;
   --primary-ring: rgba(99, 102, 241, 0.35);
   --primary-text: #4f46e5;
+  --primary-btn-bg: #4f46e5;
   --primary-rgb: 99, 102, 241;
 
   /* Secondary & Tertiary Harmonious Accents */
@@ -62,15 +63,16 @@
    -------------------------------------------------------------------------- */
 [data-theme="emerald"] {
   --primary: #10b981;
-  --primary-hover: #059669;
+  --primary-hover: #047857;
   --primary-light: #ecfdf5;
   --primary-border: #34d399;
   --primary-ring: rgba(16, 185, 129, 0.35);
-  --primary-text: #059669;
+  --primary-text: #047857;
+  --primary-btn-bg: #047857;
   --primary-rgb: 16, 185, 129;
 
-  --accent-2: #14b8a6;
-  --accent-3: #0ea5e9;
+  --accent-2: #0f766e;
+  --accent-3: #0369a1;
 
   --uiv-shadow-glow: 0 10px 30px -6px rgba(16, 185, 129, 0.26);
   --uiv-grid-color: rgba(16, 185, 129, 0.085);
@@ -80,15 +82,16 @@
 
 [data-theme="ocean"] {
   --primary: #0ea5e9;
-  --primary-hover: #0284c7;
+  --primary-hover: #0369a1;
   --primary-light: #f0f9ff;
   --primary-border: #38bdf8;
   --primary-ring: rgba(14, 165, 233, 0.35);
-  --primary-text: #0284c7;
+  --primary-text: #0369a1;
+  --primary-btn-bg: #0369a1;
   --primary-rgb: 14, 165, 233;
 
-  --accent-2: #3b82f6;
-  --accent-3: #06b6d4;
+  --accent-2: #1d4ed8;
+  --accent-3: #0e7490;
 
   --uiv-shadow-glow: 0 10px 30px -6px rgba(14, 165, 233, 0.26);
   --uiv-grid-color: rgba(14, 165, 233, 0.085);
@@ -98,15 +101,16 @@
 
 [data-theme="amber"] {
   --primary: #f59e0b;
-  --primary-hover: #d97706;
+  --primary-hover: #b45309;
   --primary-light: #fffbeb;
   --primary-border: #fbbf24;
   --primary-ring: rgba(245, 158, 11, 0.35);
-  --primary-text: #d97706;
+  --primary-text: #b45309;
+  --primary-btn-bg: #b45309;
   --primary-rgb: 245, 158, 11;
 
-  --accent-2: #f97316;
-  --accent-3: #eab308;
+  --accent-2: #c2410c;
+  --accent-3: #a16207;
 
   --uiv-shadow-glow: 0 10px 30px -6px rgba(245, 158, 11, 0.26);
   --uiv-grid-color: rgba(217, 119, 6, 0.075);
@@ -116,15 +120,16 @@
 
 [data-theme="rose"] {
   --primary: #f43f5e;
-  --primary-hover: #e11d48;
+  --primary-hover: #be123c;
   --primary-light: #fff1f2;
   --primary-border: #fb7185;
   --primary-ring: rgba(244, 63, 94, 0.35);
-  --primary-text: #e11d48;
+  --primary-text: #be123c;
+  --primary-btn-bg: #be123c;
   --primary-rgb: 244, 63, 94;
 
-  --accent-2: #ec4899;
-  --accent-3: #8b5cf6;
+  --accent-2: #be185d;
+  --accent-3: #6d28d9;
 
   --uiv-shadow-glow: 0 10px 30px -6px rgba(244, 63, 94, 0.26);
   --uiv-grid-color: rgba(244, 63, 94, 0.075);
@@ -139,7 +144,8 @@ html.dark,
 html.dark[data-theme="indigo"] {
   --primary-light: rgba(99, 102, 241, 0.18);
   --primary-text: #a5b4fc;
-  --accent-2: #a78bfa;
+  --primary-btn-bg: #4f46e5;
+  --accent-2: #6d28d9;
   --accent-3: #22d3ee;
 
   --uiv-bg-base: #090d16;
@@ -168,7 +174,8 @@ html.dark[data-theme="indigo"] {
 html.dark[data-theme="emerald"] {
   --primary-light: rgba(16, 185, 129, 0.18);
   --primary-text: #6ee7b7;
-  --accent-2: #2dd4bf;
+  --primary-btn-bg: #047857;
+  --accent-2: #0f766e;
   --accent-3: #38bdf8;
   --uiv-shadow-glow: 0 12px 34px -6px rgba(16, 185, 129, 0.35);
   --uiv-grid-color: rgba(148, 163, 184, 0.085);
@@ -179,7 +186,8 @@ html.dark[data-theme="emerald"] {
 html.dark[data-theme="ocean"] {
   --primary-light: rgba(14, 165, 233, 0.18);
   --primary-text: #7dd3fc;
-  --accent-2: #60a5fa;
+  --primary-btn-bg: #0369a1;
+  --accent-2: #1d4ed8;
   --accent-3: #22d3ee;
   --uiv-shadow-glow: 0 12px 34px -6px rgba(14, 165, 233, 0.35);
   --uiv-grid-color: rgba(148, 163, 184, 0.085);
@@ -190,7 +198,8 @@ html.dark[data-theme="ocean"] {
 html.dark[data-theme="amber"] {
   --primary-light: rgba(245, 158, 11, 0.18);
   --primary-text: #fde68a;
-  --accent-2: #fb923c;
+  --primary-btn-bg: #b45309;
+  --accent-2: #c2410c;
   --accent-3: #facc15;
   --uiv-shadow-glow: 0 12px 34px -6px rgba(245, 158, 11, 0.32);
   --uiv-grid-color: rgba(148, 163, 184, 0.085);
@@ -201,7 +210,8 @@ html.dark[data-theme="amber"] {
 html.dark[data-theme="rose"] {
   --primary-light: rgba(244, 63, 94, 0.18);
   --primary-text: #fecdd3;
-  --accent-2: #f472b6;
+  --primary-btn-bg: #be123c;
+  --accent-2: #be185d;
   --accent-3: #a78bfa;
   --uiv-shadow-glow: 0 12px 34px -6px rgba(244, 63, 94, 0.34);
   --uiv-grid-color: rgba(148, 163, 184, 0.085);

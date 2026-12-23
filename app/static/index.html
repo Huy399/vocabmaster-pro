@@ -9,12 +9,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,600&display=swap" rel="stylesheet">
   <!-- Compiled Local Tailwind CSS, Core & Bundled UIverse Stylesheets -->
-  <link rel="stylesheet" href="/static/css/tailwind.min.css?v=20261221_p1">
-  <link rel="stylesheet" href="/static/style.css?v=20261221_p1">
-  <link rel="stylesheet" href="/static/css/uiverse-bundle.min.css?v=20261221_p1">
+  <link rel="stylesheet" href="/static/css/tailwind.min.css?v=20261222_p3">
+  <link rel="stylesheet" href="/static/style.css?v=20261222_p3">
+  <link rel="stylesheet" href="/static/css/uiverse-bundle.min.css?v=20261222_p3">
   <!-- Local Vendored Icons & Celebration Effects -->
-  <script src="/static/vendor/lucide.min.js?v=20261221_p1"></script>
-  <script src="/static/vendor/confetti.browser.min.js?v=20261221_p1" defer></script>
+  <script src="/static/vendor/lucide.min.js?v=20261222_p3" defer></script>
+  <script src="/static/vendor/confetti.browser.min.js?v=20261222_p3" defer></script>
   <script>
     // Anti-flash inline theme, performance mode, font & background loader
     (function() {
@@ -198,15 +198,15 @@
     <!-- Main Content Area: Vertical Sidebar Nav + Content Panes -->
     <div class="flex flex-col lg:flex-row gap-4 lg:gap-5 items-start w-full flex-1">
 
-      <!-- Vertical Sidebar Navigation Bar (UIverse #8 Luminous Spring-Eased Glider) -->
-      <aside role="tablist" aria-label="Phương pháp học và quản lý từ vựng" class="sidebar-nav uiv-glass-card w-full lg:w-64 xl:w-72 flex-shrink-0 bg-white dark:bg-[#101524] p-3.5 rounded-3xl border border-slate-200/90 dark:border-white/[0.08] shadow-sm lg:sticky lg:top-[4.75rem] z-20 flex flex-col gap-1 transition-colors duration-200 max-h-[calc(100vh-6rem)] overflow-y-auto">
+      <!-- Vertical Sidebar Navigation Bar (UIverse #8 Luminous Spring-Eased Glider; horizontal pill strip on <1024px) -->
+      <aside role="tablist" aria-label="Phương pháp học và quản lý từ vựng" class="sidebar-nav uiv-glass-card w-full lg:w-64 xl:w-72 flex-shrink-0 bg-white dark:bg-[#101524] p-2.5 lg:p-3.5 rounded-2xl lg:rounded-3xl border border-slate-200/90 dark:border-white/[0.08] shadow-sm lg:sticky lg:top-[4.75rem] z-20 flex flex-row lg:flex-col gap-1.5 lg:gap-1 transition-colors duration-200 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
         <!-- UIverse #8 Luminous Glider Rail -->
         <div class="uiv-glider-rail" aria-hidden="true">
           <div id="sidebar-glider" class="uiv-glider"></div>
         </div>
 
         <!-- Section: Learning Methods -->
-        <div class="px-3 py-2 text-xs font-extrabold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider flex items-center justify-between">
+        <div class="sidebar-section-label px-3 py-2 text-xs font-extrabold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider flex items-center justify-between">
           <span>Phương pháp học</span>
           <span class="w-2 h-2 rounded-full bg-indigo-500/80"></span>
         </div>
@@ -221,7 +221,7 @@
           </div>
         </button>
 
-        <button onclick="switchTab('srs')" id="tab-btn-srs" role="tab" aria-selected="false" class="tab-btn w-full text-left p-2.5 rounded-2xl flex items-center space-x-3 transition-all duration-300 group cursor-pointer" aria-label="2. Ôn tập SRS (SM-2) Lặp lại ngắt quãng 0">
+        <button onclick="switchTab('srs')" id="tab-btn-srs" role="tab" aria-selected="false" class="tab-btn w-full text-left p-2.5 rounded-2xl flex items-center space-x-3 transition-all duration-300 group cursor-pointer" aria-label="2. Ôn tập SRS (SM-2) Lặp lại ngắt quãng">
           <div class="tab-icon-box w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-indigo-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-300">
             <i data-lucide="brain" class="w-4 h-4"></i>
           </div>
@@ -294,10 +294,10 @@
         </button>
 
         <!-- Divider -->
-        <div class="my-2.5 border-t border-slate-100 dark:border-white/[0.08]"></div>
+        <div class="sidebar-divider my-2.5 border-t border-slate-100 dark:border-white/[0.08]"></div>
 
         <!-- Section: Data & Library -->
-        <div class="px-3 py-1.5 text-xs font-extrabold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">
+        <div class="sidebar-section-label px-3 py-1.5 text-xs font-extrabold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">
           <span>Tài liệu &amp; Quản lý</span>
         </div>
 
@@ -311,7 +311,7 @@
           </div>
         </button>
 
-        <button onclick="switchTab('manage')" id="tab-btn-manage" role="tab" aria-selected="false" class="tab-btn w-full text-left p-2.5 rounded-2xl flex items-center space-x-3 transition-all duration-300 group cursor-pointer" aria-label="Kho từ vựng Quản lý, Thư viện &amp; Anki 0">
+        <button onclick="switchTab('manage')" id="tab-btn-manage" role="tab" aria-selected="false" class="tab-btn w-full text-left p-2.5 rounded-2xl flex items-center space-x-3 transition-all duration-300 group cursor-pointer" aria-label="Kho từ vựng Quản lý, Thư viện &amp; Anki">
           <div class="tab-icon-box w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-indigo-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-300">
             <i data-lucide="table" class="w-4 h-4"></i>
           </div>
@@ -323,7 +323,7 @@
         </button>
 
         <!-- Motivation Tip Card (UIverse #19: Rotating-Border Beam & Floating Warm Orbs) -->
-        <div class="uiv-beam-card mt-3 p-3.5 rounded-2xl bg-gradient-to-br from-indigo-50/70 to-violet-50/70 dark:from-indigo-500/10 dark:to-violet-500/5 border border-indigo-100/60 dark:border-indigo-500/20 text-xs text-slate-500 dark:text-slate-400 flex items-start space-x-3">
+        <div class="sidebar-tip-card uiv-beam-card mt-3 p-3.5 rounded-2xl bg-gradient-to-br from-indigo-50/70 to-violet-50/70 dark:from-indigo-500/10 dark:to-violet-500/5 border border-indigo-100/60 dark:border-indigo-500/20 text-xs text-slate-500 dark:text-slate-400 flex items-start space-x-3">
           <div class="uiv-floating-orbs" aria-hidden="true">
             <span class="uiv-orb uiv-orb-1"></span>
             <span class="uiv-orb uiv-orb-2"></span>
@@ -347,7 +347,7 @@
             <div class="w-full flex items-center justify-between mb-3 text-sm text-slate-500 font-medium">
               <div class="flex items-center space-x-1.5 text-xs">
                 <span>Thẻ số:</span>
-                <input type="number" id="fc-jump-input" min="1" value="1" onchange="jumpToCard(this.value)" class="w-16 px-2.5 py-1.5 border border-slate-200 dark:border-zinc-800 rounded-xl text-center font-bold text-indigo-600 dark:text-indigo-400 bg-white dark:bg-zinc-900 focus:outline-none focus:border-indigo-500" title="Nhập số thẻ để nhảy nhanh">
+                <input type="number" id="fc-jump-input" min="1" value="1" onchange="jumpToCard(this.value)" class="w-16 px-2.5 py-1.5 border border-slate-200 dark:border-zinc-800 rounded-xl text-center font-bold text-indigo-600 dark:text-indigo-400 bg-white dark:bg-zinc-900 focus:outline-none focus:border-indigo-500" title="Nhập số thẻ để nhảy nhanh" aria-label="Nhập số thẻ để nhảy nhanh">
                 <span id="fc-total-count" class="text-slate-400 font-medium">/ 0</span>
               </div>
               <div class="flex items-center space-x-2">
@@ -1106,7 +1106,7 @@
                 <!-- Filter & Batch Toolbar -->
                 <div class="pt-3 border-t border-slate-100 dark:border-zinc-800/80 flex flex-wrap items-center justify-between gap-3">
                   <div class="flex flex-wrap items-center gap-3">
-                    <select id="topic-pos-filter" onchange="if(document.getElementById('topic-search-input').value.trim()) executeTopicSearch()" class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs sm:text-sm font-medium text-slate-700 dark:text-zinc-200 focus:outline-none">
+                    <select id="topic-pos-filter" aria-label="Lọc từ loại theo chủ đề" onchange="if(document.getElementById('topic-search-input').value.trim()) executeTopicSearch()" class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs sm:text-sm font-medium text-slate-700 dark:text-zinc-200 focus:outline-none">
                       <option value="">Tất cả từ loại</option>
                       <option value="noun">Danh từ (noun)</option>
                       <option value="verb">Động từ (verb)</option>
@@ -1360,7 +1360,7 @@
               </div>
 
               <div class="flex items-center space-x-2 flex-wrap gap-2">
-                <select id="reader-doc-select" onchange="loadReaderDoc(this.value)" class="text-sm border border-slate-200 dark:border-zinc-800 rounded-xl px-3 py-2 bg-slate-50 dark:bg-zinc-900 text-slate-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-600 max-w-xs truncate">
+                <select id="reader-doc-select" aria-label="Chọn tài liệu để đọc tương tác" onchange="loadReaderDoc(this.value)" class="text-sm border border-slate-200 dark:border-zinc-800 rounded-xl px-3 py-2 bg-slate-50 dark:bg-zinc-900 text-slate-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-600 max-w-xs truncate">
                   <option value="">-- Chọn tài liệu đã tải lên --</option>
                 </select>
                 <button id="btn-delete-doc" onclick="deleteCurrentDocument()" class="uiv-pill-btn inline-flex items-center space-x-1.5 px-3 py-2 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/30 dark:hover:bg-rose-950/50 text-rose-700 dark:text-rose-400 text-xs font-semibold rounded-xl border border-rose-200 dark:border-rose-900/60 transition disabled:opacity-40 disabled:cursor-not-allowed" title="Xóa tài liệu đang chọn" disabled aria-label="Xóa tài liệu đang chọn">
@@ -1416,13 +1416,13 @@
                     </div>
 
                     <div>
-                      <label class="text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase">Nghĩa tiếng Việt:</label>
+                      <span class="text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase">Nghĩa tiếng Việt:</span>
                       <p id="lookup-meaning" class="text-base font-semibold text-indigo-700 dark:text-indigo-400 mt-0.5">Click vào một từ trong văn bản để xem nghĩa</p>
                     </div>
 
                     <div>
                       <div class="flex items-center justify-between mb-0.5">
-                        <label class="text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase">Câu trong bài đọc:</label>
+                        <span class="text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase">Câu trong bài đọc:</span>
                         <button type="button" id="btn-speak-sentence" onclick="speakLookupSentence()" class="text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 p-1 rounded transition flex items-center space-x-1 cursor-pointer" title="Nghe đọc cả câu" aria-label="Nghe đọc cả câu">
                           <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
                           <span class="text-[11px] font-normal">Nghe câu</span>
@@ -1607,7 +1607,7 @@
       <div class="space-y-3">
         <div class="flex items-center justify-between text-xs text-slate-600 dark:text-zinc-300 gap-2">
           <span>Số lượng từ vựng cần trích xuất:</span>
-          <select id="upload-max-words" class="border border-slate-200 dark:border-zinc-700 rounded-lg px-2.5 py-1.5 font-semibold bg-white dark:bg-zinc-800 text-slate-800 dark:text-zinc-200 focus:outline-none cursor-pointer">
+          <select id="upload-max-words" aria-label="Số từ vựng tối đa trích xuất" class="border border-slate-200 dark:border-zinc-700 rounded-lg px-2.5 py-1.5 font-semibold bg-white dark:bg-zinc-800 text-slate-800 dark:text-zinc-200 focus:outline-none cursor-pointer">
             <option value="all" selected>⚡ Toàn bộ từ vựng có trong file (Tất cả, không giới hạn)</option>
             <option value="50">50 từ vựng cốt lõi</option>
             <option value="100">100 từ vựng</option>
@@ -1663,7 +1663,7 @@
         <!-- AI Provider & API Key Configuration -->
         <div class="p-3.5 rounded-2xl bg-slate-50/80 dark:bg-zinc-800/40 border border-slate-200/80 dark:border-zinc-700/60 space-y-3">
           <div class="flex items-center justify-between gap-2">
-            <label for="settings-ai-provider" class="block text-xs font-bold text-slate-600 dark:text-zinc-300 uppercase tracking-wider">Cấu hình AI (Tùy chọn)</label>
+            <span class="block text-xs font-bold text-slate-600 dark:text-zinc-300 uppercase tracking-wider">Cấu hình AI (Tùy chọn)</span>
             <span id="settings-ai-status-pill" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-200/80 dark:bg-zinc-700 text-slate-600 dark:text-zinc-300">Offline NLP</span>
           </div>
 
@@ -1735,7 +1735,7 @@
         </div>
 
         <div>
-          <label class="block text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider mb-1">Giọng đọc phát âm (TTS)</label>
+          <label for="settings-tts-voice" class="block text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider mb-1">Giọng đọc phát âm (TTS)</label>
           <div class="flex items-center space-x-2">
             <select id="settings-tts-voice" class="w-full px-3 py-2 border border-slate-200 dark:border-zinc-800 rounded-xl text-sm bg-slate-50 dark:bg-zinc-900 text-slate-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-600">
               <option value="en-US">English (Mỹ - US Accent)</option>
@@ -1757,7 +1757,7 @@
         <!-- TÙY CHỌN GIAO DIỆN & CHỦ ĐỀ MÀU SẮC -->
         <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
           <div>
-            <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2">Chế độ hiển thị</label>
+            <span class="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2">Chế độ hiển thị</span>
             <div class="grid grid-cols-3 gap-2" id="theme-mode-options">
               <button type="button" onclick="setThemeMode('light')" data-mode="light" class="theme-mode-btn flex items-center justify-center space-x-1.5 py-2.5 px-3 border rounded-xl text-xs font-semibold transition cursor-pointer" aria-label="Sáng">
                 <i data-lucide="sun" class="w-4 h-4 text-amber-500"></i>
@@ -1775,7 +1775,7 @@
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2">Chủ đề màu sắc</label>
+            <span class="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2">Chủ đề màu sắc</span>
             <div class="grid grid-cols-5 gap-1.5 sm:gap-2" id="theme-color-options">
               <button type="button" onclick="setThemeColor('indigo')" data-color="indigo" class="theme-color-btn flex flex-col items-center p-2 rounded-xl border-2 transition cursor-pointer" title="Indigo (Tím xanh)" aria-label="Indigo (Tím xanh)">
                 <span class="w-6 h-6 rounded-full flex items-center justify-center shadow-sm" style="background-color: #4f46e5;">
@@ -1814,7 +1814,7 @@
           <div class="pt-3 border-t border-slate-100 dark:border-zinc-800 space-y-3">
             <div>
               <div class="flex items-center justify-between mb-1.5">
-                <label class="block text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider">Phông chữ hiển thị (Typography)</label>
+                <label for="settings-font-family" class="block text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider">Phông chữ hiển thị (Typography)</label>
                 <span id="font-current-preview" class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">Be Vietnam Pro</span>
               </div>
               <select id="settings-font-family" onchange="setFontFamily(this.value)" class="w-full px-3 py-2.5 border border-slate-200 dark:border-zinc-800 rounded-xl text-sm bg-slate-50 dark:bg-zinc-900 text-slate-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-600 font-medium">
@@ -1828,7 +1828,7 @@
             </div>
 
             <div>
-              <label class="block text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider mb-2">Cỡ chữ (Độ lớn văn bản)</label>
+              <span class="block text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider mb-2">Cỡ chữ (Độ lớn văn bản)</span>
               <div class="grid grid-cols-3 gap-2" id="font-scale-options">
                 <button type="button" onclick="setFontScale('normal')" data-scale="normal" class="font-scale-btn flex items-center justify-center py-2 px-3 border border-slate-200 dark:border-zinc-800 rounded-xl text-xs font-semibold transition cursor-pointer" aria-label="Vừa (100%)">
                   <span>Vừa (100%)</span>
@@ -1843,7 +1843,7 @@
             </div>
 
             <div>
-              <label class="block text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider mb-1.5">Chế độ mượt (Tối ưu máy yếu)</label>
+              <span class="block text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider mb-1.5">Chế độ mượt (Tối ưu máy yếu)</span>
               <div class="grid grid-cols-3 gap-2" id="perf-mode-options">
                 <button type="button" onclick="setPerfMode('auto')" data-perf-mode="auto" class="perf-mode-btn flex items-center justify-center py-2 px-2 border border-slate-200 dark:border-zinc-800 rounded-xl text-xs font-semibold transition cursor-pointer" aria-label="Hiệu ứng Tự động">
                   <span>Tự động</span>
@@ -1863,7 +1863,7 @@
         <!-- HÌNH NỀN GIAO DIỆN (BACKGROUND WALLPAPER) -->
         <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
           <div class="flex items-center justify-between">
-            <label class="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">Hình nền giao diện</label>
+            <span class="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">Hình nền giao diện</span>
             <button type="button" onclick="removeBackground()" id="btn-remove-bg" class="text-xs text-rose-500 hover:text-rose-600 font-semibold hidden flex items-center space-x-1 cursor-pointer" aria-label="Xóa hình nền">
               <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
               <span>Xóa hình nền</span>
@@ -1889,26 +1889,30 @@
                 <span class="text-[9px] font-medium mt-0.5">Trơn</span>
               </div>
               <!-- Preset 1: Góc học tập tối giản -->
-              <div onclick="setBackgroundPreset('workspace')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();setBackgroundPreset('workspace');}" role="button" tabindex="0" aria-label="Hình nền Góc học tập tối giản" class="bg-preset-thumb h-12 bg-cover bg-center border-2" data-preset="workspace" title="Góc học tập tối giản" style="background-image: url('https://images.unsplash.com/photo-1499750310107-5fef28a66643?q=80&w=300&auto=format&fit=crop');">
-                <div class="w-full h-full bg-black/20 flex items-center justify-center">
+              <div onclick="setBackgroundPreset('workspace')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();setBackgroundPreset('workspace');}" role="button" tabindex="0" aria-label="Hình nền Góc học tập tối giản" class="bg-preset-thumb h-12 bg-slate-200 dark:bg-slate-800 border-2" data-preset="workspace" title="Góc học tập tối giản">
+                <img class="w-full h-full object-cover" alt="" aria-hidden="true" loading="lazy" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" data-src="https://images.unsplash.com/photo-1499750310107-5fef28a66643?q=80&amp;w=300&amp;auto=format&amp;fit=crop">
+                <div class="absolute inset-0 bg-black/20 flex items-center justify-center">
                   <i data-lucide="check" class="check-icon w-4 h-4 text-white hidden drop-shadow"></i>
                 </div>
               </div>
               <!-- Preset 2: Rừng thông mờ sương -->
-              <div onclick="setBackgroundPreset('nature')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();setBackgroundPreset('nature');}" role="button" tabindex="0" aria-label="Hình nền Rừng thông mờ sương" class="bg-preset-thumb h-12 bg-cover bg-center border-2" data-preset="nature" title="Rừng thông mờ sương" style="background-image: url('https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?q=80&w=300&auto=format&fit=crop');">
-                <div class="w-full h-full bg-black/20 flex items-center justify-center">
+              <div onclick="setBackgroundPreset('nature')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();setBackgroundPreset('nature');}" role="button" tabindex="0" aria-label="Hình nền Rừng thông mờ sương" class="bg-preset-thumb h-12 bg-slate-200 dark:bg-slate-800 border-2" data-preset="nature" title="Rừng thông mờ sương">
+                <img class="w-full h-full object-cover" alt="" aria-hidden="true" loading="lazy" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" data-src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?q=80&amp;w=300&amp;auto=format&amp;fit=crop">
+                <div class="absolute inset-0 bg-black/20 flex items-center justify-center">
                   <i data-lucide="check" class="check-icon w-4 h-4 text-white hidden drop-shadow"></i>
                 </div>
               </div>
               <!-- Preset 3: Bầu trời đêm ngàn sao -->
-              <div onclick="setBackgroundPreset('night')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();setBackgroundPreset('night');}" role="button" tabindex="0" aria-label="Hình nền Bầu trời đêm ngàn sao" class="bg-preset-thumb h-12 bg-cover bg-center border-2" data-preset="night" title="Bầu trời đêm ngàn sao" style="background-image: url('https://images.unsplash.com/photo-1506703719100-a0f3a48c0f86?q=80&w=300&auto=format&fit=crop');">
-                <div class="w-full h-full bg-black/20 flex items-center justify-center">
+              <div onclick="setBackgroundPreset('night')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();setBackgroundPreset('night');}" role="button" tabindex="0" aria-label="Hình nền Bầu trời đêm ngàn sao" class="bg-preset-thumb h-12 bg-slate-200 dark:bg-slate-800 border-2" data-preset="night" title="Bầu trời đêm ngàn sao">
+                <img class="w-full h-full object-cover" alt="" aria-hidden="true" loading="lazy" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" data-src="https://images.unsplash.com/photo-1506703719100-a0f3a48c0f86?q=80&amp;w=300&amp;auto=format&amp;fit=crop">
+                <div class="absolute inset-0 bg-black/20 flex items-center justify-center">
                   <i data-lucide="check" class="check-icon w-4 h-4 text-white hidden drop-shadow"></i>
                 </div>
               </div>
               <!-- Preset 4: Hoàng hôn biển dịu êm -->
-              <div onclick="setBackgroundPreset('sunset')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();setBackgroundPreset('sunset');}" role="button" tabindex="0" aria-label="Hình nền Hoàng hôn dịu êm" class="bg-preset-thumb h-12 bg-cover bg-center border-2" data-preset="sunset" title="Hoàng hôn dịu êm" style="background-image: url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?q=80&w=300&auto=format&fit=crop');">
-                <div class="w-full h-full bg-black/20 flex items-center justify-center">
+              <div onclick="setBackgroundPreset('sunset')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();setBackgroundPreset('sunset');}" role="button" tabindex="0" aria-label="Hình nền Hoàng hôn dịu êm" class="bg-preset-thumb h-12 bg-slate-200 dark:bg-slate-800 border-2" data-preset="sunset" title="Hoàng hôn dịu êm">
+                <img class="w-full h-full object-cover" alt="" aria-hidden="true" loading="lazy" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" data-src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?q=80&amp;w=300&amp;auto=format&amp;fit=crop">
+                <div class="absolute inset-0 bg-black/20 flex items-center justify-center">
                   <i data-lucide="check" class="check-icon w-3.5 h-3.5 text-white hidden drop-shadow"></i>
                 </div>
               </div>
@@ -1922,7 +1926,7 @@
                 <span class="text-slate-500 font-medium">Độ phủ mờ (Overlay):</span>
                 <span id="bg-overlay-val" class="font-bold text-slate-700 dark:text-slate-300">35%</span>
               </div>
-              <input type="range" id="bg-overlay-slider" min="10" max="80" value="35" oninput="updateBackgroundOverlay(this.value)" class="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+              <input type="range" id="bg-overlay-slider" aria-label="Độ phủ mờ hình nền" min="10" max="80" value="35" oninput="updateBackgroundOverlay(this.value)" class="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600">
             </div>
 
             <div>
@@ -1930,13 +1934,13 @@
                 <span class="text-slate-500 font-medium">Độ làm mờ ảnh (Blur):</span>
                 <span id="bg-blur-val" class="font-bold text-slate-700 dark:text-slate-300">0px</span>
               </div>
-              <input type="range" id="bg-blur-slider" min="0" max="16" value="0" oninput="updateBackgroundBlur(this.value)" class="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+              <input type="range" id="bg-blur-slider" aria-label="Độ làm mờ hình nền" min="0" max="16" value="0" oninput="updateBackgroundBlur(this.value)" class="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600">
             </div>
           </div>
         </div>
 
         <div class="pt-2 border-t border-slate-100 dark:border-zinc-800 space-y-2">
-          <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Quản lý dữ liệu</label>
+          <span class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Quản lý dữ liệu</span>
           <button type="button" onclick="closeSettingsModal(); clearAllWords()" class="uiv-pill-btn w-full py-2 px-3 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-xs font-bold rounded-xl border border-rose-200 dark:border-rose-900/60 transition flex items-center justify-center space-x-2 cursor-pointer" aria-label="Xóa sạch toàn bộ từ vựng trong kho">
             <i data-lucide="trash-2" class="w-4 h-4"></i>
             <span>Xóa sạch toàn bộ từ vựng trong kho</span>
@@ -1972,7 +1976,7 @@
 
       <div class="space-y-3">
         <div>
-          <label class="text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase">Từ tiếng Anh (*):</label>
+          <label for="manual-word" class="text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase">Từ tiếng Anh (*):</label>
           <div class="uiv-focus-bar-wrap mt-1">
             <input type="text" id="manual-word" placeholder="ví dụ: resilient" class="w-full px-3 py-2 border border-slate-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 rounded-xl text-sm focus:outline-none focus:border-indigo-600">
             <span class="uiv-focus-highlight" aria-hidden="true"></span>
@@ -1981,7 +1985,7 @@
         </div>
 
         <div>
-          <label class="text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase">Nghĩa tiếng Việt (*):</label>
+          <label for="manual-meaning" class="text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase">Nghĩa tiếng Việt (*):</label>
           <div class="uiv-focus-bar-wrap mt-1">
             <input type="text" id="manual-meaning" placeholder="ví dụ: kiên cường, mau phục hồi" class="w-full px-3 py-2 border border-slate-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 rounded-xl text-sm focus:outline-none focus:border-indigo-600">
             <span class="uiv-focus-highlight" aria-hidden="true"></span>
@@ -1991,7 +1995,7 @@
 
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase">Phiên âm IPA:</label>
+            <label for="manual-ipa" class="text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase">Phiên âm IPA:</label>
             <div class="uiv-focus-bar-wrap mt-1">
               <input type="text" id="manual-ipa" placeholder="/rɪˈzɪl.jənt/" class="w-full px-3 py-2 border border-slate-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 rounded-xl text-sm focus:outline-none focus:border-indigo-600 font-mono">
               <span class="uiv-focus-highlight" aria-hidden="true"></span>
@@ -1999,7 +2003,7 @@
             </div>
           </div>
           <div>
-            <label class="text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase">Loại từ:</label>
+            <label for="manual-pos" class="text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase">Loại từ:</label>
             <select id="manual-pos" class="w-full px-3 py-2 border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 dark:text-zinc-100 rounded-xl text-sm mt-1 focus:outline-none cursor-pointer">
               <option value="adjective">adjective</option>
               <option value="noun">noun</option>
@@ -2011,7 +2015,7 @@
         </div>
 
         <div>
-          <label class="text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase">Câu ví dụ ngữ cảnh:</label>
+          <label for="manual-example" class="text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase">Câu ví dụ ngữ cảnh:</label>
           <textarea id="manual-example" rows="2" placeholder="He is resilient in the face of adversity." class="w-full px-3 py-2 border border-slate-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 rounded-xl text-sm mt-1 focus:outline-none focus:border-indigo-600"></textarea>
         </div>
       </div>
@@ -2092,7 +2096,7 @@
   </div>
 
   <!-- Floating Wave Toast Notification Card (UIverse #10) -->
-  <div id="toast" class="uiv-toast-card fixed bottom-6 right-6 z-50 translate-y-20 opacity-0 transition duration-300 pointer-events-none" role="status" aria-live="polite">
+  <div id="toast" inert class="uiv-toast-card fixed bottom-6 right-6 z-50 translate-y-20 opacity-0 transition duration-300 pointer-events-none" role="status" aria-live="polite" aria-atomic="true">
     <svg class="uiv-toast-wave" viewBox="0 0 1440 320" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <path d="M0,256L11.4,240C22.9,224,46,192,69,192C91.4,192,114,224,137,234.7C160,245,183,235,206,213.3C228.6,192,251,160,274,149.3C297.1,139,320,149,343,181.3C365.7,213,389,267,411,282.7C434.3,299,457,277,480,250.7C502.9,224,526,192,549,181.3C571.4,171,594,181,617,208C640,235,663,277,686,256C708.6,235,731,149,754,122.7C777.1,96,800,128,823,165.3C845.7,203,869,245,891,224C914.3,203,937,117,960,112C982.9,107,1006,181,1029,197.3C1051.4,213,1074,171,1097,144C1120,117,1143,107,1166,133.3C1188.6,160,1211,224,1234,218.7C1257.1,213,1280,139,1303,133.3C1325.7,128,1349,192,1371,192C1394.3,192,1417,128,1429,96L1440,64L1440,320L1428.6,320C1417.1,320,1394,320,1371,320C1348.6,320,1326,320,1303,320C1280,320,1257,320,1234,320C1211.4,320,1189,320,1166,320C1142.9,320,1120,320,1097,320C1074.3,320,1051,320,1029,320C1005.7,320,983,320,960,320C937.1,320,914,320,891,320C868.6,320,846,320,823,320C800,320,777,320,754,320C731.4,320,709,320,686,320C662.9,320,640,320,617,320C594.3,320,571,320,549,320C525.7,320,503,320,480,320C457.1,320,434,320,411,320C388.6,320,366,320,343,320C320,320,297,320,274,320C251.4,320,229,320,206,320C182.9,320,160,320,137,320C114.3,320,91,320,69,320C45.7,320,23,320,11,320L0,320Z" fill-opacity="1"></path>
     </svg>
@@ -2115,8 +2119,7 @@
   <audio id="global-tts-audio" preload="auto" class="hidden"></audio>
 
   <!-- Application Logic & UI Motion Runtime (Cache-Busted) -->
-  <script src="/static/app.js?v=20261221_p1"></script>
-  <script src="/static/js/ui-motion.js?v=20261221_p1"></script>
-  <script>if (window.lucide) lucide.createIcons();</script>
+  <script src="/static/app.js?v=20261222_p3"></script>
+  <script src="/static/js/ui-motion.js?v=20261222_p3"></script>
 </body>
 </html>
