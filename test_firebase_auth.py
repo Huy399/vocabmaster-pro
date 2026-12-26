@@ -465,3 +465,18 @@ class TestFrontendAuthContract:
         assert r4.status_code == 429
         assert calls["n"] == 3
 
+    def test_wildcard_allowed_emails_permits_any_verified_google_account(self, auth_env, monkeypatch):
+        client, _ = auth_env
+        monkeypatch.setenv("ALLOWED_EMAILS", "*")
+        # Previously unlisted verified Google user is now allowed
+        r_ok = client.get("/api/auth/me", headers={"Authorization": "Bearer token-unlisted"})
+        assert r_ok.status_code == 200
+        assert r_ok.json()["email"] == "eve@attacker.example"
+        # Unverified email is STILL rejected even with wildcard
+        r_unverified = client.get("/api/auth/me", headers={"Authorization": "Bearer token-unverified"})
+        assert r_unverified.status_code == 403
+        # Empty ALLOWED_EMAILS STILL fails closed
+        monkeypatch.setenv("ALLOWED_EMAILS", "")
+        r_empty = client.get("/api/auth/me", headers={"Authorization": "Bearer token-unlisted"})
+        assert r_empty.status_code == 503
+

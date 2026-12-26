@@ -342,7 +342,7 @@ def authenticate_bearer_header(auth_header: Optional[str]) -> AuthenticatedUser:
         raise AuthForbiddenError("Google account email is not verified.")
 
     email = str(claims.get("email") or "").strip().lower()
-    if not email or email not in allowed_emails:
+    if not email or ("*" not in allowed_emails and email not in allowed_emails):
         raise AuthForbiddenError("Email is not on the allowed group whitelist.")
 
     uid = app_db.validate_user_id(str(claims["sub"]))
