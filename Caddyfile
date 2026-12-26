@@ -1,0 +1,17 @@
+# VocabMaster Pro — Caddy v2 Reverse Proxy
+# Hỗ trợ cả tên miền riêng (vd: vocab.example.com) lẫn DuckDNS (vd: myvocab.duckdns.org).
+# Caddy tự động xin & gia hạn chứng chỉ HTTPS (Let's Encrypt / ZeroSSL) qua cổng 80/443,
+# đồng thời tự xóa X-Forwarded-* giả mạo từ client và chèn X-Forwarded-Proto/For tin cậy.
+
+{$DOMAIN} {
+	# Giới hạn thân request nhỉnh hơn trần 25MB của FastAPI để chừa phần multipart boundary
+	request_body {
+		max_size 26MB
+	}
+
+	# Nén phản hồi ưu tiên Zstandard, dự phòng Gzip
+	encode zstd gzip
+
+	# Chuyển tiếp nội bộ tới container FastAPI (không mở cổng 8000 ra Internet)
+	reverse_proxy vocabmaster:8000
+}

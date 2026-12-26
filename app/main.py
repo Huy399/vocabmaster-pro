@@ -7,6 +7,7 @@ import re
 import csv
 import hmac
 import json
+import posixpath
 import shutil
 import time
 import asyncio
@@ -26,6 +27,7 @@ from pydantic import BaseModel, Field
 
 logger = logging.getLogger(__name__)
 
+import app.auth as app_auth
 import app.database as app_db
 from app.database import (
     init_db, save_document, save_words, save_exam_words, get_all_words, count_words, get_due_words,
@@ -158,7 +160,23 @@ def _resolve_cors_origins() -> list[str]:
         if had_placeholder and render_url and render_url not in explicit:
             explicit.append(render_url)
         return explicit
-    origins = list(DEFAULT_CORS_ORIGINS)
+    domain_env = (os.environ.get("DOMAIN") or "").strip().rstrip("/")
+    if domain_env:
+        clean_domain = re.sub(r"^https?://", "", domain_env, flags=re.IGNORECASE).strip("/")
+        if clean_domain and "/" not in clean_domain and not any(ch.isspace() for ch in clean_domain):
+            domain_origin = f"https://{clean_domain}"
+            if os.environ.get("DEV_NO_AUTH", "").strip() != "1":
+                origins = [domain_origin]
+                if render_url and render_url not in origins:
+                    origins.append(render_url)
+                return origins
+            origins = list(DEFAULT_CORS_ORIGINS)
+            if domain_origin not in origins:
+                origins.append(domain_origin)
+        else:
+            origins = list(DEFAULT_CORS_ORIGINS)
+    else:
+        origins = list(DEFAULT_CORS_ORIGINS)
     if render_url and render_url not in origins:
         origins.append(render_url)
     port = (os.environ.get("PORT") or "").strip()
@@ -239,13 +257,114 @@ async def rate_limit_middleware(request, call_next):
 
     client_ip = request.client.host if request.client else "127.0.0.1"
     group, max_reqs = _classify_rate_limit(path)
-    bucket_key = f"{client_ip}:{group}"
+    active_uid = app_db.get_current_user_id()
+    bucket_key = f"uid:{active_uid}:{group}" if active_uid else f"ip:{client_ip}:{group}"
     if not _record_rate_limit_hit(bucket_key, time.time(), max_reqs):
         return JSONResponse(
             status_code=429,
             content={"detail": "Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau 1 phút."}
         )
     return await call_next(request)
+
+
+def _is_rate_limit_exceeded(bucket_key: str, now: float, max_reqs: int) -> bool:
+    """Read-only check whether bucket_key is already saturated (prevents pre-auth CPU DoS)."""
+    with _RATE_LIMIT_LOCK:
+        existing = _RATE_LIMIT_STORE.get(bucket_key)
+        if not existing:
+            return False
+        recent = [t for t in existing if now - t < _RATE_LIMIT_WINDOW]
+        return len(recent) >= max_reqs
+
+
+def _normalize_request_path(raw_path: str) -> str:
+    """Normalize POSIX URL path to prevent `/static//uploads/` or `/static/css/../uploads/` bypasses."""
+    if not raw_path:
+        return "/"
+    norm = posixpath.normpath(raw_path)
+    if not norm.startswith("/"):
+        norm = "/" + norm
+    return norm
+
+
+_AUTH_PUBLIC_PATHS = {"/", "/favicon.ico", "/api/health", "/api/auth/config"}
+_AUTH_FAIL_RATE_LIMIT = 60
+
+
+def _is_public_path(raw_path: str) -> bool:
+    if "//" in raw_path or ".." in raw_path or "\\" in raw_path:
+        return False
+    norm = _normalize_request_path(raw_path).rstrip("/") or "/"
+    if norm in _AUTH_PUBLIC_PATHS:
+        return True
+    if norm.startswith("/static/"):
+        if norm == "/static/uploads" or norm.startswith("/static/uploads/"):
+            return False
+        return True
+    return False
+
+
+@app.middleware("http")
+async def firebase_auth_middleware(request: Request, call_next):
+    if request.method.upper() == "OPTIONS":
+        return await call_next(request)
+    if not app_auth.is_auth_enabled():
+        return await call_next(request)
+
+    raw_path = request.url.path
+    norm_path = _normalize_request_path(raw_path).rstrip("/") or "/"
+    if norm_path == "/static/uploads" or norm_path.startswith("/static/uploads/"):
+        return JSONResponse(
+            status_code=403,
+            content={"detail": "Forbidden: use authenticated /api/uploads endpoint"},
+        )
+    if _is_public_path(raw_path):
+        return await call_next(request)
+
+    client_ip = request.client.host if request.client else "127.0.0.1"
+    fail_bucket = f"authfail:{client_ip}"
+    if _is_rate_limit_exceeded(fail_bucket, time.time(), _AUTH_FAIL_RATE_LIMIT):
+        return JSONResponse(
+            status_code=429,
+            content={"detail": "Quá nhiều lần xác thực không hợp lệ. Vui lòng thử lại sau 1 phút."},
+        )
+
+    auth_header = request.headers.get("authorization")
+    try:
+        user = await run_in_threadpool(app_auth.authenticate_bearer_header, auth_header)
+    except app_auth.AuthConfigError:
+        return JSONResponse(
+            status_code=503,
+            content={"detail": "Hệ thống xác thực chưa được cấu hình đầy đủ."},
+        )
+    except app_auth.AuthUnauthorizedError:
+        if not _record_rate_limit_hit(fail_bucket, time.time(), _AUTH_FAIL_RATE_LIMIT):
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Quá nhiều lần xác thực không hợp lệ. Vui lòng thử lại sau 1 phút."},
+            )
+        return JSONResponse(
+            status_code=401,
+            content={"detail": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn. Vui lòng đăng nhập lại."},
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    except app_auth.AuthForbiddenError:
+        if not _record_rate_limit_hit(fail_bucket, time.time(), _AUTH_FAIL_RATE_LIMIT):
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Quá nhiều yêu cầu bị từ chối. Vui lòng thử lại sau 1 phút."},
+            )
+        return JSONResponse(
+            status_code=403,
+            content={"detail": "Tài khoản của bạn chưa được cấp quyền truy cập nhóm này."},
+        )
+
+    request.state.user = user
+    uid_token = app_db.set_current_user_id(user.uid)
+    try:
+        return await call_next(request)
+    finally:
+        app_db.reset_current_user_id(uid_token)
 
 def _get_allowed_origins() -> set[str]:
     """Resolve allowed CORS/CSRF origins dynamically from env or defaults."""
@@ -280,13 +399,19 @@ async def smart_cache_middleware(request, call_next):
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault("Permissions-Policy", "camera=(), geolocation=(), microphone=()")
+    response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin-allow-popups")
+    fb_origin = app_auth.get_safe_firebase_auth_origin()
+    extra_fb = f" {fb_origin}" if fb_origin else ""
     response.headers.setdefault(
         "Content-Security-Policy-Report-Only",
-        "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' https://www.gstatic.com https://apis.google.com; "
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com data:; "
         "img-src 'self' https: data: blob:; media-src 'self' blob: data:; "
-        "connect-src 'self'; frame-ancestors 'none'",
+        f"connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com{extra_fb}; "
+        f"frame-src 'self' https://accounts.google.com{extra_fb}; "
+        "frame-ancestors 'none'",
     )
     xf_proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
     if request.url.scheme == "https" or xf_proto == "https":
@@ -300,6 +425,8 @@ async def smart_cache_middleware(request, call_next):
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         else:
             response.headers["Cache-Control"] = "no-cache, must-revalidate"
+    elif path.startswith("/api/"):
+        response.headers.setdefault("Cache-Control", "private, no-store")
     return response
 
 STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
@@ -341,7 +468,12 @@ def _extract_ai_request_config(
 
 
 def _require_admin_key(x_admin_key: Optional[str]) -> None:
-    """Enforce X-Admin-Key fail-closed on destructive endpoints unless DEV_NO_AUTH=1."""
+    """Authorize destructive actions: authenticated Firebase users own their isolated workspace;
+    legacy single-tenant mode enforces X-Admin-Key fail-closed unless DEV_NO_AUTH=1."""
+    if app_auth.is_auth_enabled():
+        if app_db.get_current_user_id() is not None:
+            return
+        raise HTTPException(status_code=403, detail="Forbidden: authentication required")
     admin_key = (os.environ.get("ADMIN_API_KEY") or "").strip()
     if admin_key:
         if not x_admin_key or not hmac.compare_digest(
@@ -355,7 +487,17 @@ def _require_admin_key(x_admin_key: Optional[str]) -> None:
 
 
 def get_uploads_dir() -> str:
-    """Return custom background uploads directory, honoring VOCAB_DATA_DIR if set."""
+    """Return custom background uploads directory, isolated per user when authenticated."""
+    uid = app_db.get_current_user_id()
+    if uid is not None:
+        user_dir = app_db.get_user_data_dir(uid)
+        uploads_candidate = os.path.join(user_dir, "uploads")
+        if os.path.islink(uploads_candidate):
+            raise ValueError("Symlink uploads directory is not allowed")
+        uploads_real = os.path.realpath(uploads_candidate)
+        if os.path.commonpath([user_dir, uploads_real]) != user_dir or uploads_real == user_dir:
+            raise ValueError("User uploads directory escapes user data directory")
+        return uploads_real
     data_dir = (os.environ.get("VOCAB_DATA_DIR") or "").strip()
     if data_dir:
         return os.path.join(data_dir, "uploads")
@@ -498,6 +640,29 @@ def api_list_ai_models(
 @app.get("/api/health")
 async def api_health():
     return {"status": "ok", "service": "VocabMaster API", "version": "2.0.0"}
+
+
+@app.get("/api/auth/config")
+async def api_auth_config():
+    """Public client configuration for Firebase Auth (never exposes ALLOWED_EMAILS or secrets)."""
+    return app_auth.get_public_auth_config()
+
+
+@app.get("/api/auth/me")
+async def api_auth_me(request: Request):
+    """Return authenticated user profile (protected when auth is enabled)."""
+    user = getattr(request.state, "user", None)
+    if user is not None:
+        return user.to_dict()
+    if not app_auth.is_auth_enabled():
+        return {
+            "uid": "local_dev",
+            "email": "dev@localhost",
+            "name": "Local Dev",
+            "picture": "",
+            "auth_required": False,
+        }
+    raise HTTPException(status_code=401, detail="Unauthorized")
 
 @app.api_route("/", methods=["GET", "HEAD"])
 def read_root():
@@ -2064,7 +2229,7 @@ async def api_upload_background(
 
     return {
         "success": True,
-        "url": f"/static/uploads/{filename}?t={int(time.time())}"
+        "url": f"/api/uploads/{filename}?t={int(time.time())}"
     }
 
 @app.delete("/api/delete-background")
@@ -2083,9 +2248,8 @@ def api_delete_background(x_admin_key: Optional[str] = Header(None, alias="X-Adm
     return {"success": True, "message": "Đã xóa hình nền tùy chỉnh"}
 
 
-@app.get("/static/uploads/{filename}")
-def serve_uploaded_file(filename: str):
-    """Serve custom uploaded background files from VOCAB_DATA_DIR/uploads or STATIC_DIR/uploads."""
+def _serve_user_upload_file(filename: str) -> FileResponse:
+    """Safely resolve and serve a file from the active user's uploads directory."""
     if (
         not filename
         or filename != os.path.basename(filename)
@@ -2097,7 +2261,10 @@ def serve_uploaded_file(filename: str):
         raise HTTPException(status_code=404, detail="File not found")
 
     uploads_dir = os.path.realpath(get_uploads_dir())
-    target_path = os.path.realpath(os.path.join(uploads_dir, filename))
+    candidate = os.path.join(uploads_dir, filename)
+    if os.path.islink(candidate):
+        raise HTTPException(status_code=404, detail="File not found")
+    target_path = os.path.realpath(candidate)
     try:
         if os.path.commonpath([uploads_dir, target_path]) != uploads_dir or target_path == uploads_dir:
             raise HTTPException(status_code=404, detail="File not found")
@@ -2106,7 +2273,21 @@ def serve_uploaded_file(filename: str):
 
     if not os.path.isfile(target_path):
         raise HTTPException(status_code=404, detail="File not found")
-    return FileResponse(target_path)
+    return FileResponse(target_path, headers={"Cache-Control": "private, no-store"})
+
+
+@app.get("/api/uploads/{filename}")
+def serve_authenticated_upload(filename: str):
+    """Serve per-user custom background files strictly inside the authenticated user's scope."""
+    return _serve_user_upload_file(filename)
+
+
+@app.get("/static/uploads/{filename}")
+def serve_uploaded_file(filename: str):
+    """Legacy static uploads route (disabled when authentication is enabled to prevent IDOR)."""
+    if app_auth.is_auth_enabled():
+        raise HTTPException(status_code=403, detail="Forbidden: use authenticated /api/uploads endpoint")
+    return _serve_user_upload_file(filename)
 
 
 # Mount static files

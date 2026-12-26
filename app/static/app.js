@@ -139,10 +139,45 @@ function normalizeClientModel(provider, rawModel) {
   return m;
 }
 
+// Authenticated fetch bridge & per-user localStorage isolation helpers
+function authFetch(url, options) {
+  return window.VocabAuth.authFetch(url, options);
+}
+
+function getUserStorageKey(baseKey) {
+  const user = window.VocabAuth && typeof window.VocabAuth.getCurrentUser === 'function'
+    ? window.VocabAuth.getCurrentUser()
+    : null;
+  if (user && user.uid) {
+    return `vm_u_${user.uid}_${baseKey}`;
+  }
+  return baseKey;
+}
+
+function userStorageGet(baseKey) {
+  try {
+    return localStorage.getItem(getUserStorageKey(baseKey));
+  } catch (_) {
+    return null;
+  }
+}
+
+function userStorageSet(baseKey, value) {
+  try {
+    localStorage.setItem(getUserStorageKey(baseKey), String(value));
+  } catch (_) {}
+}
+
+function userStorageRemove(baseKey) {
+  try {
+    localStorage.removeItem(getUserStorageKey(baseKey));
+  } catch (_) {}
+}
+
 function loadStoredLiveModels() {
   const cleaned = {};
   try {
-    const raw = localStorage.getItem('vocab_ai_live_models');
+    const raw = userStorageGet('vocab_ai_live_models');
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
@@ -163,7 +198,7 @@ function loadStoredLiveModels() {
 function loadStoredAiKeys() {
   const cleaned = {};
   try {
-    const raw = localStorage.getItem('vocab_ai_keys');
+    const raw = userStorageGet('vocab_ai_keys');
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
@@ -176,29 +211,29 @@ function loadStoredAiKeys() {
       }
     }
   } catch (_) {}
-  const rawLegacyKey = localStorage.getItem('vocab_gemini_key');
-  const legacyKey = sanitizeClientApiKey(rawLegacyKey || '');
-  if (legacyKey && isValidHeaderAscii(legacyKey) && !cleaned.gemini) {
-    cleaned.gemini = legacyKey;
-    try {
-      localStorage.setItem('vocab_ai_keys', JSON.stringify(cleaned));
-    } catch (_) {}
-  }
-  if (rawLegacyKey !== null) {
-    try {
-      localStorage.removeItem('vocab_gemini_key');
-    } catch (_) {}
+  const authRequired = window.VocabAuth && typeof window.VocabAuth.isAuthRequired === 'function'
+    ? window.VocabAuth.isAuthRequired()
+    : false;
+  if (!authRequired) {
+    const rawLegacyKey = localStorage.getItem('vocab_gemini_key');
+    const legacyKey = sanitizeClientApiKey(rawLegacyKey || '');
+    if (legacyKey && isValidHeaderAscii(legacyKey) && !cleaned.gemini) {
+      cleaned.gemini = legacyKey;
+      userStorageSet('vocab_ai_keys', JSON.stringify(cleaned));
+    }
+    if (rawLegacyKey !== null) {
+      try {
+        localStorage.removeItem('vocab_gemini_key');
+      } catch (_) {}
+    }
   }
   return cleaned;
 }
 
-const initialAiProvider = normalizeAiProvider(localStorage.getItem('vocab_ai_provider') || 'gemini');
-const initialAiKeys = loadStoredAiKeys();
-const initialAiModel = normalizeClientModel(
-  initialAiProvider,
-  localStorage.getItem('vocab_ai_model') ||
-    (initialAiProvider === 'gemini' ? localStorage.getItem('vocab_gemini_model') : '')
-);
+// Defer user-scoped localStorage reads until VocabAuth resolves active uid
+const initialAiProvider = 'gemini';
+const initialAiKeys = {};
+const initialAiModel = AI_PROVIDERS_CONFIG.gemini.defaultModel;
 
 // Application State
 const state = {
@@ -238,25 +273,28 @@ const state = {
   // Thesaurus State
   thesaurusData: null,
 
-  // Multi-provider AI & Legacy Gemini Settings
+  // Multi-provider AI & Legacy Gemini Settings (hydrated per-user after VocabAuth.init)
   aiProvider: initialAiProvider,
   aiModel: initialAiModel,
-  aiBaseUrl: (localStorage.getItem('vocab_ai_base_url') || '').trim(),
+  aiBaseUrl: '',
   aiKeys: initialAiKeys,
-  aiLiveModels: loadStoredLiveModels(),
-  geminiApiKey: initialAiKeys.gemini || '',
-  geminiModel: initialAiProvider === 'gemini'
-    ? initialAiModel
-    : normalizeClientModel('gemini', localStorage.getItem('vocab_gemini_model') || AI_PROVIDERS_CONFIG.gemini.defaultModel),
-  ttsVoice: localStorage.getItem('vocab_tts_voice') || 'en-US',
+  aiLiveModels: {},
+  geminiApiKey: '',
+  geminiModel: AI_PROVIDERS_CONFIG.gemini.defaultModel,
+  ttsVoice: 'en-US',
   themeMode: localStorage.getItem('vocabmaster_theme_mode') || 'system',
   themeColor: localStorage.getItem('vocabmaster_theme_color') || 'indigo',
 
-  // Background Settings
-  bgUrl: localStorage.getItem('vocabmaster_bg_url') || '',
-  bgOverlay: parseInt(localStorage.getItem('vocabmaster_bg_overlay') || '35', 10),
-  bgBlur: parseInt(localStorage.getItem('vocabmaster_bg_blur') || '0', 10),
-  bgPreset: localStorage.getItem('vocabmaster_bg_preset') || 'none',
+  // Background Settings (hydrated per-user after VocabAuth.init)
+  bgUrl: '',
+  bgOverlay: 35,
+  bgBlur: 0,
+  bgPreset: 'none',
+  bgBlobUrl: null,
+  bgLoadedUrl: '',
+  _bgFetchCtrl: null,
+  _bgLoadSeq: 0,
+  _sessionBootstrapped: false,
 
   // Submission & Timeout Safety Locks
   isCardSubmitting: false,
@@ -268,29 +306,14 @@ function syncLegacyGeminiStorage() {
   state.geminiApiKey = sanitizeClientApiKey(state.aiKeys.gemini || '');
   state.geminiModel = state.aiProvider === 'gemini'
     ? normalizeClientModel('gemini', state.aiModel)
-    : normalizeClientModel('gemini', localStorage.getItem('vocab_gemini_model') || state.geminiModel || AI_PROVIDERS_CONFIG.gemini.defaultModel);
+    : normalizeClientModel('gemini', userStorageGet('vocab_gemini_model') || state.geminiModel || AI_PROVIDERS_CONFIG.gemini.defaultModel);
   try {
     localStorage.removeItem('vocab_gemini_key');
   } catch (_) {}
-  localStorage.setItem('vocab_gemini_model', state.geminiModel);
+  userStorageSet('vocab_gemini_model', state.geminiModel);
 }
 
-// Auto-migrate stale legacy models stored in localStorage on startup
-(() => {
-  try {
-    const rawSavedModel = (localStorage.getItem('vocab_ai_model') || '').trim();
-    if (rawSavedModel && rawSavedModel !== initialAiModel) {
-      localStorage.setItem('vocab_ai_model', initialAiModel);
-    }
-    const rawLegacyGemModel = (localStorage.getItem('vocab_gemini_model') || '').trim();
-    if (rawLegacyGemModel) {
-      const migratedGem = normalizeClientModel('gemini', rawLegacyGemModel);
-      if (migratedGem !== rawLegacyGemModel) {
-        localStorage.setItem('vocab_gemini_model', migratedGem);
-      }
-    }
-  } catch (_) {}
-})();
+// Legacy model migration runs inside reloadUserPreferencesAndBootstrap() after auth resolves
 
 function getActiveAiKey(providerOverride) {
   const provider = normalizeAiProvider(providerOverride || state.aiProvider);
@@ -634,23 +657,147 @@ function abortAsyncFlow(name) {
   flow.seq += 1;
 }
 
-// ==========================================
-// Initialization & Global Event Listeners
-// ==========================================
-document.addEventListener('DOMContentLoaded', () => {
-  // Initialize Theme, Performance Mode, Background & Drop Zone
-  initTheme();
-  initPerfMode();
-  initBackground();
-  initUploadDropZone();
+function revokeBackgroundBlobUrl() {
+  if (state._bgFetchCtrl) {
+    try { state._bgFetchCtrl.abort(); } catch (_) {}
+    state._bgFetchCtrl = null;
+  }
+  if (state.bgBlobUrl) {
+    try { URL.revokeObjectURL(state.bgBlobUrl); } catch (_) {}
+    state.bgBlobUrl = null;
+  }
+  state.bgLoadedUrl = '';
+}
 
-  // Load settings into inputs & sync AI badges
+function resetUserSessionState() {
+  Object.keys(asyncFlows).forEach((flowName) => abortAsyncFlow(flowName));
+  if (typeof ttsManager !== 'undefined' && ttsManager.stopAll) {
+    ttsManager.stopAll();
+  }
+  if (state.matchTimerInterval) {
+    clearInterval(state.matchTimerInterval);
+    state.matchTimerInterval = null;
+  }
+  if (Array.isArray(state.matchTimeouts)) {
+    state.matchTimeouts.forEach((tid) => clearTimeout(tid));
+    state.matchTimeouts = [];
+  }
+  revokeBackgroundBlobUrl();
+  state._bgLoadSeq = (state._bgLoadSeq || 0) + 1;
+  state._sessionBootstrapped = false;
+
+  state.words = [];
+  state.dueWords = [];
+  state.currentCardIndex = 0;
+  state.isCardFlipped = false;
+  state.srsIndex = 0;
+  state.isSrsRevealed = false;
+  state.quizQuestions = [];
+  state.quizIndex = 0;
+  state.quizScore = 0;
+  state.quizStreak = 0;
+  state.currentQuizWord = null;
+  state.fillQuestions = [];
+  state.fillIndex = 0;
+  state.fillScore = 0;
+  state.currentFillWord = null;
+  state.matchCards = [];
+  state.selectedMatchCards = [];
+  state.matchedPairsCount = 0;
+  state.matchSeconds = 0;
+  state.currentDoc = null;
+  state.activeLookupWord = null;
+  state.thesaurusData = null;
+  state.examDeckTree = null;
+  state.examFilter = { deck: '', section: '', group: '', crossOnly: false };
+  state.isCardSubmitting = false;
+  state.srsReviewedCount = 0;
+  state.bgUrl = '';
+  state.bgPreset = 'none';
+  state.aiProvider = 'gemini';
+  state.aiModel = AI_PROVIDERS_CONFIG.gemini.defaultModel;
+  state.aiBaseUrl = '';
+  state.aiKeys = {};
+  state.aiLiveModels = {};
+  state.geminiApiKey = '';
+  state.geminiModel = AI_PROVIDERS_CONFIG.gemini.defaultModel;
+
+  if (typeof thesaurusCache !== 'undefined' && thesaurusCache.clear) thesaurusCache.clear();
+  if (typeof translateCache !== 'undefined' && translateCache.clear) translateCache.clear();
+  if (typeof topicSearchState !== 'undefined') {
+    topicSearchState.items = [];
+    if (topicSearchState.selected) topicSearchState.selected.clear();
+    topicSearchState.isLoading = false;
+  }
+  if (typeof translatorState !== 'undefined') {
+    translatorState.extractedWords = [];
+    translatorState.lastText = '';
+  }
+
+  ['stat-total', 'stat-due', 'stat-learning', 'stat-mastered', 'nav-badge-srs'].forEach((id) => {
+    const node = document.getElementById(id);
+    if (node) node.textContent = '0';
+  });
+  ['vocab-table-body', 'reader-content', 'exam-filter-decks', 'exam-filter-quick'].forEach((id) => {
+    const node = document.getElementById(id);
+    if (node) node.innerHTML = '';
+  });
+  const docSelect = document.getElementById('reader-doc-select');
+  if (docSelect) docSelect.innerHTML = '';
+  const keyInput = document.getElementById('settings-gemini-key');
+  if (keyInput) keyInput.value = '';
+  const baseUrlInput = document.getElementById('settings-ai-base-url');
+  if (baseUrlInput) baseUrlInput.value = '';
+
+  if (typeof closeAllModals === 'function') closeAllModals();
+  if (typeof applyBackgroundDOM === 'function') applyBackgroundDOM();
+}
+
+function reloadUserPreferencesAndBootstrap() {
+  state._sessionBootstrapped = true;
+  const provider = normalizeAiProvider(userStorageGet('vocab_ai_provider') || 'gemini');
+  const keys = loadStoredAiKeys();
+  const rawSavedModel = (userStorageGet('vocab_ai_model') || '').trim();
+  const model = normalizeClientModel(
+    provider,
+    rawSavedModel || (provider === 'gemini' ? userStorageGet('vocab_gemini_model') : '')
+  );
+  if (rawSavedModel && rawSavedModel !== model) {
+    userStorageSet('vocab_ai_model', model);
+  }
+  state.aiProvider = provider;
+  state.aiKeys = keys;
+  state.aiModel = model;
+  state.aiBaseUrl = (userStorageGet('vocab_ai_base_url') || '').trim();
+  state.aiLiveModels = loadStoredLiveModels();
+  state.geminiApiKey = keys.gemini || '';
+  state.geminiModel = provider === 'gemini'
+    ? model
+    : normalizeClientModel('gemini', userStorageGet('vocab_gemini_model') || AI_PROVIDERS_CONFIG.gemini.defaultModel);
+  state.ttsVoice = userStorageGet('vocab_tts_voice') || 'en-US';
+  state.examFilter = loadStoredExamFilter();
+
+  initBackground();
   syncAiSettingsUI();
   updateAiStatusBadges();
   const voiceInput = document.getElementById('settings-tts-voice');
   if (voiceInput) voiceInput.value = state.ttsVoice;
 
-  // Backdrop click listeners for all modals
+  loadStats();
+  loadExamDeckTree().finally(() => {
+    loadWords();
+  });
+  loadDocuments();
+}
+
+// ==========================================
+// Initialization & Global Event Listeners
+// ==========================================
+document.addEventListener('DOMContentLoaded', () => {
+  initTheme();
+  initPerfMode();
+  initUploadDropZone();
+
   ['modal-upload', 'modal-settings', 'modal-add-word', 'premade-modal', 'modal-import-report'].forEach(modalId => {
     const modal = document.getElementById(modalId);
     if (modal) {
@@ -666,19 +813,24 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // Fetch initial data (load deck tree before words so saved exam filter is validated first)
-  loadStats();
-  loadExamDeckTree().finally(() => {
-    loadWords();
-  });
-  loadDocuments();
-
-  // Initial icon pass (lucide.min.js is loaded with defer)
   refreshIcons(document);
 
-  // Keyboard Shortcuts & Modal Focus Trap
   document.addEventListener('keydown', handleModalFocusTrapKeydown);
   document.addEventListener('keydown', handleGlobalKeydown);
+
+  if (window.VocabAuth && typeof window.VocabAuth.init === 'function') {
+    window.VocabAuth.init({
+      onAuthenticated: () => {
+        resetUserSessionState();
+        reloadUserPreferencesAndBootstrap();
+      },
+      onSignedOut: () => {
+        resetUserSessionState();
+      },
+    });
+  } else {
+    reloadUserPreferencesAndBootstrap();
+  }
 });
 
 function handleGlobalKeydown(e) {
@@ -912,7 +1064,7 @@ let _prevMasteredWords = null;
 
 async function loadStats() {
   try {
-    const res = await fetch('/api/stats');
+    const res = await authFetch('/api/stats');
     const data = await res.json();
     const nextMastered = Number(data.mastered_words) || 0;
     document.getElementById('stat-total').textContent = data.total_words || 0;
@@ -942,7 +1094,7 @@ const PHRASE9_POS_SET = new Set(['n.p', 'phr.v', 'idiom', 'adj.p', 'v.p']);
 
 function loadStoredExamFilter() {
   try {
-    const raw = localStorage.getItem(EXAM_FILTER_STORAGE_KEY);
+    const raw = userStorageGet(EXAM_FILTER_STORAGE_KEY);
     if (!raw) return { deck: '', section: '', group: '', crossOnly: false };
     const parsed = JSON.parse(raw);
     return {
@@ -958,7 +1110,7 @@ function loadStoredExamFilter() {
 
 function saveExamFilter(f) {
   try {
-    localStorage.setItem(EXAM_FILTER_STORAGE_KEY, JSON.stringify({
+    userStorageSet(EXAM_FILTER_STORAGE_KEY, JSON.stringify({
       deck: f.deck || '',
       section: f.section || '',
       group: f.group || '',
@@ -989,7 +1141,7 @@ function buildFilteredApiUrl(baseUrl) {
 
 async function loadExamDeckTree() {
   try {
-    const res = await fetch('/api/decks/tree');
+    const res = await authFetch('/api/decks/tree');
     if (!res.ok) return null;
     const tree = await res.json();
     state.examDeckTree = tree;
@@ -1211,7 +1363,7 @@ function renderImportedDecksInModal() {
 async function loadWords() {
   const { signal, seq } = beginAsyncFlow('loadWords');
   try {
-    const res = await fetch(buildFilteredApiUrl('/api/words'), { signal });
+    const res = await authFetch(buildFilteredApiUrl('/api/words'), { signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     if (!isFlowCurrent('loadWords', seq)) return;
@@ -1242,7 +1394,7 @@ async function loadWords() {
 
 async function loadDocuments() {
   try {
-    const res = await fetch('/api/documents');
+    const res = await authFetch('/api/documents');
     const data = await res.json();
     const select = document.getElementById('reader-doc-select');
     if (!select) return;
@@ -1328,7 +1480,7 @@ const ttsManager = {
     if (ctx.state === 'suspended') {
       await ctx.resume();
     }
-    const res = await fetch(audioUrl, { signal });
+    const res = await authFetch(audioUrl, { signal });
     if (!res.ok) throw new Error(`Lỗi máy chủ TTS (HTTP ${res.status})`);
     const arrayBuf = await res.arrayBuffer();
     if (this.seq !== seq || (signal && signal.aborted)) return null;
@@ -1352,7 +1504,7 @@ const ttsManager = {
     return source;
   },
 
-  async playWithDomAudio(audioUrl, seq) {
+  async playWithDomAudio(audioUrl, seq, signal) {
     if (this.seq !== seq) return null;
     let player = document.getElementById('global-tts-audio');
     if (!player) {
@@ -1364,8 +1516,37 @@ const ttsManager = {
       player.pause();
       player.currentTime = 0;
     } catch (_) {}
-    player.src = audioUrl;
-    return await player.play();
+
+    let srcToPlay = audioUrl;
+    let createdBlobUrl = null;
+    if (typeof audioUrl === 'string' && audioUrl.startsWith('/api/')) {
+      const res = await authFetch(audioUrl, { signal });
+      if (!res.ok) throw new Error(`Lỗi máy chủ TTS (HTTP ${res.status})`);
+      const blob = await res.blob();
+      if (this.seq !== seq || (signal && signal.aborted)) return null;
+      if (this.activeBlobUrl) {
+        try { URL.revokeObjectURL(this.activeBlobUrl); } catch (_) {}
+      }
+      createdBlobUrl = URL.createObjectURL(blob);
+      this.activeBlobUrl = createdBlobUrl;
+      srcToPlay = createdBlobUrl;
+    }
+
+    const cleanupBlob = () => {
+      if (createdBlobUrl && this.activeBlobUrl === createdBlobUrl) {
+        try { URL.revokeObjectURL(createdBlobUrl); } catch (_) {}
+        this.activeBlobUrl = null;
+      }
+    };
+    player.onended = cleanupBlob;
+    player.onerror = cleanupBlob;
+    player.src = srcToPlay;
+    try {
+      return await player.play();
+    } catch (err) {
+      cleanupBlob();
+      throw err;
+    }
   },
 
   speakWebSpeech(text, lang, rate = 0.9) {
@@ -1428,7 +1609,7 @@ const ttsManager = {
 
     // Ưu tiên 2: DOM Audio Player
     try {
-      await this.playWithDomAudio(audioUrl, seq);
+      await this.playWithDomAudio(audioUrl, seq, ctrl.signal);
       if (this.seq !== seq) return;
       window.VocabUI?.triggerAudioWave?.(Math.min(4500, Math.max(1200, clean.length * 90)));
       return;
@@ -1848,7 +2029,7 @@ async function rateCard(quality) {
 
   state.isCardSubmitting = true;
   try {
-    const res = await fetch('/api/words/review', {
+    const res = await authFetch('/api/words/review', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ word_id: current.id, quality, mode: 'flashcard' })
@@ -1892,7 +2073,7 @@ async function initSrsSession() {
   const signal = srsAbortCtrl.signal;
 
   try {
-    const res = await fetch(buildFilteredApiUrl('/api/words/due'), { signal });
+    const res = await authFetch(buildFilteredApiUrl('/api/words/due'), { signal });
     if (!res.ok) return;
     const data = await res.json();
     state.dueWords = data.words || [];
@@ -2114,7 +2295,7 @@ async function submitSrsReview(quality) {
 
   isSrsSubmitting = true;
   try {
-    const res = await fetch('/api/words/review', {
+    const res = await authFetch('/api/words/review', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ word_id: w.id, quality, mode: 'srs' })
@@ -2237,7 +2418,7 @@ async function startTrapQuizSession(mode) {
   const { signal, seq } = beginAsyncFlow('trapQuiz');
   try {
     const baseUrl = `/api/quiz/trap?mode=${encodeURIComponent(mode)}&count=10`;
-    const res = await fetch(buildFilteredApiUrl(baseUrl), { signal });
+    const res = await authFetch(buildFilteredApiUrl(baseUrl), { signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     if (!isFlowCurrent('trapQuiz', seq)) return;
@@ -2424,7 +2605,7 @@ async function selectTrapAnswer(chosenIdx, selectedBtn) {
 
   if (q.word_id) {
     try {
-      await fetch('/api/quiz/trap/answer', {
+      await authFetch('/api/quiz/trap/answer', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -2672,7 +2853,7 @@ function selectQuizAnswer(selectedBtn, chosenMeaning, correctMeaning) {
     
     // Update SRS rating in background (Good)
     if (state.currentQuizWord) {
-      fetch('/api/words/review', {
+      authFetch('/api/words/review', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ word_id: state.currentQuizWord.id, quality: 4, mode: 'quiz' })
@@ -3018,7 +3199,7 @@ function checkFillAnswer() {
         nextBtn.classList.remove('hidden');
         nextBtn.focus();
       }
-      fetch('/api/words/review', {
+      authFetch('/api/words/review', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ word_id: state.currentFillWord.id, quality: 5, mode: 'cloze' })
@@ -3057,7 +3238,7 @@ function checkFillAnswer() {
     }
 
     // Background SRS update
-    fetch('/api/words/review', {
+    authFetch('/api/words/review', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ word_id: state.currentFillWord.id, quality: 5, mode: 'fill' })
@@ -3227,7 +3408,7 @@ function handleMatchCardClick(el, card) {
           if (state.currentMatchWords && Array.isArray(state.currentMatchWords)) {
             state.currentMatchWords.forEach(w => {
               if (w && w.id) {
-                fetch('/api/words/review', {
+                authFetch('/api/words/review', {
                   method: 'POST',
                   headers: { 'Content-Type': 'application/json' },
                   body: JSON.stringify({ word_id: w.id, quality: 4, mode: 'match' })
@@ -3562,7 +3743,7 @@ async function searchThesaurus(rawWord, rawContext) {
   if (quickCached && !quickCached.not_found && !quickCached.untranslated) {
     renderThesaurusInitialFast(quickCached);
   } else {
-    fetch(`/api/translate?word=${encodeURIComponent(word)}`)
+    authFetch(`/api/translate?word=${encodeURIComponent(word)}`)
       .then(res => res.ok ? res.json() : null)
       .then(tData => {
         if (tData && !tData.not_found && !tData.untranslated && !fullThesaurusRendered && state.activeThesaurusWord === word && !thesaurusCache.has(cacheKey)) {
@@ -3610,7 +3791,7 @@ async function searchThesaurus(rawWord, rawContext) {
 
     const fetchHeaders = buildAiHeaders();
 
-    const res = await fetch(url, { signal, headers: fetchHeaders });
+    const res = await authFetch(url, { signal, headers: fetchHeaders });
     clearTimeout(safetyTimeout);
     if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
@@ -3772,7 +3953,7 @@ async function saveCurrentThesaurusToDeck() {
   }
 
   try {
-    const res = await fetch('/api/words/manual', {
+    const res = await authFetch('/api/words/manual', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -3816,7 +3997,7 @@ async function saveQuickThesaurusWord(btnEl, word, meaningVi, cardEl) {
   }
 
   try {
-    const res = await fetch('/api/words/manual', {
+    const res = await authFetch('/api/words/manual', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -3950,7 +4131,7 @@ async function loadReaderDoc(docId) {
   const signal = readerAbortCtrl.signal;
 
   try {
-    const res = await fetch(`/api/documents/${docId}`, { signal });
+    const res = await authFetch(`/api/documents/${docId}`, { signal });
     if (!res.ok) throw new Error('Không thể tải tài liệu');
     const doc = await res.json();
     state.currentDoc = doc;
@@ -4136,7 +4317,7 @@ async function deleteCurrentDocument() {
   if (!confirmed) return;
 
   try {
-    const res = await fetch(`/api/documents/${state.currentDoc.id}`, { method: 'DELETE' });
+    const res = await authFetch(`/api/documents/${state.currentDoc.id}`, { method: 'DELETE' });
     if (res.ok) {
       showToast(`Đã xóa tài liệu "${filename}"`);
       state.currentDoc = null;
@@ -4176,7 +4357,7 @@ async function clearAllDocuments() {
   if (!confirmed) return;
 
   try {
-    const res = await fetch('/api/documents', { method: 'DELETE' });
+    const res = await authFetch('/api/documents', { method: 'DELETE' });
     if (res.ok) {
       state.currentDoc = null;
       const deleteBtn = document.getElementById('btn-delete-doc');
@@ -4274,7 +4455,7 @@ async function lookupWord(word, contextSentence = '') {
 
     try {
       // 2. Tra trực tiếp /api/translate
-      const transRes = await fetch(`/api/translate?word=${encodeURIComponent(cleanWord)}`, { signal });
+      const transRes = await authFetch(`/api/translate?word=${encodeURIComponent(cleanWord)}`, { signal });
       if (transRes.ok) {
         const transData = await transRes.json();
         if (isValidMeaning(transData.meaning_vi, transData)) {
@@ -4288,7 +4469,7 @@ async function lookupWord(word, contextSentence = '') {
         for (const lemma of lemmas) {
           if (!isFlowCurrent('lookupWord', seq)) return;
           try {
-            const lemmaRes = await fetch(`/api/translate?word=${encodeURIComponent(lemma)}`, { signal });
+            const lemmaRes = await authFetch(`/api/translate?word=${encodeURIComponent(lemma)}`, { signal });
             if (lemmaRes.ok) {
               const lemmaData = await lemmaRes.json();
               if (isValidMeaning(lemmaData.meaning_vi, lemmaData)) {
@@ -4311,7 +4492,7 @@ async function lookupWord(word, contextSentence = '') {
       // 4. Fallback Smart Translate: Gọi POST /api/translate-smart
       if (!resolvedData && isFlowCurrent('lookupWord', seq)) {
         try {
-          const smartRes = await fetch('/api/translate-smart', {
+          const smartRes = await authFetch('/api/translate-smart', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ text: cleanWord, source_lang: 'en', target_lang: 'vi' }),
@@ -4338,7 +4519,7 @@ async function lookupWord(word, contextSentence = '') {
       // 5. Fallback Thesaurus: Tra nghĩa từ thesaurus nếu có
       if (!resolvedData && isFlowCurrent('lookupWord', seq)) {
         try {
-          const theoRes = await fetch(`/api/thesaurus?word=${encodeURIComponent(cleanWord)}`, { signal });
+          const theoRes = await authFetch(`/api/thesaurus?word=${encodeURIComponent(cleanWord)}`, { signal });
           if (theoRes.ok) {
             const theoData = await theoRes.json();
             if (isValidMeaning(theoData.meaning_vi, theoData)) {
@@ -4413,7 +4594,7 @@ async function saveLookupWordToStudy() {
   const sentence = document.getElementById('lookup-sentence').textContent;
 
   try {
-    const res = await fetch('/api/words/manual', {
+    const res = await authFetch('/api/words/manual', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -4585,7 +4766,7 @@ function renderVocabTable() {
 async function deleteWord(wordId) {
   if (!confirm('Bạn có chắc chắn muốn xóa từ vựng này khỏi kho?')) return;
   try {
-    const res = await fetch(`/api/words/${wordId}`, { method: 'DELETE' });
+    const res = await authFetch(`/api/words/${wordId}`, { method: 'DELETE' });
     if (res.ok) {
       showToast('Đã xóa từ vựng');
       thesaurusCache.clear();
@@ -4614,7 +4795,7 @@ async function deleteWord(wordId) {
 async function clearAllWords() {
   let count = (state.words || []).length;
   try {
-    const statsRes = await fetch('/api/stats');
+    const statsRes = await authFetch('/api/stats');
     if (statsRes.ok) {
       const stats = await statsRes.json();
       count = Number(stats.total_words ?? stats.total ?? count) || 0;
@@ -4630,7 +4811,7 @@ async function clearAllWords() {
   if (!confirmed) return;
 
   try {
-    const res = await fetch('/api/words', { method: 'DELETE' });
+    const res = await authFetch('/api/words', { method: 'DELETE' });
     if (res.ok) {
       thesaurusCache.clear();
       state.words = [];
@@ -4858,7 +5039,7 @@ async function enrichDeckThesaurus(decksInput) {
     let remainingBudget = 50;
     for (const slug of deckSlugs) {
       if (remainingBudget <= 0) break;
-      const res = await fetch('/api/words/enrich-thesaurus', {
+      const res = await authFetch('/api/words/enrich-thesaurus', {
         method: 'POST',
         headers: Object.assign({ 'Content-Type': 'application/json' }, buildAiHeaders()),
         body: JSON.stringify({ deck: slug, limit: Math.min(30, remainingBudget) }),
@@ -4917,7 +5098,7 @@ async function startUpload() {
   formData.append('max_words', document.getElementById('upload-max-words').value);
 
   try {
-    const res = await fetch('/api/upload', {
+    const res = await authFetch('/api/upload', {
       method: 'POST',
       headers: buildAiHeaders(),
       body: formData
@@ -5198,10 +5379,10 @@ function setPerfMode(mode) {
 // Custom Background Handlers
 // ==========================================
 function initBackground() {
-  const savedUrl = localStorage.getItem('vocabmaster_bg_url') || '';
-  const savedOverlay = parseInt(localStorage.getItem('vocabmaster_bg_overlay') || '35', 10);
-  const savedBlur = parseInt(localStorage.getItem('vocabmaster_bg_blur') || '0', 10);
-  const savedPreset = localStorage.getItem('vocabmaster_bg_preset') || 'none';
+  const savedUrl = userStorageGet('vocabmaster_bg_url') || '';
+  const savedOverlay = parseInt(userStorageGet('vocabmaster_bg_overlay') || '35', 10);
+  const savedBlur = parseInt(userStorageGet('vocabmaster_bg_blur') || '0', 10);
+  const savedPreset = userStorageGet('vocabmaster_bg_preset') || 'none';
 
   state.bgUrl = savedUrl;
   state.bgOverlay = savedOverlay;
@@ -5215,7 +5396,7 @@ function isValidBgUrl(url) {
   if (typeof url !== 'string') return false;
   const trimmed = url.trim();
   if (!trimmed) return false;
-  if (!(trimmed.startsWith('/static/') || trimmed.startsWith('/uploads/') || trimmed.startsWith('https://'))) {
+  if (!(trimmed.startsWith('/api/uploads/') || trimmed.startsWith('/static/') || trimmed.startsWith('/uploads/') || trimmed.startsWith('https://'))) {
     return false;
   }
   if (/["'()\\\s\x00-\x1F\x7F]/.test(trimmed)) {
@@ -5240,9 +5421,45 @@ function applyBackgroundDOM() {
     document.body.classList.add('has-custom-bg');
     document.documentElement.classList.add('has-custom-bg');
     if (bgLayer) {
-      bgLayer.style.backgroundImage = `url("${safeBgUrl}")`;
       bgLayer.style.filter = `blur(${state.bgBlur}px)`;
       bgLayer.style.opacity = '1';
+      if (safeBgUrl.startsWith('/api/uploads/')) {
+        if (state.bgLoadedUrl === safeBgUrl && state.bgBlobUrl) {
+          bgLayer.style.backgroundImage = `url("${state.bgBlobUrl}")`;
+        } else if (state._sessionBootstrapped) {
+          if (state._bgFetchCtrl) {
+            try { state._bgFetchCtrl.abort(); } catch (_) {}
+          }
+          const ctrl = new AbortController();
+          state._bgFetchCtrl = ctrl;
+          const loadSeq = ++state._bgLoadSeq;
+          authFetch(safeBgUrl, { signal: ctrl.signal })
+            .then((res) => (res.ok ? res.blob() : null))
+            .then((blob) => {
+              if (state._bgLoadSeq !== loadSeq) return;
+              state._bgFetchCtrl = null;
+              if (!blob) {
+                document.body.classList.remove('has-custom-bg');
+                document.documentElement.classList.remove('has-custom-bg');
+                bgLayer.style.backgroundImage = 'none';
+                bgLayer.style.opacity = '0';
+                if (bgOverlay) bgOverlay.style.opacity = '0';
+                return;
+              }
+              revokeBackgroundBlobUrl();
+              const blobUrl = URL.createObjectURL(blob);
+              state.bgBlobUrl = blobUrl;
+              state.bgLoadedUrl = safeBgUrl;
+              bgLayer.style.backgroundImage = `url("${blobUrl}")`;
+            })
+            .catch(() => {});
+        }
+      } else {
+        state._bgLoadSeq += 1;
+        revokeBackgroundBlobUrl();
+        state.bgLoadedUrl = safeBgUrl;
+        bgLayer.style.backgroundImage = `url("${safeBgUrl}")`;
+      }
     }
     if (bgOverlay) {
       const isDark = document.documentElement.classList.contains('dark');
@@ -5253,6 +5470,8 @@ function applyBackgroundDOM() {
     if (removeBtn) removeBtn.classList.remove('hidden');
     if (controlsPanel) controlsPanel.classList.remove('hidden');
   } else {
+    state._bgLoadSeq += 1;
+    revokeBackgroundBlobUrl();
     document.body.classList.remove('has-custom-bg');
     document.documentElement.classList.remove('has-custom-bg');
     if (bgLayer) {
@@ -5284,8 +5503,8 @@ function setBackgroundPreset(presetKey) {
   if (BG_PRESETS[presetKey]) {
     state.bgUrl = BG_PRESETS[presetKey];
     state.bgPreset = presetKey;
-    localStorage.setItem('vocabmaster_bg_url', state.bgUrl);
-    localStorage.setItem('vocabmaster_bg_preset', presetKey);
+    userStorageSet('vocabmaster_bg_url', state.bgUrl);
+    userStorageSet('vocabmaster_bg_preset', presetKey);
     applyBackgroundDOM();
     showToast('Đã áp dụng hình nền mẫu!');
   }
@@ -5302,7 +5521,7 @@ async function handleBackgroundUpload(e) {
   formData.append('file', file);
 
   try {
-    const res = await fetch('/api/upload-background', {
+    const res = await authFetch('/api/upload-background', {
       method: 'POST',
       body: formData
     });
@@ -5313,8 +5532,8 @@ async function handleBackgroundUpload(e) {
 
     state.bgUrl = data.url;
     state.bgPreset = 'custom';
-    localStorage.setItem('vocabmaster_bg_url', state.bgUrl);
-    localStorage.setItem('vocabmaster_bg_preset', 'custom');
+    userStorageSet('vocabmaster_bg_url', state.bgUrl);
+    userStorageSet('vocabmaster_bg_preset', 'custom');
     applyBackgroundDOM();
     showToast('Tải ảnh nền lên thành công!');
   } catch (err) {
@@ -5328,21 +5547,22 @@ async function handleBackgroundUpload(e) {
 function removeBackground() {
   state.bgUrl = '';
   state.bgPreset = 'none';
-  localStorage.removeItem('vocabmaster_bg_url');
-  localStorage.setItem('vocabmaster_bg_preset', 'none');
+  userStorageRemove('vocabmaster_bg_url');
+  userStorageSet('vocabmaster_bg_preset', 'none');
   applyBackgroundDOM();
+  authFetch('/api/delete-background', { method: 'DELETE' }).catch(() => {});
   showToast('Đã khôi phục nền trơn mặc định.');
 }
 
 function updateBackgroundOverlay(val) {
   state.bgOverlay = parseInt(val, 10);
-  localStorage.setItem('vocabmaster_bg_overlay', state.bgOverlay);
+  userStorageSet('vocabmaster_bg_overlay', state.bgOverlay);
   applyBackgroundDOM();
 }
 
 function updateBackgroundBlur(val) {
   state.bgBlur = parseInt(val, 10);
-  localStorage.setItem('vocabmaster_bg_blur', state.bgBlur);
+  userStorageSet('vocabmaster_bg_blur', state.bgBlur);
   applyBackgroundDOM();
 }
 
@@ -5459,7 +5679,7 @@ async function refreshAiModels(silent = false) {
       'Content-Type': 'application/json',
       ...buildAiHeaders({ provider, model, baseUrl, key })
     };
-    const res = await fetch('/api/ai/models', {
+    const res = await authFetch('/api/ai/models', {
       method: 'POST',
       headers,
       body: JSON.stringify({
@@ -5474,7 +5694,7 @@ async function refreshAiModels(silent = false) {
         state.aiLiveModels = {};
       }
       state.aiLiveModels[provider] = data.models;
-      localStorage.setItem('vocab_ai_live_models', JSON.stringify(state.aiLiveModels));
+      userStorageSet('vocab_ai_live_models', JSON.stringify(state.aiLiveModels));
 
       const nextSelected = data.models.includes(model) ? model : data.models[0];
       populateAiModelSelect(provider, nextSelected);
@@ -5787,7 +6007,7 @@ async function testGeminiKey() {
       'Content-Type': 'application/json',
       ...buildAiHeaders({ provider, model, baseUrl, key })
     };
-    const res = await fetch('/api/test-ai-key', {
+    const res = await authFetch('/api/test-ai-key', {
       method: 'POST',
       headers,
       body: JSON.stringify({
@@ -5815,10 +6035,10 @@ async function testGeminiKey() {
         delete state.aiKeys[provider];
       }
 
-      localStorage.setItem('vocab_ai_provider', state.aiProvider);
-      localStorage.setItem('vocab_ai_model', state.aiModel);
-      localStorage.setItem('vocab_ai_base_url', state.aiBaseUrl);
-      localStorage.setItem('vocab_ai_keys', JSON.stringify(state.aiKeys));
+      userStorageSet('vocab_ai_provider', state.aiProvider);
+      userStorageSet('vocab_ai_model', state.aiModel);
+      userStorageSet('vocab_ai_base_url', state.aiBaseUrl);
+      userStorageSet('vocab_ai_keys', JSON.stringify(state.aiKeys));
       syncLegacyGeminiStorage();
       thesaurusCache.clear();
       translateCache.clear();
@@ -5881,11 +6101,11 @@ function saveSettings() {
   }
   state.ttsVoice = voice;
 
-  localStorage.setItem('vocab_ai_provider', state.aiProvider);
-  localStorage.setItem('vocab_ai_model', state.aiModel);
-  localStorage.setItem('vocab_ai_base_url', state.aiBaseUrl);
-  localStorage.setItem('vocab_ai_keys', JSON.stringify(state.aiKeys));
-  localStorage.setItem('vocab_tts_voice', voice);
+  userStorageSet('vocab_ai_provider', state.aiProvider);
+  userStorageSet('vocab_ai_model', state.aiModel);
+  userStorageSet('vocab_ai_base_url', state.aiBaseUrl);
+  userStorageSet('vocab_ai_keys', JSON.stringify(state.aiKeys));
+  userStorageSet('vocab_tts_voice', voice);
   syncLegacyGeminiStorage();
 
   thesaurusCache.clear();
@@ -5924,7 +6144,7 @@ async function submitManualWord() {
   }
 
   try {
-    const res = await fetch('/api/words/manual', {
+    const res = await authFetch('/api/words/manual', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ word, meaning_vi: meaning, ipa, pos, example_sentence: example })
@@ -6183,7 +6403,7 @@ async function loadPremadeDeck(type) {
 
   let addedCount = 0;
   try {
-    const res = await fetch('/api/words/batch', {
+    const res = await authFetch('/api/words/batch', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -6380,7 +6600,7 @@ async function executeSmartTranslation() {
       base_url: state.aiProvider === 'custom' ? state.aiBaseUrl : ''
     };
 
-    const res = await fetch('/api/translate-smart', {
+    const res = await authFetch('/api/translate-smart', {
       method: 'POST',
       headers: fetchHeaders,
       body: JSON.stringify(payload),
@@ -6406,7 +6626,7 @@ async function executeSmartTranslation() {
 
     // Fallback 1: Thử gọi GET /api/translate cho câu/đoạn
     try {
-      const fbRes = await fetch(`/api/translate?word=${encodeURIComponent(rawText)}`, { signal });
+      const fbRes = await authFetch(`/api/translate?word=${encodeURIComponent(rawText)}`, { signal });
       if (fbRes.ok) {
         const fbData = await fbRes.json();
         if (!isFlowCurrent('smartTranslation', seq)) return;
@@ -6510,7 +6730,7 @@ async function extractVocabFallbackFromText(text, signal = undefined) {
       if (translateCache.has(word)) {
         return translateCache.get(word);
       }
-      const res = await fetch(`/api/translate?word=${encodeURIComponent(word)}`, { signal });
+      const res = await authFetch(`/api/translate?word=${encodeURIComponent(word)}`, { signal });
       if (res.ok) {
         const data = await res.json();
         translateCache.set(word, data);
@@ -6645,7 +6865,7 @@ async function saveTranslatorWordByIndex(btnEl, idx) {
 async function saveTranslatorWordToDeck(btn, word, meaning_vi, ipa, pos, example_sentence, cefr_level) {
   if (!word) return;
   try {
-    const res = await fetch('/api/words/manual', {
+    const res = await authFetch('/api/words/manual', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -6707,7 +6927,7 @@ async function saveAllTranslatorWordsToDeck() {
   try {
     for (let i = 0; i < payloadWords.length; i += 50) {
       const chunk = payloadWords.slice(i, i + 50);
-      const res = await fetch('/api/words/batch', {
+      const res = await authFetch('/api/words/batch', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ words: chunk }),
@@ -6800,7 +7020,7 @@ async function executeTopicSearch() {
       cefr_only: cefrOnly ? 'true' : 'false',
       limit: '40',
     });
-    const res = await fetch(`/api/topics/search?${params.toString()}`, { signal });
+    const res = await authFetch(`/api/topics/search?${params.toString()}`, { signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     if (!isFlowCurrent('topicSearch', seq)) return;
@@ -6921,7 +7141,7 @@ async function saveSingleTopicWord(idx) {
   const item = topicSearchState.items[idx];
   if (!item || item.is_saved) return;
   try {
-    const res = await fetch('/api/words/manual', {
+    const res = await authFetch('/api/words/manual', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -6958,7 +7178,7 @@ async function saveSelectedTopicWords() {
   if (toSave.length === 0) return;
 
   try {
-    const res = await fetch('/api/words/batch', {
+    const res = await authFetch('/api/words/batch', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

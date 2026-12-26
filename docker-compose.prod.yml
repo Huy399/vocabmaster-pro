@@ -1,0 +1,63 @@
+services:
+  vocabmaster:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: vocabmaster
+    restart: unless-stopped
+    mem_limit: 512m
+    security_opt:
+      - no-new-privileges:true
+    env_file:
+      - .env
+    environment:
+      - PYTHONUNBUFFERED=1
+      - VOCAB_DATA_DIR=/app/data
+      - AUTH_ENABLED=1
+      - DEV_NO_AUTH=0
+      - BLOCK_LOCAL_AI=1
+    volumes:
+      - vocab_data:/app/data
+    networks:
+      - vocab_net
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: vocabmaster-caddy
+    restart: unless-stopped
+    mem_limit: 128m
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      vocabmaster:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - DOMAIN=${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - vocab_net
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  vocab_net:
+    driver: bridge
+
+volumes:
+  vocab_data:
+  caddy_data:
+  caddy_config:

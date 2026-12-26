@@ -501,6 +501,7 @@ def test_outbound_ai_errors_never_expose_upstream_body_or_raw_exception():
 
 
 def test_admin_endpoints_fail_closed_without_admin_key_or_dev_no_auth(client, monkeypatch):
+    monkeypatch.setenv("AUTH_ENABLED", "0")
     monkeypatch.delenv("ADMIN_API_KEY", raising=False)
     monkeypatch.delenv("DEV_NO_AUTH", raising=False)
 
@@ -664,6 +665,7 @@ def test_origin_csrf_allows_render_external_url_and_port_when_cors_unset(client,
 
 
 def test_admin_key_whitespace_only_is_treated_as_unset(client, monkeypatch):
+    monkeypatch.setenv("AUTH_ENABLED", "0")
     monkeypatch.delenv("DEV_NO_AUTH", raising=False)
     monkeypatch.setenv("ADMIN_API_KEY", "   ")
     assert client.delete("/api/words", headers={"X-Admin-Key": "   "}).status_code == 403

@@ -12,6 +12,7 @@ venv/
 *.db
 *.db-wal
 *.db-shm
+*.bak_*
 !app/dict_av.db
 vocab.db
 

@@ -7,7 +7,9 @@ import math
 import os
 import re
 import logging
+import threading
 from contextlib import contextmanager
+from contextvars import ContextVar, Token
 from datetime import datetime, timezone
 from typing import List, Dict, Any, Optional
 from app.srs import calculate_sm2, FSRSEngine, FSRSRating, CardState, detect_leech
@@ -21,6 +23,85 @@ if _data_dir:
     DB_PATH = os.path.join(_data_dir, "vocab.db")
 else:
     DB_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "vocab.db")
+
+# Per-user isolation context (None => legacy/default DB_PATH for lifespan & DEV_NO_AUTH tests)
+current_user_id: ContextVar[Optional[str]] = ContextVar("current_user_id", default=None)
+_SAFE_UID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
+_USER_DB_INIT_LOCK = threading.Lock()
+_INITIALIZED_USER_DBS: set[str] = set()
+
+
+def validate_user_id(uid: str) -> str:
+    """Strictly validate user UID against path traversal and unsafe characters."""
+    if not isinstance(uid, str) or not _SAFE_UID_RE.fullmatch(uid):
+        raise ValueError("Invalid user ID")
+    return uid
+
+
+def set_current_user_id(uid: Optional[str]) -> Token:
+    """Bind validated user UID (or None) into the current execution context."""
+    safe_uid = validate_user_id(uid) if uid is not None else None
+    return current_user_id.set(safe_uid)
+
+
+def reset_current_user_id(token: Token) -> None:
+    """Restore previous user UID context."""
+    current_user_id.reset(token)
+
+
+def get_current_user_id() -> Optional[str]:
+    """Return active user UID in the current execution context, or None."""
+    return current_user_id.get()
+
+
+def get_users_base_dir() -> str:
+    """Return canonical `<VOCAB_DATA_DIR>/users` directory, creating it if needed."""
+    data_dir = (os.environ.get("VOCAB_DATA_DIR") or "").strip()
+    if not data_dir:
+        data_dir = os.path.dirname(os.path.abspath(DB_PATH))
+    users_base = os.path.join(data_dir, "users")
+    os.makedirs(users_base, exist_ok=True)
+    return os.path.realpath(users_base)
+
+
+def get_user_data_dir(uid: str) -> str:
+    """Return canonical `<VOCAB_DATA_DIR>/users/<uid>` directory with strict path confinement."""
+    safe_uid = validate_user_id(uid)
+    base_real = get_users_base_dir()
+    candidate = os.path.join(base_real, safe_uid)
+    if os.path.islink(candidate):
+        raise ValueError("Symlink user directory is not allowed")
+    target_real = os.path.realpath(candidate)
+    try:
+        if os.path.commonpath([base_real, target_real]) != base_real or target_real == base_real:
+            raise ValueError("User data directory escapes users base directory")
+    except ValueError as exc:
+        raise ValueError("User data directory escapes users base directory") from exc
+    os.makedirs(target_real, exist_ok=True)
+    return target_real
+
+
+def _ensure_user_db_initialized(db_path: str) -> None:
+    """Lazily initialize a user's SQLite DB exactly once across threads."""
+    with _USER_DB_INIT_LOCK:
+        if db_path in _INITIALIZED_USER_DBS and os.path.isfile(db_path):
+            return
+        parent_dir = os.path.dirname(db_path)
+        if parent_dir:
+            os.makedirs(parent_dir, exist_ok=True)
+        init_db(db_path=db_path)
+        _INITIALIZED_USER_DBS.add(db_path)
+
+
+def get_effective_db_path() -> str:
+    """Resolve active SQLite DB path: per-user `<data>/users/<uid>/vocab.db` or default `DB_PATH`."""
+    uid = current_user_id.get()
+    if uid is None:
+        return DB_PATH
+    user_dir = get_user_data_dir(uid)
+    db_path = os.path.join(user_dir, "vocab.db")
+    _ensure_user_db_initialized(db_path)
+    return db_path
 
 def safe_json_loads(data: Any) -> list:
     """Giải mã JSON danh sách an toàn, chống crash khi dữ liệu null hoặc malformed."""
@@ -67,24 +148,29 @@ def _compute_elapsed_days(last_reviewed_at: Any, now_utc: datetime) -> float:
     except (ValueError, TypeError):
         return 0.0
 
-def get_connection():
+def get_connection(db_path: Optional[str] = None):
     """Tạo kết nối SQLite có cấu hình an toàn."""
-    conn = sqlite3.connect(DB_PATH, timeout=20.0)
-    conn.execute("PRAGMA foreign_keys = ON;")
-    conn.execute("PRAGMA synchronous = NORMAL;")
-    conn.execute("PRAGMA temp_store = MEMORY;")
-    conn.row_factory = sqlite3.Row
+    effective_path = db_path if db_path is not None else get_effective_db_path()
+    conn = sqlite3.connect(effective_path, timeout=20.0)
+    try:
+        conn.execute("PRAGMA foreign_keys = ON;")
+        conn.execute("PRAGMA synchronous = NORMAL;")
+        conn.execute("PRAGMA temp_store = MEMORY;")
+        conn.row_factory = sqlite3.Row
+    except Exception:
+        conn.close()
+        raise
     return conn
 
 @contextmanager
-def get_db_context(write: bool = False):
+def get_db_context(write: bool = False, db_path: Optional[str] = None):
     """
     Context manager an toàn cho kết nối và transaction SQLite:
     - Tự động đóng kết nối (conn.close) trong finally để ngăn chặn triệt để Connection Leak.
     - Với write=True: Dùng BEGIN IMMEDIATE để ngăn chặn Deadlock giữa nhiều luồng ghi.
     - Tự động commit khi thành công, rollback khi xảy ra lỗi.
     """
-    conn = get_connection()
+    conn = get_connection(db_path=db_path)
     try:
         if write:
             conn.execute("BEGIN IMMEDIATE;")
@@ -101,17 +187,22 @@ def get_db_context(write: bool = False):
     finally:
         conn.close()
 
-def init_db():
+def init_db(db_path: Optional[str] = None):
     """Khởi tạo các bảng cơ sở dữ liệu, chỉ mục tối ưu và tự động migration nếu cần."""
+    target_path = db_path if db_path is not None else get_effective_db_path()
+    parent_dir = os.path.dirname(target_path)
+    if parent_dir:
+        os.makedirs(parent_dir, exist_ok=True)
+
     # PRAGMAs must be executed outside a transaction in SQLite
-    raw_conn = get_connection()
+    raw_conn = get_connection(db_path=target_path)
     try:
         raw_conn.execute("PRAGMA journal_mode = WAL;")
         raw_conn.execute("PRAGMA synchronous = NORMAL;")
     finally:
         raw_conn.close()
 
-    with get_db_context(write=True) as conn:
+    with get_db_context(write=True, db_path=target_path) as conn:
         cursor = conn.cursor()
         
         # Bảng lưu tài liệu đã tải lên
