@@ -7,3 +7,4 @@ requests==2.34.2
 pydantic==2.13.5
 python-multipart==0.0.32
 google-auth==2.63.7
+huggingface-hub==2.8.0

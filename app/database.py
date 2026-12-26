@@ -177,6 +177,13 @@ def get_db_context(write: bool = False, db_path: Optional[str] = None):
         yield conn
         if write:
             conn.commit()
+            active_uid = current_user_id.get()
+            if active_uid is not None:
+                try:
+                    import app.hf_sync as hf_sync
+                    hf_sync.mark_user_dirty(active_uid)
+                except Exception:
+                    pass
     except Exception:
         if write and conn.in_transaction:
             try:

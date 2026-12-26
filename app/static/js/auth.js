@@ -416,6 +416,11 @@
       setGateError('Hệ thống đăng nhập chưa sẵn sàng. Vui lòng tải lại trang.');
       return;
     }
+    if (window.self !== window.top) {
+      window.open(window.location.href, '_blank', 'noopener,noreferrer');
+      setGateError('Trình duyệt chặn đăng nhập Google trong khung nhúng. Đã mở liên kết trực tiếp ở tab mới — vui lòng đăng nhập ở tab đó.');
+      return;
+    }
     setGateError('');
     setGateLoading(true, 'Đang mở cửa sổ đăng nhập Google...');
     try {

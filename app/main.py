@@ -29,6 +29,7 @@ logger = logging.getLogger(__name__)
 
 import app.auth as app_auth
 import app.database as app_db
+import app.hf_sync as app_hf_sync
 from app.database import (
     init_db, save_document, save_words, save_exam_words, get_all_words, count_words, get_due_words,
     get_decks_tree, get_trap_reversal_rate, enrich_word_thesaurus,
@@ -126,13 +127,19 @@ def _warn_if_ephemeral_data_dir(data_dir: str, mounts_path: str = "/proc/mounts"
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Initialize DB, verify FTS index, check persistent disk, and purge leftover adversarial XSS payloads on startup."""
+    """Initialize DB, restore HF Dataset snapshot if enabled, verify FTS index, and flush on shutdown."""
+    await run_in_threadpool(app_hf_sync.restore_from_hf)
     init_db()
     cleanup_adversarial_records()
     await run_in_threadpool(ensure_fts_index)
     effective_data_dir = (os.environ.get("VOCAB_DATA_DIR") or "").strip() or os.path.dirname(os.path.abspath(app_db.DB_PATH))
-    _warn_if_ephemeral_data_dir(effective_data_dir)
-    yield
+    if not app_hf_sync.is_hf_sync_enabled():
+        _warn_if_ephemeral_data_dir(effective_data_dir)
+    app_hf_sync.start_sync_worker()
+    try:
+        yield
+    finally:
+        await run_in_threadpool(app_hf_sync.stop_sync_worker)
 
 
 app = FastAPI(
@@ -160,7 +167,7 @@ def _resolve_cors_origins() -> list[str]:
         if had_placeholder and render_url and render_url not in explicit:
             explicit.append(render_url)
         return explicit
-    domain_env = (os.environ.get("DOMAIN") or "").strip().rstrip("/")
+    domain_env = (os.environ.get("DOMAIN") or os.environ.get("SPACE_HOST") or "").strip().rstrip("/")
     if domain_env:
         clean_domain = re.sub(r"^https?://", "", domain_env, flags=re.IGNORECASE).strip("/")
         if clean_domain and "/" not in clean_domain and not any(ch.isspace() for ch in clean_domain):
@@ -395,13 +402,16 @@ app.add_middleware(
 async def smart_cache_middleware(request, call_next):
     response = await call_next(request)
     path = request.url.path
+    in_hf_space = bool((os.environ.get("SPACE_HOST") or "").strip())
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
-    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    if not in_hf_space:
+        response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault("Permissions-Policy", "camera=(), geolocation=(), microphone=()")
     response.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin-allow-popups")
     fb_origin = app_auth.get_safe_firebase_auth_origin()
     extra_fb = f" {fb_origin}" if fb_origin else ""
+    frame_ancestors = "frame-ancestors 'self' https://huggingface.co" if in_hf_space else "frame-ancestors 'none'"
     response.headers.setdefault(
         "Content-Security-Policy-Report-Only",
         "default-src 'self'; "
@@ -411,7 +421,7 @@ async def smart_cache_middleware(request, call_next):
         "img-src 'self' https: data: blob:; media-src 'self' blob: data:; "
         f"connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com{extra_fb}; "
         f"frame-src 'self' https://accounts.google.com{extra_fb}; "
-        "frame-ancestors 'none'",
+        f"{frame_ancestors}",
     )
     xf_proto = request.headers.get("x-forwarded-proto", "").split(",")[0].strip().lower()
     if request.url.scheme == "https" or xf_proto == "https":
@@ -2226,6 +2236,7 @@ async def api_upload_background(
 
     filename = f"custom_background{ext}"
     await run_in_threadpool(_write_custom_background_sync, uploads_dir, filename, content)
+    app_hf_sync.mark_user_dirty(app_db.get_current_user_id())
 
     return {
         "success": True,
@@ -2245,6 +2256,7 @@ def api_delete_background(x_admin_key: Optional[str] = Header(None, alias="X-Adm
                     logger.warning(f"Failed to delete background {f}: {e}")
                 except Exception as e:
                     logger.warning(f"Unexpected error deleting background {f}: {e}")
+    app_hf_sync.mark_user_dirty(app_db.get_current_user_id())
     return {"success": True, "message": "Đã xóa hình nền tùy chỉnh"}
 
 
