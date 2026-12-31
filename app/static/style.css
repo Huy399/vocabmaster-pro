@@ -266,75 +266,7 @@ html.dark .btn-rate-easy:hover {
 }
 html.dark .btn-rate-easy:hover span { color: #ffffff !important; }
 
-/* SRS Session in Dark Mode */
-html.dark #srs-answer-box {
-  background-color: #0d0d0d !important;
-  border-color: #262626 !important;
-}
-html.dark #srs-meaning {
-  color: var(--primary-text) !important;
-}
-
-/* Quiz Mode in Dark Mode */
-html.dark #quiz-question-box > div:first-child {
-  background-color: rgba(79, 70, 229, 0.12) !important;
-  border-color: rgba(99, 102, 241, 0.3) !important;
-}
-
-html.dark .quiz-opt-btn:not([class*="uiv-"]) {
-  background-color: #0d1220;
-  border-color: rgba(255, 255, 255, 0.1);
-  color: #f4f4f5;
-}
-
-html.dark .quiz-opt-btn:not([class*="uiv-"]):hover:not(:disabled) {
-  background-color: #171f33;
-  border-color: var(--primary-border);
-}
-
-html.dark .quiz-opt-btn.border-emerald-500 {
-  background-color: rgba(16, 185, 129, 0.2) !important;
-  border-color: #10b981 !important;
-  color: #6ee7b7 !important;
-}
-
-html.dark .quiz-opt-btn.border-rose-500 {
-  background-color: rgba(244, 63, 94, 0.2) !important;
-  border-color: #f43f5e !important;
-  color: #fca5a5 !important;
-}
-
-html.dark #quiz-feedback.bg-emerald-50 {
-  background-color: rgba(16, 185, 129, 0.18) !important;
-  border-color: rgba(16, 185, 129, 0.4) !important;
-  color: #a7f3d0 !important;
-}
-
-html.dark #quiz-feedback.bg-rose-50 {
-  background-color: rgba(244, 63, 94, 0.18) !important;
-  border-color: rgba(244, 63, 94, 0.4) !important;
-  color: #fecdd3 !important;
-}
-
-html.dark #quiz-feedback .bg-white\/70 {
-  background-color: #141414 !important;
-  border-color: #262626 !important;
-  color: #d4d4d8 !important;
-}
-
-/* Fill in the Blank in Dark Mode */
-html.dark #pane-fill .bg-slate-50:not([class*="uiv-"]) {
-  background-color: #0d1220 !important;
-  border-color: rgba(255, 255, 255, 0.08) !important;
-}
-
-html.dark #fill-next-btn:not([class*="uiv-"]) {
-  background-color: var(--primary-btn-bg, var(--primary)) !important;
-}
-
-html.dark #fill-next-btn:not([class*="uiv-"]):hover {
-  background-color: var(--primary-hover) !important;
-}
+/* SRS, Quiz & Fill Dark Mode — Delegated cleanly to vertx-theme.css Obsidian Tokens */
 
 /* Word Match Game in Dark Mode */
 html.dark .match-card:not([class*="uiv-"]) {
@@ -846,78 +778,25 @@ html.dark .stats-card:not([class*="uiv-"]):hover {
 }
 
 .thesaurus-chip:hover {
-  transform: translateY(-1.5px) scale(1.02);
-  box-shadow: 0 4px 12px -2px rgba(99, 102, 241, 0.25);
+  transform: translateY(-1px);
 }
 
 .thesaurus-item-card {
   position: relative;
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 0.18s var(--ease, ease), border-color 0.18s var(--ease, ease), background-color 0.18s var(--ease, ease);
   overflow: hidden;
-  border-radius: 1rem;
-}
-
-.thesaurus-item-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  width: 3.5px;
-  background: var(--primary);
-  opacity: 0;
-  transition: opacity 0.2s ease, width 0.2s ease;
-  border-radius: 4px 0 0 4px;
 }
 
 .thesaurus-item-card:hover {
-  transform: translateY(-2px) scale(1.01);
-  box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.08), 0 2px 6px -1px rgba(0, 0, 0, 0.04);
+  transform: translateY(-2px);
 }
 
-.thesaurus-item-card:hover::before {
-  opacity: 1;
-  width: 4.5px;
-}
-
-/* Synonym card accent (Indigo / Sky) */
 .thesaurus-item-card.is-synonym:hover {
-  border-color: #818cf8 !important;
-  box-shadow: 0 8px 24px -4px rgba(99, 102, 241, 0.18);
-}
-.thesaurus-item-card.is-synonym::before {
-  background: linear-gradient(180deg, #6366f1, #38bdf8);
+  border-color: var(--emerald, #10B981) !important;
 }
 
-/* Antonym card accent (Rose / Amber) */
 .thesaurus-item-card.is-antonym:hover {
-  border-color: #fb7185 !important;
-  box-shadow: 0 8px 24px -4px rgba(244, 63, 94, 0.18);
-}
-.thesaurus-item-card.is-antonym::before {
-  background: linear-gradient(180deg, #f43f5e, #fb923c);
-}
-
-html.dark .thesaurus-item-card:not([class*="uiv-"]) {
-  background: rgba(17, 24, 39, 0.7);
-  border-color: rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-}
-
-html.dark .thesaurus-item-card:not([class*="uiv-"]):hover {
-  background: rgba(24, 33, 53, 0.9);
-  box-shadow: 0 10px 28px -4px rgba(0, 0, 0, 0.6);
-}
-
-html.dark .thesaurus-item-card.is-synonym:hover {
-  border-color: rgba(129, 140, 248, 0.5);
-  box-shadow: 0 10px 28px -4px rgba(99, 102, 241, 0.3);
-}
-
-html.dark .thesaurus-item-card.is-antonym:hover {
-  border-color: rgba(251, 113, 133, 0.5);
-  box-shadow: 0 10px 28px -4px rgba(244, 63, 94, 0.3);
+  border-color: var(--rose, #EF4444) !important;
 }
 
 /* Typography and Text Readability Enhancements */

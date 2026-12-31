@@ -107,6 +107,10 @@ body {
   max-width: 100%;
 }
 
+.hidden {
+  display: none !important;
+}
+
 .tabular-nums,
 .vertx-num,
 #stat-total,
@@ -642,6 +646,7 @@ html.dark .vertx-theme-icon-moon {
   border-radius: var(--r-pill);
   background-color: rgba(17, 17, 17, 0.34);
   color: #FFFFFF;
+  white-space: nowrap;
 }
 
 .vertx-hero-progress {
@@ -1717,10 +1722,41 @@ html.dark .btn-rate-easy span {
    10. Breakpoint Rules (1180-1439, 901-1179, 641-900, <=640 / 375px)
    ========================================================================== */
 
-/* 1180px - 1439px: slightly tighter group pills so 3 clusters breathe */
+/* 1180px - 1439px: slightly tighter group pills so 3 clusters breathe without clipping */
 @media (max-width: 1439px) {
+  .vertx-topbar {
+    gap: 8px;
+  }
+  .vertx-brand {
+    padding: 5px 12px 5px 6px;
+    gap: 8px;
+  }
+  .vertx-brand-name {
+    font-size: 0.96875rem;
+  }
   .vertx-group-btn {
-    padding: 7px 11px;
+    padding: 7px 10px;
+    font-size: 0.8125rem;
+    gap: 5px;
+  }
+}
+
+@media (max-width: 1280px) {
+  .vertx-group-btn {
+    padding: 7px 8.5px;
+    font-size: 0.78125rem;
+    gap: 4px;
+  }
+  .vertx-signin-pill {
+    padding: 0 11px;
+    font-size: 0.8125rem;
+  }
+  .vertx-hero-card {
+    padding: 14px 16px;
+    gap: 10px;
+  }
+  .vertx-hero-cta {
+    padding: 8px 13px;
     font-size: 0.8125rem;
   }
 }
@@ -1832,37 +1868,50 @@ html.dark .btn-rate-easy span {
 /* <= 640px (375x812 Mobile): 0 horizontal overflow, >=44x44px touch targets, 36px Flashcard word */
 @media (max-width: 640px) {
   .vertx-app-shell {
-    padding: 10px 12px 28px;
+    padding: 10px 10px 28px;
     gap: 12px;
   }
 
+  .vertx-topbar {
+    gap: 6px;
+  }
+
   .vertx-brand {
-    padding: 4px 11px 4px 5px;
-    gap: 8px;
-    min-height: 46px;
+    justify-self: start;
+    flex-shrink: 0;
+    padding: 4px 12px 4px 5px;
+    gap: 6px;
+    min-height: 44px;
   }
 
   .vertx-brand-logo {
-    width: 34px;
-    height: 34px;
+    width: 32px;
+    height: 32px;
   }
 
   .vertx-brand-name {
-    font-size: 0.9375rem;
+    font-size: 0.9rem;
+    overflow: visible;
   }
 
   .vertx-hide-xs {
     display: none !important;
   }
 
+  .vertx-top-actions {
+    gap: 4px;
+  }
+
   .vertx-utility-pill,
   .vertx-account-pill {
-    padding: 3px;
-    gap: 2px;
+    padding: 2px;
+    gap: 0;
   }
 
   .vertx-signin-pill {
-    padding: 0 12px;
+    width: 44px;
+    padding: 0;
+    justify-content: center;
   }
 
   .vertx-signin-label-xs {
