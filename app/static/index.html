@@ -347,89 +347,78 @@
         <div class="flex-1 w-full min-w-0 flex flex-col">
 
         <!-- TAB 1: 3D FLASHCARDS -->
-        <section id="pane-flashcards" class="tab-pane flex-1 flex flex-col items-center justify-center">
-          <div class="w-full max-w-4xl 2xl:max-w-5xl flex flex-col items-center mx-auto">
+        <section id="pane-flashcards" class="tab-pane flex-1 flex flex-col items-center">
+          <div class="vertx-fc-stage">
             <!-- Card controls & counter -->
-            <div class="w-full flex items-center justify-between mb-3 text-sm text-slate-500 font-medium">
-              <div class="flex items-center space-x-1.5 text-xs">
-                <span>Thẻ số:</span>
-                <input type="number" id="fc-jump-input" min="1" value="1" onchange="jumpToCard(this.value)" class="w-16 px-2.5 py-1.5 border border-slate-200 dark:border-zinc-800 rounded-xl text-center font-bold text-indigo-600 dark:text-indigo-400 bg-white dark:bg-zinc-900 focus:outline-none focus:border-indigo-500" title="Nhập số thẻ để nhảy nhanh" aria-label="Nhập số thẻ để nhảy nhanh">
-                <span id="fc-total-count" class="text-slate-400 font-medium">/ 0</span>
+            <div class="w-full flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2 text-xs font-semibold" style="color: var(--ink-2);">
+                <span>Thẻ</span>
+                <input type="number" id="fc-jump-input" min="1" value="1" onchange="jumpToCard(this.value)" class="vertx-input w-16 py-1.5 px-2 text-center font-bold text-xs" title="Nhập số thẻ để nhảy nhanh" aria-label="Nhập số thẻ để nhảy nhanh">
+                <span id="fc-total-count" class="vertx-muted font-semibold">/ 0</span>
               </div>
-              <div class="flex items-center space-x-2">
-                <!-- UIverse #9 + #16: Pop-in Tooltip & 3D Push on Shuffle Button -->
-                <div class="uiv-tooltip-wrap">
-                  <button onclick="shuffleWords()" class="uiv-pill-btn uiv-push-3d p-2 hover:bg-slate-200 dark:hover:bg-zinc-800 rounded-xl transition cursor-pointer" aria-label="Xáo trộn ngẫu nhiên">
-                    <i data-lucide="shuffle" class="w-4 h-4"></i>
-                  </button>
-                  <span class="uiv-tooltip" role="tooltip">Xáo trộn ngẫu nhiên</span>
-                </div>
-                <span class="text-xs text-slate-400 dark:text-zinc-500">Bấm thẻ hoặc phím Space để lật</span>
+              <div class="flex items-center gap-2">
+                <span class="vertx-muted hidden sm:inline">Phím Space để lật · 1-5 chấm điểm</span>
+                <button type="button" onclick="shuffleWords()" class="vertx-chip" title="Xáo trộn ngẫu nhiên" aria-label="Xáo trộn ngẫu nhiên">
+                  <i data-lucide="shuffle" class="w-3.5 h-3.5"></i>
+                  <span>Xáo trộn</span>
+                </button>
               </div>
             </div>
 
-            <!-- UIverse #4: Glowing Gradient-Border 3D Flashcard Shell -->
-            <div class="w-full uiv-glow-card uiv-flashcard-shell">
-              <div id="flashcard-3d" role="button" tabindex="0" aria-label="Lật thẻ Flashcard để xem nghĩa và ví dụ" class="w-full h-80 sm:h-96 md:h-[440px] lg:h-[480px] perspective-1000 cursor-pointer select-none" onclick="flipCurrentCard()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();flipCurrentCard();}">
+            <!-- Flat 2-Sided Bento 3D Flashcard -->
+            <div class="w-full">
+              <div id="flashcard-3d" role="button" tabindex="0" aria-label="Lật thẻ Flashcard để xem nghĩa và ví dụ" class="vertx-fc-viewport perspective-1000 cursor-pointer select-none" onclick="flipCurrentCard()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();flipCurrentCard();}">
                 <div id="flashcard-inner" class="flashcard-inner">
 
-                  <!-- Front of Card -->
-                  <div class="flashcard-front bg-white dark:bg-[#131929] p-6 sm:p-10 lg:p-12 border border-slate-200/90 dark:border-white/[0.12] shadow-xl shadow-slate-200/50 dark:shadow-none rounded-3xl">
-                    <div class="flex items-center justify-between">
-                      <span id="fc-front-pos" class="px-3.5 py-1 text-xs font-bold uppercase rounded-full bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 border border-transparent dark:border-white/10">--</span>
-                      <span id="fc-front-level" class="px-3.5 py-1 text-xs font-bold rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-500/30">--</span>
+                  <!-- Front of Card (Flat --surface + --line) -->
+                  <div class="flashcard-front">
+                    <div class="flex items-center justify-between gap-2">
+                      <span id="fc-front-pos" class="vertx-badge vertx-badge-neutral">--</span>
+                      <span id="fc-front-level" class="vertx-badge vertx-badge-sky">--</span>
                     </div>
 
-                    <div class="my-auto text-center py-4">
-                      <h2 id="fc-front-word" class="text-4xl sm:text-5xl lg:text-6xl font-black text-slate-900 dark:text-white tracking-tight drop-shadow-sm">Kho từ đang trống</h2>
-                      <div class="mt-4 flex items-center justify-center flex-wrap gap-3">
-                        <p id="fc-front-ipa" class="text-slate-500 dark:text-indigo-300/90 font-medium text-lg sm:text-xl lg:text-2xl tracking-wide">Hãy tải lên file PDF/Word hoặc thêm từ mới</p>
-                        <button onclick="event.stopPropagation(); speakWord()" class="p-3 bg-indigo-50 dark:bg-indigo-500/15 hover:bg-indigo-100 dark:hover:bg-indigo-500/30 text-indigo-600 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-500/30 rounded-full transition shadow-sm cursor-pointer hover:scale-105" title="Phát âm" aria-label="Phát âm">
-                          <i data-lucide="volume-2" class="w-5 h-5"></i>
+                    <div class="my-auto text-center py-2">
+                      <h2 id="fc-front-word" class="vertx-fc-word">Kho từ đang trống</h2>
+                      <div class="mt-3 flex items-center justify-center flex-wrap gap-2.5">
+                        <p id="fc-front-ipa" class="vertx-sub text-base sm:text-lg font-medium">Hãy tải lên file PDF/Word hoặc thêm từ mới</p>
+                        <button type="button" onclick="event.stopPropagation(); speakWord()" class="vertx-nav-circle" title="Phát âm" aria-label="Phát âm">
+                          <i data-lucide="volume-2" class="w-4 h-4"></i>
                         </button>
-                        <!-- UIverse #14: Audio Equalizer Wave Bars -->
-                        <div class="uiv-audio-wave" aria-hidden="true">
-                          <span class="uiv-wave-bar"></span>
-                          <span class="uiv-wave-bar"></span>
-                          <span class="uiv-wave-bar"></span>
-                          <span class="uiv-wave-bar"></span>
-                          <span class="uiv-wave-bar"></span>
-                        </div>
                       </div>
                     </div>
 
-                    <div class="text-center text-xs sm:text-sm text-slate-400 dark:text-slate-400 flex items-center justify-center space-x-2">
-                      <i data-lucide="repeat" class="w-4 h-4 text-indigo-500"></i>
+                    <div class="text-center vertx-muted flex items-center justify-center gap-2">
+                      <i data-lucide="repeat" class="w-3.5 h-3.5"></i>
                       <span>Chạm vào thẻ hoặc bấm Space để xem nghĩa &amp; câu ví dụ</span>
                     </div>
                   </div>
 
-                  <!-- Back of Card -->
-                  <div class="flashcard-back bg-gradient-to-br from-indigo-950 via-slate-900 to-black text-white p-6 sm:p-8 lg:p-10 shadow-2xl border border-indigo-900/30 dark:border-white/10 rounded-3xl overflow-y-auto">
-                    <div class="flex items-center justify-between">
-                      <span id="fc-back-word" class="text-lg sm:text-xl font-bold text-indigo-300">Kho từ đang trống</span>
-                      <button onclick="event.stopPropagation(); speakWord()" class="p-2.5 bg-white/10 hover:bg-white/20 text-white rounded-full transition cursor-pointer" aria-label="Phát âm mặt sau">
-                        <i data-lucide="volume-2" class="w-5 h-5"></i>
+                  <!-- Back of Card (Flat --surface + --line, nested --surface-2 example) -->
+                  <div class="flashcard-back overflow-y-auto">
+                    <div class="flex items-center justify-between gap-2">
+                      <span id="fc-back-word" class="text-base sm:text-lg font-bold" style="color: var(--ink-2);">Kho từ đang trống</span>
+                      <button type="button" onclick="event.stopPropagation(); speakWord()" class="vertx-nav-circle" aria-label="Phát âm mặt sau">
+                        <i data-lucide="volume-2" class="w-4 h-4"></i>
                       </button>
                     </div>
 
-                    <div class="my-auto text-center space-y-4 py-2">
+                    <div class="my-auto text-center space-y-3 py-2">
                       <div>
-                        <p class="text-xs font-semibold text-indigo-300/80 uppercase tracking-wider mb-1.5">Nghĩa tiếng Việt</p>
-                        <h3 id="fc-back-meaning" class="text-2xl sm:text-3xl lg:text-4xl font-black text-amber-300 leading-snug drop-shadow-sm">Chưa có từ vựng nào</h3>
+                        <p class="vertx-muted font-semibold mb-1">Nghĩa tiếng Việt</p>
+                        <h3 id="fc-back-meaning" class="vertx-fc-meaning">Chưa có từ vựng nào</h3>
                       </div>
 
-                      <div id="fc-back-example-box" class="bg-white/10 dark:bg-white/5 p-4 sm:p-5 rounded-2xl text-left border border-white/10 max-w-2xl mx-auto backdrop-blur-md">
-                        <p class="text-xs text-indigo-200/80 font-semibold uppercase tracking-wider mb-1">Ngữ cảnh trong tài liệu:</p>
-                        <p id="fc-back-example" class="text-sm sm:text-base lg:text-lg italic text-slate-100 leading-relaxed">Hãy tải lên tài liệu PDF hoặc Word để hệ thống tự động trích xuất từ vựng và câu ví dụ cho bạn.</p>
+                      <div id="fc-back-example-box" class="vertx-subcard p-3.5 sm:p-4 text-left max-w-2xl mx-auto">
+                        <p class="vertx-muted font-semibold mb-1">Ngữ cảnh trong tài liệu</p>
+                        <p id="fc-back-example" class="text-sm sm:text-base italic leading-relaxed" style="color: var(--ink-2);">Hãy tải lên tài liệu PDF hoặc Word để hệ thống tự động trích xuất từ vựng và câu ví dụ cho bạn.</p>
                       </div>
 
-                      <p id="fc-back-exam-note" class="hidden text-xs text-slate-400 italic max-w-2xl mx-auto"></p>
+                      <p id="fc-back-exam-note" class="hidden vertx-muted italic max-w-2xl mx-auto"></p>
 
-                      <div id="fc-back-exam-meta" class="hidden max-w-2xl mx-auto text-left space-y-2 pt-1"></div>
+                      <div id="fc-back-exam-meta" class="hidden max-w-2xl mx-auto text-left space-y-1.5 pt-0.5"></div>
                     </div>
 
-                    <div class="text-center text-xs text-slate-400 dark:text-slate-400">
+                    <div class="text-center vertx-muted">
                       <span>Chạm để quay lại mặt trước</span>
                     </div>
                   </div>
@@ -438,292 +427,234 @@
               </div>
             </div>
 
-            <!-- Rating / SM-2 Feedback Buttons -->
-            <div class="w-full mt-6 grid grid-cols-2 sm:grid-cols-5 gap-2 sm:gap-3">
-              <button onclick="rateCard(1)" class="btn-rate-forgot py-3 sm:py-3.5 px-2.5 font-bold text-xs sm:text-sm rounded-2xl transition flex flex-col items-center cursor-pointer shadow-sm" aria-label="Quên (1) Ôn ngay">
-                <span class="text-sm sm:text-base">Quên (1)</span>
-                <span id="fc-interval-1" class="text-[11px] opacity-80 font-medium mt-0.5">Ôn ngay</span>
+            <!-- 5 Semantic SM-2 Rating Cards (1-5: rose / coral / amber / sky / emerald) -->
+            <div class="w-full grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+              <button type="button" onclick="rateCard(1)" class="btn-rate-forgot" aria-label="Quên (1) Ôn ngay">
+                <span class="text-sm font-bold">Quên (1)</span>
+                <span id="fc-interval-1" class="text-xs opacity-85 font-medium mt-0.5">Ôn ngay</span>
               </button>
-              <button onclick="rateCard(2)" class="btn-rate-vhard py-3 sm:py-3.5 px-2.5 font-bold text-xs sm:text-sm rounded-2xl transition flex flex-col items-center cursor-pointer shadow-sm" aria-label="Rất khó (2) Sớm">
-                <span class="text-sm sm:text-base">Rất khó (2)</span>
-                <span id="fc-interval-2" class="text-[11px] opacity-80 font-medium mt-0.5">Sớm</span>
+              <button type="button" onclick="rateCard(2)" class="btn-rate-vhard" aria-label="Rất khó (2) Sớm">
+                <span class="text-sm font-bold">Rất khó (2)</span>
+                <span id="fc-interval-2" class="text-xs opacity-85 font-medium mt-0.5">Sớm</span>
               </button>
-              <button onclick="rateCard(3)" class="btn-rate-hard py-3 sm:py-3.5 px-2.5 font-bold text-xs sm:text-sm rounded-2xl transition flex flex-col items-center cursor-pointer shadow-sm" aria-label="Khó (3) Ôn sau 1d">
-                <span class="text-sm sm:text-base">Khó (3)</span>
-                <span id="fc-interval-3" class="text-[11px] opacity-80 font-medium mt-0.5">Ôn sau 1d</span>
+              <button type="button" onclick="rateCard(3)" class="btn-rate-hard" aria-label="Khó (3) Ôn sau 1d">
+                <span class="text-sm font-bold">Khó (3)</span>
+                <span id="fc-interval-3" class="text-xs opacity-85 font-medium mt-0.5">Ôn sau 1d</span>
               </button>
-              <button onclick="rateCard(4)" class="btn-rate-good py-3 sm:py-3.5 px-2.5 font-bold text-xs sm:text-sm rounded-2xl transition flex flex-col items-center cursor-pointer shadow-sm" aria-label="Tốt (4)">
-                <span class="text-sm sm:text-base">Tốt (4)</span>
-                <span id="fc-interval-4" class="text-[11px] opacity-80 font-medium mt-0.5">Ôn sau 1d</span>
+              <button type="button" onclick="rateCard(4)" class="btn-rate-good" aria-label="Tốt (4)">
+                <span class="text-sm font-bold">Tốt (4)</span>
+                <span id="fc-interval-4" class="text-xs opacity-85 font-medium mt-0.5">Ôn sau 1d</span>
               </button>
-              <button onclick="rateCard(5)" class="btn-rate-easy py-3 sm:py-3.5 px-2.5 font-bold text-xs sm:text-sm rounded-2xl transition flex flex-col items-center cursor-pointer shadow-sm col-span-2 sm:col-span-1" aria-label="Dễ (5)">
-                <span class="text-sm sm:text-base">Dễ (5)</span>
-                <span id="fc-interval-5" class="text-[11px] opacity-80 font-medium mt-0.5">Ôn sau 1d</span>
+              <button type="button" onclick="rateCard(5)" class="btn-rate-easy col-span-2 sm:col-span-1" aria-label="Dễ (5)">
+                <span class="text-sm font-bold">Dễ (5)</span>
+                <span id="fc-interval-5" class="text-xs opacity-85 font-medium mt-0.5">Ôn sau 1d</span>
               </button>
             </div>
 
-            <!-- Navigation Buttons (UIverse #16: 3D Tactile Mechanical Push) -->
-            <div class="flex items-center space-x-4 mt-5">
-              <div class="uiv-tooltip-wrap">
-                <button onclick="prevCard()" class="uiv-pill-btn uiv-push-3d p-3.5 bg-white dark:bg-[#131929] border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 rounded-full shadow-md transition-all hover:scale-105 cursor-pointer" aria-label="Thẻ trước">
-                  <i data-lucide="chevron-left" class="w-5 h-5"></i>
-                </button>
-                <span class="uiv-tooltip" role="tooltip">Thẻ trước</span>
-              </div>
-              <div class="uiv-tooltip-wrap">
-                <button onclick="nextCard()" class="uiv-pill-btn uiv-push-3d p-3.5 bg-white dark:bg-[#131929] border border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 rounded-full shadow-md transition-all hover:scale-105 cursor-pointer" aria-label="Thẻ tiếp theo">
-                  <i data-lucide="chevron-right" class="w-5 h-5"></i>
-                </button>
-                <span class="uiv-tooltip" role="tooltip">Thẻ tiếp theo</span>
-              </div>
+            <!-- Prev / Next 44px Circular Buttons -->
+            <div class="flex items-center justify-center gap-3">
+              <button type="button" onclick="prevCard()" class="vertx-nav-circle" title="Thẻ trước (←)" aria-label="Thẻ trước">
+                <i data-lucide="chevron-left" class="w-5 h-5"></i>
+              </button>
+              <button type="button" onclick="nextCard()" class="vertx-nav-circle" title="Thẻ tiếp theo (→)" aria-label="Thẻ tiếp theo">
+                <i data-lucide="chevron-right" class="w-5 h-5"></i>
+              </button>
             </div>
           </div>
         </section>
 
         <!-- TAB 2: SPACED REPETITION (SM-2) DUE SESSION -->
-        <section id="pane-srs" class="tab-pane hidden flex-1 flex flex-col items-center justify-center">
-          <div class="uiv-glass-card w-full max-w-4xl 2xl:max-w-5xl bg-white dark:bg-[#0d0d0d] p-6 sm:p-10 lg:p-12 rounded-3xl border border-slate-200 dark:border-zinc-800/80 shadow-sm">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 dark:border-zinc-800 mb-6 gap-3">
-              <div class="flex items-center space-x-3">
-                <div class="p-2 bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 rounded-xl">
-                  <i data-lucide="brain" class="w-5 h-5"></i>
-                </div>
-                <div>
-                  <h2 class="text-lg sm:text-xl font-bold text-slate-800 dark:text-zinc-100">Phiên Ôn Tập Spaced Repetition</h2>
-                  <p class="text-xs text-slate-400 dark:text-zinc-500">Thuật toán SuperMemo-2 lặp lại ngắt quãng</p>
-                </div>
+        <section id="pane-srs" class="tab-pane hidden flex-1 flex flex-col items-center">
+          <div class="vertx-bento-card w-full max-w-4xl 2xl:max-w-5xl p-6 sm:p-8 lg:p-10 space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 class="vertx-h1">Phiên ôn tập ngắt quãng</h2>
+                <p class="vertx-sub mt-0.5">Lịch lặp lại tối ưu theo trí nhớ dài hạn</p>
               </div>
               <div class="flex items-center flex-wrap gap-2">
                 <select id="srs-mode-select" onchange="renderSrsCard()" class="sr-only">
-                  <option value="flashcard">🃏 Lật thẻ (Mặc định)</option>
-                  <option value="cloze">✏️ Điền từ (Cloze)</option>
-                  <option value="spelling">🎧 Nghe &amp; Gõ (Spelling)</option>
+                  <option value="flashcard">Lật thẻ</option>
+                  <option value="cloze">Điền từ</option>
+                  <option value="spelling">Nghe &amp; Gõ</option>
                 </select>
-                <!-- UIverse #17: Liquid Sliding-Pill Segmented Bar -->
                 <div class="uiv-liquid-tabs" id="uiv-srs-mode-tabs" data-active-index="0" role="tablist" aria-label="Chế độ ôn tập SRS">
-                  <button type="button" class="uiv-liquid-tab active" data-srs-mode="flashcard" data-idx="0" onclick="window.VocabUI && window.VocabUI.setSrsModeTab('flashcard')">🃏 Lật thẻ</button>
-                  <button type="button" class="uiv-liquid-tab" data-srs-mode="cloze" data-idx="1" onclick="window.VocabUI && window.VocabUI.setSrsModeTab('cloze')">✏️ Điền từ</button>
-                  <button type="button" class="uiv-liquid-tab" data-srs-mode="spelling" data-idx="2" onclick="window.VocabUI && window.VocabUI.setSrsModeTab('spelling')">🎧 Nghe &amp; Gõ</button>
-                  <div class="uiv-liquid-slider" aria-hidden="true"></div>
+                  <button type="button" role="tab" aria-selected="true" class="uiv-liquid-tab active" data-srs-mode="flashcard" data-idx="0" onclick="window.VocabUI && window.VocabUI.setSrsModeTab('flashcard')">Lật thẻ</button>
+                  <button type="button" role="tab" aria-selected="false" class="uiv-liquid-tab" data-srs-mode="cloze" data-idx="1" onclick="window.VocabUI && window.VocabUI.setSrsModeTab('cloze')">Điền từ</button>
+                  <button type="button" role="tab" aria-selected="false" class="uiv-liquid-tab" data-srs-mode="spelling" data-idx="2" onclick="window.VocabUI && window.VocabUI.setSrsModeTab('spelling')">Nghe &amp; Gõ</button>
                 </div>
-                <span id="srs-queue-counter" class="px-3 py-1 bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-xs font-bold rounded-full whitespace-nowrap">0 từ đến hạn</span>
+                <span id="srs-queue-counter" class="vertx-badge vertx-badge-coral">0 từ đến hạn</span>
               </div>
             </div>
 
-            <div id="srs-content" class="space-y-6">
+            <!-- 6px Coral Progress Bar -->
+            <div class="vertx-progress-track" aria-hidden="true">
+              <div id="srs-progress-bar" class="vertx-progress-fill"></div>
+            </div>
+
+            <div id="srs-content" class="space-y-6 pt-2">
               <!-- Word display -->
-              <div class="text-center py-6 sm:py-8">
-                <h3 id="srs-word" class="text-4xl sm:text-5xl lg:text-6xl font-black text-slate-900 dark:text-zinc-100 tracking-tight">...</h3>
-                <div class="mt-3 flex items-center justify-center flex-wrap gap-3">
-                  <span id="srs-ipa" class="text-base sm:text-lg lg:text-xl text-slate-400 dark:text-zinc-500 font-mono">/.../</span>
-                  <div class="uiv-tooltip-wrap">
-                    <button onclick="speakSrsWord()" class="uiv-pill-btn p-2 text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 rounded-full hover:bg-slate-100 dark:hover:bg-zinc-800 transition cursor-pointer" aria-label="Nghe phát âm">
-                      <i data-lucide="volume-2" class="w-5 h-5"></i>
-                    </button>
-                    <span class="uiv-tooltip" role="tooltip">Nghe phát âm</span>
-                  </div>
-                  <!-- UIverse #14: Audio Equalizer Wave Bars -->
-                  <div class="uiv-audio-wave" aria-hidden="true">
-                    <span class="uiv-wave-bar"></span>
-                    <span class="uiv-wave-bar"></span>
-                    <span class="uiv-wave-bar"></span>
-                    <span class="uiv-wave-bar"></span>
-                    <span class="uiv-wave-bar"></span>
-                  </div>
+              <div class="text-center py-4 sm:py-6">
+                <h3 id="srs-word" class="vertx-fc-word">...</h3>
+                <div class="mt-3 flex items-center justify-center flex-wrap gap-2.5">
+                  <span id="srs-ipa" class="vertx-sub text-base sm:text-lg font-medium">/.../</span>
+                  <button type="button" onclick="speakSrsWord()" class="vertx-nav-circle" title="Nghe phát âm" aria-label="Nghe phát âm">
+                    <i data-lucide="volume-2" class="w-4 h-4"></i>
+                  </button>
                 </div>
               </div>
 
-              <!-- Cloze/Spelling Input Zone (Hidden by default) -->
-              <div id="srs-typing-zone" class="hidden text-center mt-4 space-y-3">
-                <p id="srs-cloze-hint" class="text-sm sm:text-base italic text-slate-600 dark:text-zinc-400 hidden"></p>
-                <div id="srs-cloze-prompt" class="hidden max-w-xl mx-auto p-4 rounded-2xl bg-indigo-50/70 dark:bg-zinc-900/70 border border-indigo-100 dark:border-zinc-800 space-y-1.5 text-left">
-                  <p id="srs-cloze-sentence" class="text-sm sm:text-base italic text-slate-700 dark:text-zinc-200 leading-relaxed"></p>
-                  <p id="srs-cloze-meaning" class="text-xs sm:text-sm font-semibold text-indigo-700 dark:text-indigo-400"></p>
+              <!-- Cloze/Spelling Input Zone -->
+              <div id="srs-typing-zone" class="hidden text-center space-y-3">
+                <p id="srs-cloze-hint" class="vertx-sub font-medium hidden"></p>
+                <div id="srs-cloze-prompt" class="vertx-subcard hidden max-w-xl mx-auto p-4 space-y-1.5 text-left">
+                  <p id="srs-cloze-sentence" class="text-sm sm:text-base italic leading-relaxed" style="color: var(--ink);"></p>
+                  <p id="srs-cloze-meaning" class="text-xs sm:text-sm font-semibold" style="color: var(--ink-2);"></p>
                 </div>
-                <div class="flex flex-col sm:flex-row items-center justify-center gap-2.5 max-w-md sm:max-w-lg mx-auto">
-                  <!-- UIverse #22: Center-Expanding Focus Bar Input -->
-                  <div class="uiv-focus-bar-wrap flex-1 min-w-0 w-full">
-                    <input type="text" id="srs-typing-input" placeholder="Gõ từ vựng vào đây..." autocomplete="off" onkeydown="if(event.key==='Enter') checkSrsTyping()" class="w-full text-center px-5 py-3 border-2 border-indigo-200 dark:border-zinc-800 dark:bg-zinc-900 rounded-2xl font-bold text-indigo-700 dark:text-indigo-400 focus:outline-none focus:border-indigo-500 transition text-base">
-                    <span class="uiv-focus-highlight" aria-hidden="true"></span>
-                    <span class="uiv-focus-bar" aria-hidden="true"></span>
-                  </div>
-                  <button onclick="checkSrsTyping()" class="uiv-pill-btn uiv-push-3d uiv-push-3d--primary w-full sm:w-auto px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-2xl shadow-sm transition whitespace-nowrap cursor-pointer" aria-label="Kiểm tra">Kiểm tra</button>
+                <div class="flex flex-col sm:flex-row items-center justify-center gap-2.5 max-w-lg mx-auto">
+                  <input type="text" id="srs-typing-input" placeholder="Gõ từ vựng vào đây..." autocomplete="off" onkeydown="if(event.key==='Enter') checkSrsTyping()" class="vertx-input vertx-input--pill flex-1 w-full text-center font-semibold text-base">
+                  <button type="button" onclick="checkSrsTyping()" class="vertx-btn-primary w-full sm:w-auto" aria-label="Kiểm tra">Kiểm tra</button>
                 </div>
               </div>
 
-              <div id="srs-answer-box" class="hidden bg-slate-50 dark:bg-zinc-900/60 p-6 sm:p-8 rounded-2xl border border-slate-200/80 dark:border-zinc-800 space-y-4">
+              <div id="srs-answer-box" class="vertx-subcard hidden p-5 sm:p-6 space-y-4">
                 <div>
-                  <p class="text-xs font-semibold text-slate-400 dark:text-zinc-500 uppercase tracking-wider">Nghĩa tiếng Việt:</p>
-                  <p id="srs-meaning" class="text-2xl sm:text-3xl font-bold text-indigo-700 dark:text-indigo-400 mt-1">...</p>
+                  <p class="vertx-muted font-semibold">Nghĩa tiếng Việt</p>
+                  <p id="srs-meaning" class="text-2xl sm:text-3xl font-bold mt-1" style="color: var(--ink);">...</p>
                 </div>
                 <div>
-                  <p class="text-xs font-semibold text-slate-400 dark:text-zinc-500 uppercase tracking-wider">Câu ví dụ trong bài:</p>
-                  <p id="srs-example" class="text-sm sm:text-base italic text-slate-600 dark:text-zinc-300 mt-1 leading-relaxed">...</p>
+                  <p class="vertx-muted font-semibold">Câu ví dụ trong bài</p>
+                  <p id="srs-example" class="text-sm sm:text-base italic mt-1 leading-relaxed" style="color: var(--ink-2);">...</p>
                 </div>
               </div>
 
-              <div id="srs-telemetry" class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-zinc-400 py-1">
-                <span>Lặp lại: <strong id="srs-rep-count" class="text-indigo-600 dark:text-indigo-400">0</strong> lần</span>
-                <span>•</span>
-                <span>Khoảng cách: <strong id="srs-cur-interval" class="text-indigo-600 dark:text-indigo-400">1</strong> ngày</span>
-                <span>•</span>
-                <span>Hệ số EF: <strong id="srs-cur-ef" class="text-indigo-600 dark:text-indigo-400">2.5</strong></span>
-                <span id="srs-fsrs-metrics" class="hidden inline-flex items-center gap-x-2 text-slate-400 dark:text-zinc-500">
-                  <span>•</span>
-                  <span>Ổn định (S): <strong id="srs-fsrs-stability" class="text-indigo-600 dark:text-indigo-400">0.0</strong> ngày</span>
-                  <span>•</span>
-                  <span>Độ khó (D): <strong id="srs-fsrs-difficulty" class="text-indigo-600 dark:text-indigo-400">5.0</strong></span>
+              <!-- SM-2 & FSRS Bento Mini-Cards -->
+              <div id="srs-telemetry" class="vertx-telemetry-grid">
+                <span class="vertx-telemetry-card">Lặp lại <strong id="srs-rep-count">0</strong> lần</span>
+                <span class="vertx-telemetry-card">Khoảng cách <strong id="srs-cur-interval">1</strong> ngày</span>
+                <span class="vertx-telemetry-card">Hệ số EF <strong id="srs-cur-ef">2.5</strong></span>
+                <span id="srs-fsrs-metrics" class="hidden inline-flex flex-wrap items-center gap-2">
+                  <span class="vertx-telemetry-card">Ổn định S <strong id="srs-fsrs-stability">0.0</strong> ngày</span>
+                  <span class="vertx-telemetry-card">Độ khó D <strong id="srs-fsrs-difficulty">5.0</strong></span>
                 </span>
-                <span id="srs-leech-badge" class="hidden px-2 py-0.5 text-[11px] font-bold rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800" title="Từ hay quên nhiều lần (Leech)">⚠️ Hay quên (Leech)</span>
+                <span id="srs-leech-badge" class="vertx-badge vertx-badge-rose hidden" title="Từ hay quên nhiều lần">Hay quên (Leech)</span>
               </div>
 
-              <!-- UIverse #1: Primary CTA Button (Reveal SRS Answer) -->
-              <div id="srs-show-answer-btn-wrapper">
-                <button onclick="revealSrsAnswer()" class="uiv-cta-btn uiv-cta-btn--block" aria-label="Hiện đáp án (Space)">
-                  <span class="uiv-cta-label">Hiện đáp án (Space)</span>
-                  <span class="uiv-cta-icon" aria-hidden="true">
-                    <svg fill="currentColor" viewBox="0 0 24 24" class="w-4 h-4">
-                      <path clip-rule="evenodd" fill-rule="evenodd" d="M12 2.25c-5.385 0-9.75 4.365-9.75 9.75s4.365 9.75 9.75 9.75 9.75-4.365 9.75-9.75S17.385 2.25 12 2.25zm4.28 10.28a.75.75 0 000-1.06l-3-3a.75.75 0 10-1.06 1.06l1.72 1.72H8.25a.75.75 0 000 1.5h5.69l-1.72 1.72a.75.75 0 101.06 1.06l3-3z"></path>
-                    </svg>
-                  </span>
+              <div id="srs-show-answer-btn-wrapper" class="flex justify-center">
+                <button type="button" onclick="revealSrsAnswer()" class="vertx-btn-primary px-8" aria-label="Hiện đáp án (Space)">
+                  <span>Hiện đáp án (Space)</span>
                 </button>
               </div>
 
-              <div id="srs-rating-buttons" class="hidden grid grid-cols-2 sm:grid-cols-5 gap-2 sm:gap-3">
-                <button onclick="submitSrsReview(1)" class="btn-rate-forgot py-3 sm:py-3.5 px-2.5 font-bold text-xs sm:text-sm rounded-2xl transition flex flex-col items-center cursor-pointer shadow-sm" aria-label="Quên (1)">
-                  <span class="text-sm sm:text-base">Quên (1)</span>
-                  <span id="srs-interval-1" class="text-[11px] opacity-80 font-medium mt-0.5">Hôm nay</span>
+              <div id="srs-rating-buttons" class="hidden grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                <button type="button" onclick="submitSrsReview(1)" class="btn-rate-forgot" aria-label="Quên (1)">
+                  <span class="text-sm font-bold">Quên (1)</span>
+                  <span id="srs-interval-1" class="text-xs opacity-85 font-medium mt-0.5">Hôm nay</span>
                 </button>
-                <button onclick="submitSrsReview(2)" class="btn-rate-vhard py-3 sm:py-3.5 px-2.5 font-bold text-xs sm:text-sm rounded-2xl transition flex flex-col items-center cursor-pointer shadow-sm" aria-label="Rất khó (2)">
-                  <span class="text-sm sm:text-base">Rất khó (2)</span>
-                  <span id="srs-interval-2" class="text-[11px] opacity-80 font-medium mt-0.5">+1 ngày</span>
+                <button type="button" onclick="submitSrsReview(2)" class="btn-rate-vhard" aria-label="Rất khó (2)">
+                  <span class="text-sm font-bold">Rất khó (2)</span>
+                  <span id="srs-interval-2" class="text-xs opacity-85 font-medium mt-0.5">+1 ngày</span>
                 </button>
-                <button onclick="submitSrsReview(3)" class="btn-rate-hard py-3 sm:py-3.5 px-2.5 font-bold text-xs sm:text-sm rounded-2xl transition flex flex-col items-center cursor-pointer shadow-sm" aria-label="Khó (3)">
-                  <span class="text-sm sm:text-base">Khó (3)</span>
-                  <span id="srs-interval-3" class="text-[11px] opacity-80 font-medium mt-0.5">+1 ngày</span>
+                <button type="button" onclick="submitSrsReview(3)" class="btn-rate-hard" aria-label="Khó (3)">
+                  <span class="text-sm font-bold">Khó (3)</span>
+                  <span id="srs-interval-3" class="text-xs opacity-85 font-medium mt-0.5">+1 ngày</span>
                 </button>
-                <button onclick="submitSrsReview(4)" class="btn-rate-good py-3 sm:py-3.5 px-2.5 font-bold text-xs sm:text-sm rounded-2xl transition flex flex-col items-center cursor-pointer shadow-sm" aria-label="Tốt (4)">
-                  <span class="text-sm sm:text-base">Tốt (4)</span>
-                  <span id="srs-interval-4" class="text-[11px] opacity-80 font-medium mt-0.5">+3 ngày</span>
+                <button type="button" onclick="submitSrsReview(4)" class="btn-rate-good" aria-label="Tốt (4)">
+                  <span class="text-sm font-bold">Tốt (4)</span>
+                  <span id="srs-interval-4" class="text-xs opacity-85 font-medium mt-0.5">+3 ngày</span>
                 </button>
-                <button onclick="submitSrsReview(5)" class="btn-rate-easy py-3 sm:py-3.5 px-2.5 font-bold text-xs sm:text-sm rounded-2xl transition flex flex-col items-center cursor-pointer shadow-sm col-span-2 sm:col-span-1" aria-label="Dễ (5)">
-                  <span class="text-sm sm:text-base">Dễ (5)</span>
-                  <span id="srs-interval-5" class="text-[11px] opacity-80 font-medium mt-0.5">+6 ngày</span>
+                <button type="button" onclick="submitSrsReview(5)" class="btn-rate-easy col-span-2 sm:col-span-1" aria-label="Dễ (5)">
+                  <span class="text-sm font-bold">Dễ (5)</span>
+                  <span id="srs-interval-5" class="text-xs opacity-85 font-medium mt-0.5">+6 ngày</span>
                 </button>
               </div>
             </div>
 
-            <div id="srs-fsrs-feedback" class="hidden text-center text-xs text-slate-500 dark:text-zinc-400 bg-slate-50 dark:bg-zinc-900/60 border border-slate-200/80 dark:border-zinc-800 rounded-xl px-3 py-1.5 mt-4"></div>
+            <div id="srs-fsrs-feedback" class="vertx-subcard hidden text-center text-xs px-3 py-2" style="color: var(--ink-2);"></div>
 
-            <div id="srs-empty-state" class="hidden text-center py-12 space-y-5">
-              <!-- UIverse #13: 3D Rotating Wireframe Cube -->
-              <div class="uiv-cube-scene" aria-hidden="true">
-                <div class="uiv-cube-3d">
-                  <div></div><div></div><div></div><div></div><div></div><div></div>
-                </div>
-              </div>
-              <div id="srs-empty-icon-box" class="w-16 h-16 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 rounded-full flex items-center justify-center mx-auto">
-                <i data-lucide="check-check" class="w-8 h-8"></i>
+            <div id="srs-empty-state" class="vertx-empty hidden">
+              <div id="srs-empty-icon-box" class="vertx-empty-icon">
+                <i data-lucide="check-check" class="w-7 h-7"></i>
               </div>
               <div>
-                <h3 id="srs-empty-title" class="text-xl font-bold text-slate-800 dark:text-zinc-100">Hoàn thành phiên ôn tập!</h3>
-                <p id="srs-empty-desc" class="text-sm text-slate-500 dark:text-zinc-400 mt-1">Bạn đã hoàn thành tất cả từ vựng cần ôn trong ngày hôm nay. Tuyệt vời!</p>
+                <h3 id="srs-empty-title" class="vertx-h2">Hoàn thành phiên ôn tập hôm nay</h3>
+                <p id="srs-empty-desc" class="vertx-sub mt-1 max-w-md mx-auto">Bạn đã ôn tập xong tất cả từ vựng đến hạn trong ngày.</p>
               </div>
-              <!-- UIverse #2: Secondary Micro-interaction Learn Button -->
-              <div class="flex justify-center">
-                <button id="srs-empty-btn" onclick="switchTab('flashcards')" class="uiv-learn-btn" aria-label="Tiếp tục học với Flashcards">
-                  <span class="uiv-btn-text">Tiếp tục học với Flashcards</span>
-                  <span class="uiv-circle" aria-hidden="true"><svg class="uiv-chevrons-svg" viewBox="0 0 66 43" xmlns="http://www.w3.org/2000/svg"><g stroke="none" stroke-width="1" fill="none" fill-rule="evenodd"><path class="uiv-chev-one" d="M40.1543933,3.89485454 L43.9763149,0.139296592 C44.1708311,-0.0518420739 44.4826329,-0.0518571125 44.6771675,0.139262789 L65.6916134,20.7848311 C66.0855801,21.1718824 66.0911863,21.8050225 65.704135,22.1989893 L44.677098,42.8607841 C44.4825957,43.0519059 44.1708242,43.0519358 43.9762853,42.8608513 L40.1545186,39.1069479 C39.9575152,38.9134427 39.9546793,38.5968729 40.1481845,38.3998695 L56.9937789,21.8567812 C57.1908028,21.6632968 57.193672,21.3467273 57.0001876,21.1497035 L40.1545208,4.60825197 C39.9574869,4.41477773 39.9546013,4.09820839 40.1480756,3.90117456 Z" fill="currentColor"></path><path class="uiv-chev-two" d="M20.1543933,3.89485454 L23.9763149,0.139296592 C24.1708311,-0.0518420739 24.4826329,-0.0518571125 24.6771675,0.139262789 L45.6916134,20.7848311 C46.0855801,21.1718824 46.0911863,21.8050225 45.704135,22.1989893 L24.677098,42.8607841 C24.4825957,43.0519059 24.1708242,43.0519358 23.9762853,42.8608513 L20.1545186,39.1069479 C19.9575152,38.9134427 19.9546793,38.5968729 20.1481845,38.3998695 L36.9937789,21.8567812 C37.1908028,21.6632968 37.193672,21.3467273 37.0001876,21.1497035 L20.1545208,4.60825197 C19.9574869,4.41477773 19.9546013,4.09820839 20.1480756,3.90117456 Z" fill="currentColor"></path><path class="uiv-chev-three" d="M0.154393339,3.89485454 L3.97631488,0.139296592 C4.17083111,-0.0518420739 4.48263286,-0.0518571125 4.67716753,0.139262789 L25.6916134,20.7848311 C26.0855801,21.1718824 26.0911863,21.8050225 25.704135,22.1989893 L4.67709797,42.8607841 C4.48259567,43.0519059 4.17082418,43.0519358 3.97628526,42.8608513 L0.154518591,39.1069479 C-0.0424848215,38.9134427 -0.0453206733,38.5968729 0.148184538,38.3998695 L16.9937789,21.8567812 C17.1908028,21.6632968 17.193672,21.3467273 17.0001876,21.1497035 L0.15452076,4.60825197 C-0.0425130651,4.41477773 -0.0453986756,4.09820839 0.148075568,3.90117456 Z" fill="currentColor"></path></g></svg></span>
-                </button>
-              </div>
+              <button type="button" id="srs-empty-btn" onclick="switchTab('flashcards')" class="vertx-btn-primary mt-1" aria-label="Tiếp tục học với Flashcards">
+                <span class="uiv-btn-text">Tiếp tục học với Flashcards</span>
+              </button>
             </div>
           </div>
         </section>
 
-        <!-- TAB 3: MULTIPLE CHOICE QUIZ -->
-        <section id="pane-quiz" class="tab-pane hidden flex-1 flex flex-col items-center justify-center">
-          <div class="uiv-glass-card w-full max-w-4xl 2xl:max-w-5xl bg-white dark:bg-[#0d0d0d] p-6 sm:p-10 lg:p-12 rounded-3xl border border-slate-200 dark:border-zinc-800/80 shadow-sm">
-            <div class="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-zinc-800 mb-6">
-              <div class="flex items-center space-x-3">
-                <div class="p-2 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 rounded-xl">
-                  <i data-lucide="help-circle" class="w-5 h-5"></i>
-                </div>
-                <div>
-                  <h2 class="text-lg sm:text-xl font-bold text-slate-800 dark:text-zinc-100">Trắc Nghiệm Từ Vựng</h2>
-                  <p class="text-xs text-slate-400 dark:text-zinc-500">Chọn câu trả lời đúng theo ngữ cảnh</p>
-                </div>
+        <!-- TAB 3: MULTIPLE CHOICE QUIZ & TRAP QUIZ -->
+        <section id="pane-quiz" class="tab-pane hidden flex-1 flex flex-col items-center">
+          <div class="vertx-bento-card w-full max-w-4xl 2xl:max-w-5xl p-6 sm:p-8 lg:p-10 space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b" style="border-color: var(--line-soft);">
+              <div>
+                <h2 class="vertx-h1">Trắc nghiệm từ vựng</h2>
+                <p class="vertx-sub mt-0.5">Chọn đáp án đúng theo ngữ cảnh hoặc luyện bẫy đồng/trái nghĩa</p>
               </div>
-              <div class="text-right">
-                <span id="quiz-score" class="text-sm sm:text-base font-bold text-indigo-600 dark:text-indigo-400">Điểm: 0</span>
-                <div class="mt-0.5">
-                  <span class="uiv-burst-wrap">
-                    <div id="quiz-streak" class="text-xs sm:text-sm text-amber-500 font-medium">Chuỗi: 0 🔥</div>
-                    <svg class="uiv-celebrate-svg" viewBox="0 0 100 100" aria-hidden="true"><polygon points="10,10 20,20"></polygon><polygon points="10,50 20,50"></polygon><polygon points="20,80 30,70"></polygon><polygon points="90,10 80,20"></polygon><polygon points="90,50 80,50"></polygon><polygon points="80,80 70,70"></polygon></svg>
-                  </span>
-                </div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span id="quiz-score" class="vertx-badge vertx-badge-neutral">Điểm: 0</span>
+                <span id="quiz-streak" class="vertx-badge vertx-badge-amber">Chuỗi: 0</span>
               </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2 mb-5">
-              <div id="quiz-mode-toggle" class="inline-flex flex-wrap rounded-xl bg-slate-100 dark:bg-zinc-900 p-1 border border-slate-200 dark:border-zinc-800 text-xs font-bold gap-0.5" role="group" aria-label="Chế độ trắc nghiệm">
-                <button type="button" id="quiz-mode-normal" onclick="setQuizMode('normal')" class="px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-800 text-indigo-600 dark:text-indigo-400 shadow-sm transition cursor-pointer">Thường</button>
-                <button type="button" id="quiz-mode-closest" onclick="setQuizMode('closest')" class="px-3 py-1.5 rounded-lg text-slate-500 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 transition cursor-pointer">CLOSEST</button>
-                <button type="button" id="quiz-mode-opposite" onclick="setQuizMode('opposite')" class="px-3 py-1.5 rounded-lg text-slate-500 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 transition cursor-pointer">OPPOSITE</button>
-                <button type="button" id="quiz-mode-mixed" onclick="setQuizMode('mixed')" class="px-3 py-1.5 rounded-lg text-slate-500 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 transition cursor-pointer">Trộn</button>
+            <div class="flex flex-wrap items-center gap-2">
+              <div id="quiz-mode-toggle" class="vertx-segmented" role="tablist" aria-label="Chế độ trắc nghiệm">
+                <button type="button" id="quiz-mode-normal" role="tab" aria-selected="true" onclick="setQuizMode('normal')" class="vertx-seg-tab active">Thường</button>
+                <button type="button" id="quiz-mode-closest" role="tab" aria-selected="false" onclick="setQuizMode('closest')" class="vertx-seg-tab">CLOSEST</button>
+                <button type="button" id="quiz-mode-opposite" role="tab" aria-selected="false" onclick="setQuizMode('opposite')" class="vertx-seg-tab">OPPOSITE</button>
+                <button type="button" id="quiz-mode-mixed" role="tab" aria-selected="false" onclick="setQuizMode('mixed')" class="vertx-seg-tab">Trộn</button>
               </div>
-              <span id="trap-quiz-progress" class="hidden ml-auto text-xs font-semibold text-slate-500 dark:text-zinc-400"></span>
+              <span id="trap-quiz-progress" class="vertx-badge vertx-badge-neutral hidden ml-auto"></span>
             </div>
 
             <div id="trap-quiz-box" class="hidden space-y-5">
               <div id="trap-quiz-card" class="space-y-5">
-                <div class="bg-indigo-50/70 dark:bg-zinc-900/70 p-5 sm:p-7 rounded-2xl border border-indigo-100 dark:border-zinc-800 space-y-3">
+                <div class="vertx-subcard p-5 sm:p-6 space-y-3">
                   <div class="flex items-center justify-between gap-2 flex-wrap">
-                    <p id="trap-quiz-instruction" class="text-xs sm:text-sm font-semibold text-indigo-700 dark:text-indigo-300"></p>
-                    <span id="trap-quiz-real-badge" class="hidden px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300/70 dark:border-amber-700/60"></span>
+                    <p id="trap-quiz-instruction" class="vertx-badge vertx-badge-amber text-left whitespace-normal"></p>
+                    <span id="trap-quiz-real-badge" class="vertx-badge vertx-badge-coral hidden"></span>
                   </div>
-                  <div id="trap-quiz-stem" class="text-base sm:text-lg lg:text-xl text-slate-800 dark:text-zinc-100 leading-relaxed"></div>
+                  <div id="trap-quiz-stem" class="text-base sm:text-lg lg:text-xl leading-relaxed" style="color: var(--ink);"></div>
                 </div>
 
-                <div id="trap-quiz-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4"></div>
+                <div id="trap-quiz-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
 
                 <div id="trap-quiz-feedback" class="hidden p-4 rounded-2xl text-sm space-y-3"></div>
 
                 <div class="flex justify-center">
-                  <button id="trap-quiz-next-btn" type="button" onclick="nextTrapQuizQuestion()" class="hidden px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-2xl shadow-sm transition cursor-pointer">
+                  <button id="trap-quiz-next-btn" type="button" onclick="nextTrapQuizQuestion()" class="vertx-btn-primary hidden">
                     Câu tiếp theo
                   </button>
                 </div>
               </div>
 
-              <div id="trap-quiz-summary" class="hidden p-6 sm:p-8 rounded-2xl border border-indigo-200 dark:border-indigo-900/60 bg-indigo-50/60 dark:bg-zinc-900/80 space-y-4"></div>
+              <div id="trap-quiz-summary" class="vertx-subcard hidden p-6 sm:p-8 space-y-4"></div>
             </div>
 
-            <div id="quiz-question-box" class="space-y-6">
-              <div class="bg-indigo-50/60 dark:bg-zinc-900/60 p-6 sm:p-8 rounded-2xl border border-indigo-100 dark:border-zinc-800">
-                <p class="text-xs font-semibold uppercase text-indigo-500 dark:text-indigo-400 tracking-wider">Từ vựng cần xác định:</p>
-                <div class="flex items-center justify-between mt-2">
-                  <h3 id="quiz-target-word" class="text-3xl sm:text-4xl lg:text-5xl font-black text-indigo-950 dark:text-indigo-200 tracking-tight">Kho từ đang trống</h3>
-                  <div class="uiv-tooltip-wrap">
-                    <button onclick="speakQuizWord()" class="uiv-pill-btn p-2.5 bg-white dark:bg-zinc-800 text-indigo-600 dark:text-indigo-400 rounded-full shadow-sm hover:bg-indigo-50 dark:hover:bg-zinc-700 transition cursor-pointer" aria-label="Nghe phát âm từ trắc nghiệm">
-                      <i data-lucide="volume-2" class="w-5 h-5"></i>
-                    </button>
-                    <span class="uiv-tooltip uiv-tooltip--end" role="tooltip">Nghe phát âm</span>
-                  </div>
+            <div id="quiz-question-box" class="space-y-5">
+              <div class="vertx-subcard p-5 sm:p-7">
+                <p class="vertx-muted font-semibold">Từ vựng cần xác định</p>
+                <div class="flex items-center justify-between gap-3 mt-1.5">
+                  <h3 id="quiz-target-word" class="text-3xl sm:text-4xl font-bold tracking-tight" style="color: var(--ink);">Kho từ đang trống</h3>
+                  <button type="button" onclick="speakQuizWord()" class="vertx-nav-circle" title="Nghe phát âm" aria-label="Nghe phát âm từ trắc nghiệm">
+                    <i data-lucide="volume-2" class="w-4 h-4"></i>
+                  </button>
                 </div>
-                <p id="quiz-context-sentence" class="mt-3 text-sm sm:text-base lg:text-lg italic text-slate-600 dark:text-zinc-300 leading-relaxed">Kho từ cần ít nhất 4 từ vựng để tạo bài trắc nghiệm 4 đáp án.</p>
+                <p id="quiz-context-sentence" class="mt-3 text-sm sm:text-base italic leading-relaxed" style="color: var(--ink-2);">Kho từ cần ít nhất 4 từ vựng để tạo bài trắc nghiệm 4 đáp án.</p>
               </div>
 
-              <div id="quiz-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+              <div id="quiz-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <!-- 4 Option buttons rendered by JS -->
               </div>
 
-              <div id="quiz-feedback" class="hidden p-4 rounded-xl text-sm font-medium"></div>
+              <div id="quiz-feedback" class="hidden p-4 rounded-2xl text-sm font-medium"></div>
 
-              <!-- UIverse #2: Secondary Micro-interaction Learn Button (Next Quiz Question) -->
               <div class="flex justify-center">
-                <button id="quiz-next-btn" onclick="nextQuizQuestion()" class="uiv-learn-btn hidden" aria-label="Câu tiếp theo">
-                  <span class="uiv-btn-text">Câu tiếp theo</span>
-                  <span class="uiv-circle" aria-hidden="true"><svg class="uiv-chevrons-svg" viewBox="0 0 66 43" xmlns="http://www.w3.org/2000/svg"><g stroke="none" stroke-width="1" fill="none" fill-rule="evenodd"><path class="uiv-chev-one" d="M40.1543933,3.89485454 L43.9763149,0.139296592 C44.1708311,-0.0518420739 44.4826329,-0.0518571125 44.6771675,0.139262789 L65.6916134,20.7848311 C66.0855801,21.1718824 66.0911863,21.8050225 65.704135,22.1989893 L44.677098,42.8607841 C44.4825957,43.0519059 44.1708242,43.0519358 43.9762853,42.8608513 L40.1545186,39.1069479 C39.9575152,38.9134427 39.9546793,38.5968729 40.1481845,38.3998695 L56.9937789,21.8567812 C57.1908028,21.6632968 57.193672,21.3467273 57.0001876,21.1497035 L40.1545208,4.60825197 C39.9574869,4.41477773 39.9546013,4.09820839 40.1480756,3.90117456 Z" fill="currentColor"></path><path class="uiv-chev-two" d="M20.1543933,3.89485454 L23.9763149,0.139296592 C24.1708311,-0.0518420739 24.4826329,-0.0518571125 24.6771675,0.139262789 L45.6916134,20.7848311 C46.0855801,21.1718824 46.0911863,21.8050225 45.704135,22.1989893 L24.677098,42.8607841 C24.4825957,43.0519059 24.1708242,43.0519358 23.9762853,42.8608513 L20.1545186,39.1069479 C19.9575152,38.9134427 19.9546793,38.5968729 20.1481845,38.3998695 L36.9937789,21.8567812 C37.1908028,21.6632968 37.193672,21.3467273 37.0001876,21.1497035 L20.1545208,4.60825197 C19.9574869,4.41477773 19.9546013,4.09820839 20.1480756,3.90117456 Z" fill="currentColor"></path><path class="uiv-chev-three" d="M0.154393339,3.89485454 L3.97631488,0.139296592 C4.17083111,-0.0518420739 4.48263286,-0.0518571125 4.67716753,0.139262789 L25.6916134,20.7848311 C26.0855801,21.1718824 26.0911863,21.8050225 25.704135,22.1989893 L4.67709797,42.8607841 C4.48259567,43.0519059 4.17082418,43.0519358 3.97628526,42.8608513 L0.154518591,39.1069479 C-0.0424848215,38.9134427 -0.0453206733,38.5968729 0.148184538,38.3998695 L16.9937789,21.8567812 C17.1908028,21.6632968 17.193672,21.3467273 17.0001876,21.1497035 L0.15452076,4.60825197 C-0.0425130651,4.41477773 -0.0453986756,4.09820839 0.148075568,3.90117456 Z" fill="currentColor"></path></g></svg></span>
+                <button type="button" id="quiz-next-btn" onclick="nextQuizQuestion()" class="vertx-btn-primary hidden" aria-label="Câu tiếp theo">
+                  <span>Câu tiếp theo</span>
                 </button>
               </div>
             </div>
@@ -731,69 +662,57 @@
         </section>
 
         <!-- TAB 4: FILL IN THE BLANKS -->
-        <section id="pane-fill" class="tab-pane hidden flex-1 flex flex-col items-center justify-center">
-          <div class="uiv-glass-card w-full max-w-4xl 2xl:max-w-5xl bg-white dark:bg-[#0d0d0d] p-6 sm:p-10 lg:p-12 rounded-3xl border border-slate-200 dark:border-zinc-800/80 shadow-sm">
-            <div class="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-zinc-800 mb-6">
-              <div class="flex items-center space-x-3">
-                <div class="p-2 bg-violet-50 dark:bg-violet-950/40 text-violet-600 dark:text-violet-400 rounded-xl">
-                  <i data-lucide="edit-3" class="w-5 h-5"></i>
-                </div>
-                <div>
-                  <h2 class="text-lg sm:text-xl font-bold text-slate-800 dark:text-zinc-100">Điền Từ Vào Chỗ Trống</h2>
-                  <p class="text-xs text-slate-400 dark:text-zinc-500">Gõ đúng từ vựng trong câu gốc của tài liệu</p>
-                </div>
+        <section id="pane-fill" class="tab-pane hidden flex-1 flex flex-col items-center">
+          <div class="vertx-bento-card w-full max-w-4xl 2xl:max-w-5xl p-6 sm:p-8 lg:p-10 space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b" style="border-color: var(--line-soft);">
+              <div>
+                <h2 class="vertx-h1">Điền từ vào chỗ trống</h2>
+                <p class="vertx-sub mt-0.5">Gõ đúng từ hoặc cụm từ còn thiếu theo ngữ cảnh</p>
               </div>
-              <div class="flex items-center gap-3 flex-wrap">
-                <div id="fill-mode-toggle" class="inline-flex rounded-xl bg-slate-100 dark:bg-zinc-900 p-1 border border-slate-200 dark:border-zinc-800 text-xs font-bold" role="group" aria-label="Chế độ điền từ">
-                  <button type="button" id="fill-mode-normal" onclick="setFillMode('normal')" class="px-3 py-1 rounded-lg bg-white dark:bg-zinc-800 text-indigo-600 dark:text-indigo-400 shadow-sm transition cursor-pointer">Câu thường</button>
-                  <button type="button" id="fill-mode-phrase9" onclick="setFillMode('phrase9')" class="px-3 py-1 rounded-lg text-slate-500 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200 transition cursor-pointer">Cụm từ 9+</button>
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <div id="fill-mode-toggle" class="vertx-segmented" role="tablist" aria-label="Chế độ điền từ">
+                  <button type="button" id="fill-mode-normal" role="tab" aria-selected="true" onclick="setFillMode('normal')" class="vertx-seg-tab active">Câu thường</button>
+                  <button type="button" id="fill-mode-phrase9" role="tab" aria-selected="false" onclick="setFillMode('phrase9')" class="vertx-seg-tab">Cụm từ 9+</button>
                 </div>
-                <span id="fill-counter" class="text-xs sm:text-sm font-semibold text-slate-400 dark:text-zinc-500">Câu 1/1</span>
+                <span id="fill-counter" class="vertx-badge vertx-badge-neutral">Câu 1/1</span>
               </div>
             </div>
 
-            <div class="space-y-6">
-              <div class="bg-slate-50 dark:bg-zinc-900/60 p-5 sm:p-6 rounded-2xl border border-slate-200/80 dark:border-zinc-800">
-                <p class="text-xs font-semibold text-slate-400 dark:text-zinc-500 uppercase tracking-wider mb-2">Gợi ý nghĩa tiếng Việt:</p>
-                <p id="fill-meaning" class="text-xl sm:text-2xl font-bold text-indigo-600 dark:text-indigo-400">Kho từ đang trống</p>
+            <div class="space-y-5">
+              <div class="vertx-subcard p-5">
+                <p class="vertx-muted font-semibold mb-1.5">Gợi ý nghĩa tiếng Việt</p>
+                <p id="fill-meaning" class="text-xl sm:text-2xl font-bold" style="color: var(--ink);">Kho từ đang trống</p>
               </div>
 
               <div>
-                <p class="text-xs font-semibold text-slate-400 dark:text-zinc-500 uppercase tracking-wider mb-2">Câu văn trích từ tài liệu:</p>
-                <p id="fill-sentence" class="text-lg sm:text-xl lg:text-2xl leading-relaxed text-slate-700 dark:text-zinc-200 italic font-medium">
+                <p class="vertx-muted font-semibold mb-2">Câu văn ngữ cảnh</p>
+                <p id="fill-sentence" class="text-[20px] leading-[1.7] font-medium" style="color: var(--ink);">
                   Vui lòng tải lên tài liệu hoặc thêm từ vựng để bắt đầu luyện tập điền từ.
                 </p>
               </div>
 
               <div class="space-y-3">
                 <div class="flex flex-col sm:flex-row gap-2.5">
-                  <!-- UIverse #22: Center-Expanding Focus Bar Input -->
-                  <div class="uiv-focus-bar-wrap flex-1 min-w-0">
-                    <input type="text" id="fill-input" placeholder="Gõ từ vựng tiếng Anh tại đây..." class="w-full px-5 py-3.5 border-2 border-slate-200 dark:border-zinc-800 dark:bg-zinc-900 dark:text-white rounded-2xl focus:outline-none focus:border-indigo-600 text-base sm:text-lg font-semibold" onkeydown="if(event.key==='Enter') checkFillAnswer()">
-                    <span class="uiv-focus-highlight" aria-hidden="true"></span>
-                    <span class="uiv-focus-bar" aria-hidden="true"></span>
-                  </div>
-                  <button onclick="checkFillAnswer()" class="uiv-pill-btn uiv-push-3d uiv-push-3d--primary w-full sm:w-auto px-6 py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-2xl transition cursor-pointer shadow-sm whitespace-nowrap" aria-label="Kiểm tra">
+                  <input type="text" id="fill-input" placeholder="Gõ từ vựng tiếng Anh tại đây..." class="vertx-input vertx-input--pill flex-1 text-base font-semibold" onkeydown="if(event.key==='Enter') checkFillAnswer()">
+                  <button type="button" onclick="checkFillAnswer()" class="vertx-btn-primary w-full sm:w-auto px-7" aria-label="Kiểm tra">
                     Kiểm tra
                   </button>
                 </div>
 
-                <div class="flex items-center justify-between text-xs sm:text-sm">
-                  <button onclick="showFillHint()" class="uiv-push-3d px-3 py-1.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-800/50 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100/80 dark:hover:bg-indigo-900/50 flex items-center space-x-1.5 cursor-pointer font-semibold" aria-label="Gợi ý chữ cái đầu">
-                    <i data-lucide="lightbulb" class="w-4 h-4"></i>
+                <div class="flex items-center justify-between gap-2 flex-wrap text-xs sm:text-sm">
+                  <button type="button" onclick="showFillHint()" class="vertx-chip" aria-label="Gợi ý chữ cái đầu">
+                    <i data-lucide="lightbulb" class="w-3.5 h-3.5"></i>
                     <span>Gợi ý chữ cái đầu</span>
                   </button>
-                  <span id="fill-hint-text" class="text-slate-500 dark:text-zinc-400 font-mono"></span>
+                  <span id="fill-hint-text" class="vertx-sub font-medium"></span>
                 </div>
               </div>
 
-              <div id="fill-result-box" class="hidden p-4 rounded-xl text-sm font-semibold"></div>
+              <div id="fill-result-box" class="hidden p-4 rounded-2xl text-sm font-semibold"></div>
 
-              <!-- UIverse #2: Secondary Micro-interaction Learn Button (Next Fill Question) -->
               <div class="flex justify-center">
-                <button id="fill-next-btn" onclick="nextFillQuestion()" class="uiv-learn-btn hidden" aria-label="Sang câu tiếp theo">
-                  <span class="uiv-btn-text">Sang câu tiếp theo</span>
-                  <span class="uiv-circle" aria-hidden="true"><svg class="uiv-chevrons-svg" viewBox="0 0 66 43" xmlns="http://www.w3.org/2000/svg"><g stroke="none" stroke-width="1" fill="none" fill-rule="evenodd"><path class="uiv-chev-one" d="M40.1543933,3.89485454 L43.9763149,0.139296592 C44.1708311,-0.0518420739 44.4826329,-0.0518571125 44.6771675,0.139262789 L65.6916134,20.7848311 C66.0855801,21.1718824 66.0911863,21.8050225 65.704135,22.1989893 L44.677098,42.8607841 C44.4825957,43.0519059 44.1708242,43.0519358 43.9762853,42.8608513 L40.1545186,39.1069479 C39.9575152,38.9134427 39.9546793,38.5968729 40.1481845,38.3998695 L56.9937789,21.8567812 C57.1908028,21.6632968 57.193672,21.3467273 57.0001876,21.1497035 L40.1545208,4.60825197 C39.9574869,4.41477773 39.9546013,4.09820839 40.1480756,3.90117456 Z" fill="currentColor"></path><path class="uiv-chev-two" d="M20.1543933,3.89485454 L23.9763149,0.139296592 C24.1708311,-0.0518420739 24.4826329,-0.0518571125 24.6771675,0.139262789 L45.6916134,20.7848311 C46.0855801,21.1718824 46.0911863,21.8050225 45.704135,22.1989893 L24.677098,42.8607841 C24.4825957,43.0519059 24.1708242,43.0519358 23.9762853,42.8608513 L20.1545186,39.1069479 C19.9575152,38.9134427 19.9546793,38.5968729 20.1481845,38.3998695 L36.9937789,21.8567812 C37.1908028,21.6632968 37.193672,21.3467273 37.0001876,21.1497035 L20.1545208,4.60825197 C19.9574869,4.41477773 19.9546013,4.09820839 20.1480756,3.90117456 Z" fill="currentColor"></path><path class="uiv-chev-three" d="M0.154393339,3.89485454 L3.97631488,0.139296592 C4.17083111,-0.0518420739 4.48263286,-0.0518571125 4.67716753,0.139262789 L25.6916134,20.7848311 C26.0855801,21.1718824 26.0911863,21.8050225 25.704135,22.1989893 L4.67709797,42.8607841 C4.48259567,43.0519059 4.17082418,43.0519358 3.97628526,42.8608513 L0.154518591,39.1069479 C-0.0424848215,38.9134427 -0.0453206733,38.5968729 0.148184538,38.3998695 L16.9937789,21.8567812 C17.1908028,21.6632968 17.193672,21.3467273 17.0001876,21.1497035 L0.15452076,4.60825197 C-0.0425130651,4.41477773 -0.0453986756,4.09820839 0.148075568,3.90117456 Z" fill="currentColor"></path></g></svg></span>
+                <button type="button" id="fill-next-btn" onclick="nextFillQuestion()" class="vertx-btn-primary hidden" aria-label="Sang câu tiếp theo">
+                  <span>Sang câu tiếp theo</span>
                 </button>
               </div>
             </div>
@@ -802,56 +721,42 @@
 
         <!-- TAB 5: WORD MATCHING GAME -->
         <section id="pane-match" class="tab-pane hidden flex-1 flex flex-col items-center">
-          <div class="uiv-glass-card w-full max-w-4xl 2xl:max-w-5xl bg-white dark:bg-[#0d0d0d] p-6 sm:p-10 lg:p-12 rounded-3xl border border-slate-200 dark:border-zinc-800/80 shadow-sm">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 dark:border-zinc-800 mb-6 gap-3">
-              <div class="flex items-center space-x-3">
-                <div class="p-2 bg-pink-50 dark:bg-pink-950/40 text-pink-600 dark:text-pink-400 rounded-xl">
-                  <i data-lucide="sparkles" class="w-5 h-5"></i>
-                </div>
-                <div>
-                  <h2 class="text-lg sm:text-xl font-bold text-slate-800 dark:text-zinc-100">Trò Chơi Ghép Từ Vựng</h2>
-                  <p class="text-xs text-slate-400 dark:text-zinc-500">Nối cặp từ Tiếng Anh và Nghĩa Tiếng Việt tương ứng</p>
-                </div>
+          <div class="vertx-bento-card w-full max-w-4xl 2xl:max-w-5xl p-6 sm:p-8 lg:p-10 space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b" style="border-color: var(--line-soft);">
+              <div>
+                <h2 class="vertx-h1">Ghép thẻ từ vựng</h2>
+                <p class="vertx-sub mt-0.5">Nối nhanh cặp từ tiếng Anh và nghĩa tiếng Việt tương ứng</p>
               </div>
-              <div class="flex items-center space-x-4">
-                <div class="text-right">
-                  <span class="text-xs text-slate-400 dark:text-zinc-500">Điểm số</span>
-                  <div>
-                    <span class="uiv-burst-wrap">
-                      <p id="match-live-score" class="text-base sm:text-lg font-bold text-amber-500 dark:text-amber-400 font-mono">0</p>
-                      <svg class="uiv-celebrate-svg" viewBox="0 0 100 100" aria-hidden="true"><polygon points="10,10 20,20"></polygon><polygon points="10,50 20,50"></polygon><polygon points="20,80 30,70"></polygon><polygon points="90,10 80,20"></polygon><polygon points="90,50 80,50"></polygon><polygon points="80,80 70,70"></polygon></svg>
-                    </span>
-                  </div>
-                </div>
-                <div class="text-right">
-                  <span class="text-xs text-slate-400 dark:text-zinc-500">Thời gian</span>
-                  <p id="match-timer" class="text-base sm:text-lg font-bold text-slate-800 dark:text-zinc-100 font-mono">00:00</p>
-                </div>
-                <button onclick="startMatchGame()" class="uiv-pill-btn px-4 py-2 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:hover:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 text-xs sm:text-sm font-bold rounded-xl transition cursor-pointer" aria-label="Chơi ván mới">
-                  Chơi ván mới
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <span class="vertx-badge vertx-badge-neutral">Điểm: <strong id="match-live-score" class="ml-1">0</strong></span>
+                <span class="vertx-badge vertx-badge-neutral">Giờ: <strong id="match-timer" class="ml-1">00:00</strong></span>
+                <button type="button" onclick="startMatchGame()" class="vertx-btn-primary py-2 px-4 text-xs sm:text-sm" aria-label="Chơi ván mới">
+                  Ván mới
                 </button>
               </div>
             </div>
 
             <!-- Cards Grid -->
-            <div id="match-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 min-h-[320px]">
-              <div class="col-span-full py-16 text-center space-y-3">
-                <p class="text-sm font-semibold text-slate-400 dark:text-zinc-500">Trò chơi cần ít nhất 4 từ vựng trong kho để ghép cặp thẻ.</p>
-                <button onclick="openPremadeDecksModal()" class="uiv-pill-btn px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm transition cursor-pointer" aria-label="Nạp bộ từ mẫu từ Thư viện">
+            <div id="match-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3 min-h-[300px]">
+              <div class="col-span-full vertx-empty">
+                <div class="vertx-empty-icon">
+                  <i data-lucide="grid-2x2" class="w-7 h-7"></i>
+                </div>
+                <p class="vertx-sub">Cần ít nhất 4 từ vựng trong kho để bắt đầu ván ghép thẻ.</p>
+                <button type="button" onclick="openPremadeDecksModal()" class="vertx-btn-primary" aria-label="Nạp bộ từ mẫu từ Thư viện">
                   Nạp bộ từ mẫu từ Thư viện
                 </button>
               </div>
             </div>
 
-            <!-- UIverse #4: Glowing Gradient-Border Win Banner -->
-            <div id="match-win-banner" class="uiv-glow-card hidden mt-6 p-6 sm:p-8 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/50 rounded-2xl text-center space-y-4">
-              <h3 class="text-2xl sm:text-3xl font-black text-emerald-800 dark:text-emerald-200">🎉 Xuất sắc! Bạn đã ghép đúng tất cả các từ!</h3>
-              <p id="match-final-score" class="text-xl sm:text-2xl font-black text-amber-600 dark:text-amber-400">Điểm số: 1000 điểm ⭐</p>
-              <p id="match-final-time" class="text-sm sm:text-base text-emerald-700 dark:text-emerald-300 font-medium">Thời gian hoàn thành: 25 giây</p>
+            <!-- Flat Win Banner -->
+            <div id="match-win-banner" class="vertx-subcard hidden p-6 sm:p-8 text-center space-y-3" style="border-color: var(--emerald);">
+              <h3 class="vertx-h1" style="color: var(--emerald-ink);">Hoàn thành xuất sắc tất cả cặp từ</h3>
+              <p id="match-final-score" class="text-lg sm:text-xl font-bold" style="color: var(--ink);">Điểm số: 1000 điểm</p>
+              <p id="match-final-time" class="vertx-sub">Thời gian hoàn thành: 25 giây</p>
               <div class="flex justify-center pt-1">
-                <button onclick="startMatchGame()" class="uiv-learn-btn" aria-label="Chơi lại ván khác">
-                  <span class="uiv-btn-text">Chơi lại ván khác</span>
-                  <span class="uiv-circle" aria-hidden="true"><svg class="uiv-chevrons-svg" viewBox="0 0 66 43" xmlns="http://www.w3.org/2000/svg"><g stroke="none" stroke-width="1" fill="none" fill-rule="evenodd"><path class="uiv-chev-one" d="M40.1543933,3.89485454 L43.9763149,0.139296592 C44.1708311,-0.0518420739 44.4826329,-0.0518571125 44.6771675,0.139262789 L65.6916134,20.7848311 C66.0855801,21.1718824 66.0911863,21.8050225 65.704135,22.1989893 L44.677098,42.8607841 C44.4825957,43.0519059 44.1708242,43.0519358 43.9762853,42.8608513 L40.1545186,39.1069479 C39.9575152,38.9134427 39.9546793,38.5968729 40.1481845,38.3998695 L56.9937789,21.8567812 C57.1908028,21.6632968 57.193672,21.3467273 57.0001876,21.1497035 L40.1545208,4.60825197 C39.9574869,4.41477773 39.9546013,4.09820839 40.1480756,3.90117456 Z" fill="currentColor"></path><path class="uiv-chev-two" d="M20.1543933,3.89485454 L23.9763149,0.139296592 C24.1708311,-0.0518420739 24.4826329,-0.0518571125 24.6771675,0.139262789 L45.6916134,20.7848311 C46.0855801,21.1718824 46.0911863,21.8050225 45.704135,22.1989893 L24.677098,42.8607841 C24.4825957,43.0519059 24.1708242,43.0519358 23.9762853,42.8608513 L20.1545186,39.1069479 C19.9575152,38.9134427 19.9546793,38.5968729 20.1481845,38.3998695 L36.9937789,21.8567812 C37.1908028,21.6632968 37.193672,21.3467273 37.0001876,21.1497035 L20.1545208,4.60825197 C19.9574869,4.41477773 19.9546013,4.09820839 20.1480756,3.90117456 Z" fill="currentColor"></path><path class="uiv-chev-three" d="M0.154393339,3.89485454 L3.97631488,0.139296592 C4.17083111,-0.0518420739 4.48263286,-0.0518571125 4.67716753,0.139262789 L25.6916134,20.7848311 C26.0855801,21.1718824 26.0911863,21.8050225 25.704135,22.1989893 L4.67709797,42.8607841 C4.48259567,43.0519059 4.17082418,43.0519358 3.97628526,42.8608513 L0.154518591,39.1069479 C-0.0424848215,38.9134427 -0.0453206733,38.5968729 0.148184538,38.3998695 L16.9937789,21.8567812 C17.1908028,21.6632968 17.193672,21.3467273 17.0001876,21.1497035 L0.15452076,4.60825197 C-0.0425130651,4.41477773 -0.0453986756,4.09820839 0.148075568,3.90117456 Z" fill="currentColor"></path></g></svg></span>
+                <button type="button" onclick="startMatchGame()" class="vertx-btn-primary" aria-label="Chơi lại ván khác">
+                  <span>Chơi lại ván khác</span>
                 </button>
               </div>
             </div>

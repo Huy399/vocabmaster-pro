@@ -1965,6 +1965,14 @@ function previewSm2Interval(wordObj, quality, mode) {
   return mode === 'flashcard' ? `Ôn sau ${nextInt}d` : `+${nextInt} ngày`;
 }
 
+function getVertxCefrClass(level) {
+  const norm = String(level || '').trim().toUpperCase();
+  if (norm.startsWith('A')) return 'vertx-badge vertx-cefr-a';
+  if (norm.startsWith('B')) return 'vertx-badge vertx-cefr-b';
+  if (norm.startsWith('C')) return 'vertx-badge vertx-cefr-c';
+  return 'vertx-badge vertx-badge-neutral';
+}
+
 function renderFlashcard() {
   const cardInner = document.getElementById('flashcard-inner');
   const jumpInput = document.getElementById('fc-jump-input');
@@ -1985,7 +1993,10 @@ function renderFlashcard() {
     const frontPos = document.getElementById('fc-front-pos');
     if (frontPos) frontPos.textContent = '--';
     const frontLevel = document.getElementById('fc-front-level');
-    if (frontLevel) frontLevel.textContent = '--';
+    if (frontLevel) {
+      frontLevel.textContent = '--';
+      frontLevel.className = 'vertx-badge vertx-badge-neutral';
+    }
 
     const backWord = document.getElementById('fc-back-word');
     if (backWord) backWord.textContent = 'Kho từ đang trống';
@@ -2020,7 +2031,11 @@ function renderFlashcard() {
   document.getElementById('fc-front-word').textContent = fcWord;
   document.getElementById('fc-front-ipa').textContent = fcIpa;
   document.getElementById('fc-front-pos').textContent = fcPos;
-  document.getElementById('fc-front-level').textContent = fcLevel;
+  const frontLevelEl = document.getElementById('fc-front-level');
+  if (frontLevelEl) {
+    frontLevelEl.textContent = fcLevel;
+    frontLevelEl.className = getVertxCefrClass(fcLevel);
+  }
   
   if (jumpInput) {
     jumpInput.value = state.currentCardIndex + 1;
@@ -2060,15 +2075,15 @@ function renderFlashcard() {
 
     if (syns.length > 0) {
       const pills = syns.map(s =>
-        `<button type="button" data-word="${escapeHtml(s)}" onclick="event.stopPropagation(); speakText(this.getAttribute('data-word'))" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-400/30 transition cursor-pointer">${escapeHtml(s)}</button>`
+        `<button type="button" data-word="${escapeHtml(s)}" onclick="event.stopPropagation(); speakText(this.getAttribute('data-word'))" class="vertx-badge vertx-badge-emerald cursor-pointer">${escapeHtml(s)}</button>`
       ).join('');
-      parts.push(`<div class="flex flex-wrap items-center gap-1"><span class="text-[10px] uppercase tracking-wider text-emerald-300/80 font-bold mr-1">Đồng nghĩa:</span>${pills}</div>`);
+      parts.push(`<div class="flex flex-wrap items-center gap-1.5"><span class="vertx-muted font-semibold mr-1">Đồng nghĩa:</span>${pills}</div>`);
     }
     if (ants.length > 0) {
       const pills = ants.map(a =>
-        `<button type="button" data-word="${escapeHtml(a)}" onclick="event.stopPropagation(); speakText(this.getAttribute('data-word'))" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 border border-rose-400/30 transition cursor-pointer">${escapeHtml(a)}</button>`
+        `<button type="button" data-word="${escapeHtml(a)}" onclick="event.stopPropagation(); speakText(this.getAttribute('data-word'))" class="vertx-badge vertx-badge-rose cursor-pointer">${escapeHtml(a)}</button>`
       ).join('');
-      parts.push(`<div class="flex flex-wrap items-center gap-1"><span class="text-[10px] uppercase tracking-wider text-rose-300/80 font-bold mr-1">Trái nghĩa:</span>${pills}</div>`);
+      parts.push(`<div class="flex flex-wrap items-center gap-1.5"><span class="vertx-muted font-semibold mr-1">Trái nghĩa:</span>${pills}</div>`);
     }
 
     const badges = [];
@@ -2078,10 +2093,10 @@ function renderFlashcard() {
       if (r.section_label) pieces.push(r.section_label);
       else if (r.section) pieces.push(r.section);
       if (Array.isArray(r.questions) && r.questions.length > 0) pieces.push(r.questions.join(', '));
-      badges.push(`<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-500/25 text-indigo-200 border border-indigo-400/30">${escapeHtml(pieces.join(' · '))}</span>`);
+      badges.push(`<span class="vertx-badge vertx-badge-neutral">${escapeHtml(pieces.join(' · '))}</span>`);
     });
     if (crossCount > 1) {
-      badges.push(`<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-500/25 text-amber-200 border border-amber-400/30">🔥 ${crossCount} bộ</span>`);
+      badges.push(`<span class="vertx-badge vertx-badge-coral">Lặp ${crossCount} bộ</span>`);
     }
     if (badges.length > 0) {
       parts.push(`<div class="flex flex-wrap items-center gap-1.5 pt-0.5">${badges.join('')}</div>`);
@@ -2232,22 +2247,24 @@ function renderSrsCard() {
   const title = document.getElementById('srs-empty-title');
   const desc = document.getElementById('srs-empty-desc');
   const btn = document.getElementById('srs-empty-btn');
+  const srsProgressBar = document.getElementById('srs-progress-bar');
 
   // Trường hợp 1: Kho từ vựng hoàn toàn trống (0 từ)
   if (!state.words || state.words.length === 0) {
     emptyState.classList.remove('hidden');
     content.classList.add('hidden');
     queueCounter.textContent = '0 từ trong kho';
+    if (srsProgressBar) srsProgressBar.style.width = '0%';
     if (iconBox) {
-      iconBox.className = 'w-16 h-16 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center mx-auto';
-      iconBox.innerHTML = '<i data-lucide="folder-open" class="w-8 h-8"></i>';
+      iconBox.className = 'vertx-empty-icon';
+      iconBox.innerHTML = '<i data-lucide="folder-open" class="w-7 h-7"></i>';
     }
     if (title) title.textContent = 'Kho từ vựng hiện đang trống';
-    if (desc) desc.textContent = 'Bạn chưa có từ vựng nào trong kho. Hãy bấm nút bên dưới để tải lên tài liệu PDF/Word nhé!';
+    if (desc) desc.textContent = 'Bạn chưa có từ vựng nào trong kho. Tải lên tài liệu PDF/Word hoặc nạp bộ từ mẫu để bắt đầu.';
     if (btn) {
       const btnText = btn.querySelector('.uiv-btn-text');
-      if (btnText) btnText.textContent = 'Tải tài liệu lên ngay';
-      else btn.textContent = 'Tải tài liệu lên ngay';
+      if (btnText) btnText.textContent = 'Tải tài liệu lên';
+      else btn.textContent = 'Tải tài liệu lên';
       btn.onclick = () => openUploadModal();
     }
     refreshIcons(emptyState);
@@ -2259,12 +2276,13 @@ function renderSrsCard() {
     emptyState.classList.remove('hidden');
     content.classList.add('hidden');
     queueCounter.textContent = '0 từ đến hạn';
+    if (srsProgressBar) srsProgressBar.style.width = '100%';
     if (iconBox) {
-      iconBox.className = 'w-16 h-16 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto';
-      iconBox.innerHTML = '<i data-lucide="check-check" class="w-8 h-8"></i>';
+      iconBox.className = 'vertx-empty-icon';
+      iconBox.innerHTML = '<i data-lucide="check-check" class="w-7 h-7"></i>';
     }
-    if (title) title.textContent = 'Hoàn thành phiên ôn tập hôm nay!';
-    if (desc) desc.textContent = 'Bạn đã ôn tập xong tất cả từ vựng cần ôn theo lịch SM-2 hôm nay. Tuyệt vời!';
+    if (title) title.textContent = 'Hoàn thành phiên ôn tập hôm nay';
+    if (desc) desc.textContent = 'Bạn đã ôn tập xong tất cả từ vựng cần ôn theo lịch SM-2 hôm nay.';
     if (btn) {
       const btnText = btn.querySelector('.uiv-btn-text');
       if (btnText) btnText.textContent = 'Tiếp tục học với Flashcards';
@@ -2282,6 +2300,12 @@ function renderSrsCard() {
   emptyState.classList.add('hidden');
   content.classList.remove('hidden');
   queueCounter.textContent = `Còn ${state.dueWords.length - state.srsIndex} từ cần ôn`;
+  if (srsProgressBar) {
+    const pct = state.dueWords.length > 0
+      ? Math.max(4, Math.min(100, Math.round((state.srsIndex / state.dueWords.length) * 100)))
+      : 0;
+    srsProgressBar.style.width = `${pct}%`;
+  }
 
   const w = state.dueWords[state.srsIndex];
   state.isSrsRevealed = false;
@@ -2481,19 +2505,14 @@ state.trapSession = {
 function setQuizMode(mode) {
   const allowed = ['normal', 'closest', 'opposite', 'mixed'];
   state.quizMode = allowed.includes(mode) ? mode : 'normal';
-  const activeCls = ['bg-white', 'dark:bg-zinc-800', 'text-indigo-600', 'dark:text-indigo-400', 'shadow-sm'];
-  const idleCls = ['text-slate-500', 'dark:text-zinc-400'];
 
   allowed.forEach(m => {
     const btn = document.getElementById(`quiz-mode-${m}`);
     if (!btn) return;
-    if (m === state.quizMode) {
-      btn.classList.add(...activeCls);
-      btn.classList.remove(...idleCls);
-    } else {
-      btn.classList.remove(...activeCls);
-      btn.classList.add(...idleCls);
-    }
+    const isAct = m === state.quizMode;
+    btn.classList.toggle('active', isAct);
+    btn.classList.toggle('is-active', isAct);
+    btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
   });
 
   initQuiz();
@@ -2519,7 +2538,7 @@ function initQuiz() {
   state.quizScore = 0;
   state.quizStreak = 0;
   document.getElementById('quiz-score').textContent = 'Điểm: 0';
-  document.getElementById('quiz-streak').textContent = 'Chuỗi: 0 🔥';
+  document.getElementById('quiz-streak').textContent = 'Chuỗi: 0';
   nextQuizQuestion();
 }
 
@@ -2546,7 +2565,7 @@ async function startTrapQuizSession(mode) {
   state.quizScore = 0;
   state.quizStreak = 0;
   document.getElementById('quiz-score').textContent = 'Điểm: 0';
-  document.getElementById('quiz-streak').textContent = 'Chuỗi: 0 🔥';
+  document.getElementById('quiz-streak').textContent = 'Chuỗi: 0';
 
   const { signal, seq } = beginAsyncFlow('trapQuiz');
   try {
@@ -2622,7 +2641,7 @@ function renderTrapQuestion() {
 
   if (badgeEl) {
     if (q.is_real_exam && q.exam_label) {
-      badgeEl.textContent = `📌 ${q.exam_label}`;
+      badgeEl.textContent = q.exam_label;
       badgeEl.classList.remove('hidden');
     } else {
       badgeEl.textContent = '';
@@ -2634,8 +2653,8 @@ function renderTrapQuestion() {
     if (q.stem_html) {
       stemEl.innerHTML = q.stem_html;
     } else {
-      const posBadge = q.pos ? ` <span class="text-xs font-semibold text-indigo-500">(${escapeHtml(q.pos)})</span>` : '';
-      stemEl.innerHTML = `<strong class="text-2xl font-black text-indigo-900 dark:text-indigo-200">${escapeHtml(q.word || '')}</strong>${posBadge}`;
+      const posBadge = q.pos ? ` <span class="vertx-badge vertx-badge-neutral ml-1">${escapeHtml(q.pos)}</span>` : '';
+      stemEl.innerHTML = `<strong class="text-2xl font-bold" style="color: var(--ink);">${escapeHtml(q.word || '')}</strong>${posBadge}`;
     }
   }
 
@@ -2645,8 +2664,8 @@ function renderTrapQuestion() {
     (q.options || []).forEach((optText, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'trap-opt-btn uiv-glass-card w-full p-4 text-left border-2 border-slate-200 dark:border-zinc-800 hover:border-indigo-500 dark:hover:border-indigo-500 rounded-2xl font-medium text-slate-800 dark:text-zinc-100 transition flex items-center gap-3 bg-white dark:bg-zinc-900 cursor-pointer';
-      btn.innerHTML = `<span class="font-black text-indigo-600 dark:text-indigo-400">${letters[idx]}.</span><span class="trap-opt-text">${escapeHtml(optText)}</span>`;
+      btn.className = 'trap-opt-btn vertx-quiz-opt';
+      btn.innerHTML = `<span class="vertx-quiz-letter">${letters[idx]}</span><span class="trap-opt-text flex-1">${escapeHtml(optText)}</span>`;
       btn.onclick = () => selectTrapAnswer(idx, btn);
       optsEl.appendChild(btn);
     });
@@ -2666,8 +2685,7 @@ async function selectTrapAnswer(chosenIdx, selectedBtn) {
   buttons.forEach((btn, idx) => {
     btn.disabled = true;
     if (idx === q.answer_index) {
-      btn.classList.remove('border-slate-200', 'dark:border-zinc-800');
-      btn.classList.add('border-emerald-500', 'bg-emerald-50', 'dark:bg-emerald-950/50', 'text-emerald-800', 'dark:text-emerald-200', 'font-bold');
+      btn.classList.add('is-correct');
     }
   });
 
@@ -2680,14 +2698,13 @@ async function selectTrapAnswer(chosenIdx, selectedBtn) {
     state.quizStreak += 1;
     window.VocabUI?.triggerCelebrateBurst?.('#quiz-streak');
   } else {
-    selectedBtn.classList.remove('border-slate-200', 'dark:border-zinc-800');
-    selectedBtn.classList.add('border-rose-500', 'bg-rose-50', 'dark:bg-rose-950/50', 'text-rose-800', 'dark:text-rose-200');
+    selectedBtn.classList.add('is-wrong');
     state.quizStreak = 0;
     if (isReversal) {
       sess.reversals += 1;
       const chosenWord = (q.options || [])[chosenIdx] || '';
       const relLabel = q.mode === 'closest' ? 'TRÁI' : 'ĐỒNG';
-      showToast(`⚠️ Bẫy đảo chiều: "${chosenWord}" là ${relLabel} nghĩa của "${q.word}". Đề hỏi ${q.mode.toUpperCase()}.`);
+      showToast(`Bẫy đảo chiều: "${chosenWord}" là ${relLabel} nghĩa của "${q.word}". Đề hỏi ${q.mode.toUpperCase()}.`);
     }
     if (!sess.wrongWords.some(item => item.word_id === q.word_id)) {
       sess.wrongWords.push({
@@ -2700,7 +2717,7 @@ async function selectTrapAnswer(chosenIdx, selectedBtn) {
   }
 
   document.getElementById('quiz-score').textContent = `Điểm: ${state.quizScore}`;
-  document.getElementById('quiz-streak').textContent = `Chuỗi: ${state.quizStreak} 🔥`;
+  document.getElementById('quiz-streak').textContent = `Chuỗi: ${state.quizStreak}`;
 
   const fbEl = document.getElementById('trap-quiz-feedback');
   if (fbEl) {
@@ -2709,23 +2726,24 @@ async function selectTrapAnswer(chosenIdx, selectedBtn) {
     const meaningVi = q.explain?.meaning_vi || '';
 
     const renderSpeakPills = (list, cls) => list.map(t =>
-      `<button type="button" data-word="${escapeHtml(t)}" onclick="speakText(this.getAttribute('data-word'))" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold ${cls} transition cursor-pointer">${escapeHtml(t)} <span aria-hidden="true">🔊</span></button>`
+      `<button type="button" data-word="${escapeHtml(t)}" onclick="speakText(this.getAttribute('data-word'))" class="vertx-badge ${cls} cursor-pointer">${escapeHtml(t)}</button>`
     ).join('');
 
     const headerHtml = isCorrect
-      ? `<div class="font-bold text-emerald-700 dark:text-emerald-300">✅ Chính xác! ${escapeHtml(q.word)}${meaningVi ? ` — ${escapeHtml(meaningVi)}` : ''}</div>`
+      ? `<div class="font-bold">Chính xác: ${escapeHtml(q.word)}${meaningVi ? ` (${escapeHtml(meaningVi)})` : ''}</div>`
       : isReversal
-        ? `<div class="font-bold text-amber-700 dark:text-amber-300">⚠️ Dính bẫy đảo chiều! Đáp án đúng là <strong>${escapeHtml((q.options || [])[q.answer_index] || '')}</strong>.${meaningVi ? ` (${escapeHtml(q.word)}: ${escapeHtml(meaningVi)})` : ''}</div>`
-        : `<div class="font-bold text-rose-700 dark:text-rose-300">❌ Chưa chính xác! Đáp án đúng là <strong>${escapeHtml((q.options || [])[q.answer_index] || '')}</strong>.${meaningVi ? ` (${escapeHtml(q.word)}: ${escapeHtml(meaningVi)})` : ''}</div>`;
+        ? `<div class="font-bold">Dính bẫy đảo chiều. Đáp án đúng là <strong>${escapeHtml((q.options || [])[q.answer_index] || '')}</strong>.${meaningVi ? ` (${escapeHtml(q.word)}: ${escapeHtml(meaningVi)})` : ''}</div>`
+        : `<div class="font-bold">Chưa chính xác. Đáp án đúng là <strong>${escapeHtml((q.options || [])[q.answer_index] || '')}</strong>.${meaningVi ? ` (${escapeHtml(q.word)}: ${escapeHtml(meaningVi)})` : ''}</div>`;
 
     const synRow = syns.length
-      ? `<div class="flex flex-wrap items-center gap-1.5"><span class="text-xs font-bold text-emerald-700 dark:text-emerald-300 mr-1">Synonyms:</span>${renderSpeakPills(syns, 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-200')}</div>`
+      ? `<div class="flex flex-wrap items-center gap-1.5"><span class="text-xs font-semibold mr-1">Đồng nghĩa:</span>${renderSpeakPills(syns, 'vertx-badge-emerald')}</div>`
       : '';
     const antRow = ants.length
-      ? `<div class="flex flex-wrap items-center gap-1.5"><span class="text-xs font-bold text-rose-700 dark:text-rose-300 mr-1">Antonyms:</span>${renderSpeakPills(ants, 'bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200 hover:bg-rose-200')}</div>`
+      ? `<div class="flex flex-wrap items-center gap-1.5"><span class="text-xs font-semibold mr-1">Trái nghĩa:</span>${renderSpeakPills(ants, 'vertx-badge-rose')}</div>`
       : '';
 
-    fbEl.className = `p-4 rounded-2xl text-sm space-y-2.5 border ${isCorrect ? 'bg-emerald-50/80 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800' : 'bg-rose-50/80 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800'}`;
+    fbEl.className = `vertx-subcard p-4 text-sm space-y-2.5 ${isCorrect ? 'vertx-badge-emerald' : 'vertx-badge-rose'}`;
+    fbEl.style.display = 'block';
     fbEl.innerHTML = headerHtml + synRow + antRow;
     fbEl.classList.remove('hidden');
   }
@@ -2793,22 +2811,22 @@ function renderTrapSummary() {
   const total = sess.questions.length;
   const wrongListHtml = sess.wrongWords.length
     ? `<div class="space-y-2 text-left">
-        <p class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">Từ cần ôn lại (bấm để mở Flashcard):</p>
+        <p class="vertx-muted font-semibold">Từ cần ôn lại (bấm để mở Flashcard):</p>
         <div class="flex flex-wrap gap-2">${sess.wrongWords.map(w =>
-          `<button type="button" data-word-id="${Number(w.word_id) || 0}" onclick="openWordInFlashcard(this.getAttribute('data-word-id'))" class="px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${w.is_reversal ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border-amber-300 dark:border-amber-700' : 'bg-white dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 border-slate-200 dark:border-zinc-700 hover:border-indigo-500'}">${w.is_reversal ? '⚠️ ' : ''}${escapeHtml(w.word || '')}</button>`
+          `<button type="button" data-word-id="${Number(w.word_id) || 0}" onclick="openWordInFlashcard(this.getAttribute('data-word-id'))" class="vertx-chip ${w.is_reversal ? 'vertx-badge-amber' : ''}">${escapeHtml(w.word || '')}</button>`
         ).join('')}</div>
       </div>`
-    : `<p class="text-sm font-semibold text-emerald-600 dark:text-emerald-400">🎉 Tuyệt vời! Không sai câu nào và không dính bẫy đảo chiều!</p>`;
+    : `<p class="text-sm font-semibold" style="color: var(--emerald-ink);">Xuất sắc, bạn không sai câu nào và không dính bẫy đảo chiều.</p>`;
 
   summaryEl.innerHTML = `
     <div class="text-center space-y-2">
-      <h3 class="text-2xl font-black text-indigo-900 dark:text-indigo-200">Kết quả Trap Quiz</h3>
-      <p class="text-lg font-bold text-slate-700 dark:text-zinc-200">Đúng <span class="text-emerald-600 dark:text-emerald-400">${sess.score}/${total}</span> câu · Điểm: <span class="text-indigo-600 dark:text-indigo-400">${state.quizScore}</span></p>
-      <p class="text-sm font-semibold ${sess.reversals > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-zinc-400'}">Số lần dính bẫy đảo chiều: <strong>${sess.reversals}</strong></p>
+      <h3 class="vertx-h1">Kết quả Trap Quiz</h3>
+      <p class="text-lg font-bold" style="color: var(--ink);">Đúng <span style="color: var(--emerald-ink);">${sess.score}/${total}</span> câu · Điểm: <span>${state.quizScore}</span></p>
+      <p class="text-sm font-semibold" style="color: ${sess.reversals > 0 ? 'var(--amber-ink)' : 'var(--ink-2)'};">Số lần dính bẫy đảo chiều: <strong>${sess.reversals}</strong></p>
     </div>
     ${wrongListHtml}
     <div class="flex justify-center pt-2">
-      <button type="button" onclick="startTrapQuizSession(state.quizMode)" class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-2xl shadow-sm transition cursor-pointer">Chơi lượt mới</button>
+      <button type="button" onclick="startTrapQuizSession(state.quizMode)" class="vertx-btn-primary">Chơi lượt mới</button>
     </div>
   `;
   summaryEl.classList.remove('hidden');
@@ -2830,9 +2848,9 @@ function nextQuizQuestion() {
     if (contextSentenceEl) contextSentenceEl.textContent = 'Kho từ cần ít nhất 4 từ vựng để tạo bài trắc nghiệm 4 đáp án.';
     if (optionsContainer) {
       optionsContainer.innerHTML = `
-        <div class="col-span-full py-10 text-center space-y-3">
-          <p class="text-sm text-slate-400">Bạn có thể nạp ngay bộ từ có sẵn từ Thư viện để bắt đầu chơi.</p>
-          <button onclick="openPremadeDecksModal()" class="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-2xl shadow-sm transition cursor-pointer">
+        <div class="col-span-full vertx-empty">
+          <p class="vertx-sub">Bạn có thể nạp ngay bộ từ mẫu từ Thư viện để bắt đầu luyện tập.</p>
+          <button type="button" onclick="openPremadeDecksModal()" class="vertx-btn-primary">
             Mở thư viện bộ từ mẫu
           </button>
         </div>
@@ -2947,10 +2965,11 @@ function nextQuizQuestion() {
 
   finalChoices.forEach((choice, idx) => {
     const btn = document.createElement('button');
-    btn.className = 'quiz-opt-btn uiv-glass-card uiv-tilt-card w-full p-4 text-left border-2 border-slate-200 dark:border-zinc-800 hover:border-indigo-500 dark:hover:border-indigo-500 rounded-2xl font-medium text-slate-800 dark:text-zinc-100 transition flex items-center justify-between group bg-white dark:bg-zinc-900 cursor-pointer';
+    btn.type = 'button';
+    btn.className = 'quiz-opt-btn vertx-quiz-opt';
     btn.innerHTML = `
-      <span class="quiz-opt-text">${escapeHtml(choice)}</span>
-      <span class="w-6 h-6 rounded-full border border-slate-300 dark:border-zinc-700 flex items-center justify-center text-xs text-slate-400 group-hover:border-indigo-500 group-hover:text-indigo-600 font-bold">${String.fromCharCode(65 + idx)}</span>
+      <span class="vertx-quiz-letter">${String.fromCharCode(65 + idx)}</span>
+      <span class="quiz-opt-text flex-1">${escapeHtml(choice)}</span>
     `;
     btn.onclick = () => selectQuizAnswer(btn, choice, formattedCorrect);
     optionsContainer.appendChild(btn);
@@ -2964,8 +2983,7 @@ function selectQuizAnswer(selectedBtn, chosenMeaning, correctMeaning) {
     const txtSpan = btn.querySelector('.quiz-opt-text');
     const txt = txtSpan ? txtSpan.textContent.trim() : btn.textContent.trim();
     if (txt === correctMeaning) {
-      btn.classList.remove('border-slate-200', 'dark:border-zinc-800');
-      btn.classList.add('border-emerald-500', 'bg-emerald-50', 'dark:bg-emerald-950/50', 'text-emerald-800', 'dark:text-emerald-200', 'font-bold');
+      btn.classList.add('is-correct');
     }
   });
 
@@ -2974,14 +2992,15 @@ function selectQuizAnswer(selectedBtn, chosenMeaning, correctMeaning) {
 
   const target = state.currentQuizWord;
   const cleanExp = target ? formatCleanSentence(target.example_sentence, target.word) : '';
-  const sentenceExplain = (target && cleanExp) ? `<div class="mt-2 text-xs font-normal opacity-90 p-2.5 rounded-xl bg-white/70 dark:bg-zinc-800/80 border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-200">📖 <strong>Câu ví dụ:</strong> ${escapeHtml(cleanExp)}</div>` : '';
+  const sentenceExplain = (target && cleanExp) ? `<div class="mt-2 text-xs font-normal p-2.5 rounded-xl vertx-subcard" style="color: var(--ink-2);"><strong>Câu ví dụ:</strong> ${escapeHtml(cleanExp)}</div>` : '';
 
   if (chosenMeaning === correctMeaning) {
-    selectedBtn.classList.add('border-emerald-500', 'bg-emerald-50', 'dark:bg-emerald-950/50', 'text-emerald-800', 'dark:text-emerald-200');
+    selectedBtn.classList.add('is-correct');
     state.quizScore += 10;
     state.quizStreak += 1;
-    feedback.className = 'p-4 rounded-xl text-sm font-semibold bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200';
-    feedback.innerHTML = `<div>🎉 Chính xác! (+10 điểm) Chuỗi đúng: ${state.quizStreak} câu liên tiếp 🔥</div>${sentenceExplain}`;
+    feedback.className = 'p-4 rounded-2xl text-sm font-semibold vertx-badge-emerald';
+    feedback.style.display = 'block';
+    feedback.innerHTML = `<div>Chính xác (+10 điểm) · Chuỗi đúng: ${state.quizStreak} câu liên tiếp</div>${sentenceExplain}`;
     window.VocabUI?.triggerCelebrateBurst?.('#quiz-streak');
     
     // Update SRS rating in background (Good)
@@ -2993,14 +3012,15 @@ function selectQuizAnswer(selectedBtn, chosenMeaning, correctMeaning) {
       }).catch(err => console.warn('Background quiz review update failed:', err));
     }
   } else {
-    selectedBtn.classList.add('border-rose-500', 'bg-rose-50', 'dark:bg-rose-950/50', 'text-rose-800', 'dark:text-rose-200');
+    selectedBtn.classList.add('is-wrong');
     state.quizStreak = 0;
-    feedback.className = 'p-4 rounded-xl text-sm font-semibold bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200';
-    feedback.innerHTML = `<div>❌ Chưa chính xác! Đáp án đúng: <strong>"${escapeHtml(correctMeaning)}"</strong></div>${sentenceExplain}`;
+    feedback.className = 'p-4 rounded-2xl text-sm font-semibold vertx-badge-rose';
+    feedback.style.display = 'block';
+    feedback.innerHTML = `<div>Chưa chính xác. Đáp án đúng: <strong>"${escapeHtml(correctMeaning)}"</strong></div>${sentenceExplain}`;
   }
 
   document.getElementById('quiz-score').textContent = `Điểm: ${state.quizScore}`;
-  document.getElementById('quiz-streak').textContent = `Chuỗi: ${state.quizStreak} 🔥`;
+  document.getElementById('quiz-streak').textContent = `Chuỗi: ${state.quizStreak}`;
   document.getElementById('quiz-next-btn').classList.remove('hidden');
 }
 
@@ -3087,20 +3107,14 @@ function setFillMode(mode) {
   state.fillMode = mode === 'phrase9' ? 'phrase9' : 'normal';
   const btnNorm = document.getElementById('fill-mode-normal');
   const btnP9 = document.getElementById('fill-mode-phrase9');
-  const activeCls = ['bg-white', 'dark:bg-zinc-800', 'text-indigo-600', 'dark:text-indigo-400', 'shadow-sm'];
-  const idleCls = ['text-slate-500', 'dark:text-zinc-400'];
   if (btnNorm && btnP9) {
-    if (state.fillMode === 'phrase9') {
-      btnP9.classList.add(...activeCls);
-      btnP9.classList.remove(...idleCls);
-      btnNorm.classList.remove(...activeCls);
-      btnNorm.classList.add(...idleCls);
-    } else {
-      btnNorm.classList.add(...activeCls);
-      btnNorm.classList.remove(...idleCls);
-      btnP9.classList.remove(...activeCls);
-      btnP9.classList.add(...idleCls);
-    }
+    const isP9 = state.fillMode === 'phrase9';
+    btnP9.classList.toggle('active', isP9);
+    btnP9.classList.toggle('is-active', isP9);
+    btnP9.setAttribute('aria-selected', isP9 ? 'true' : 'false');
+    btnNorm.classList.toggle('active', !isP9);
+    btnNorm.classList.toggle('is-active', !isP9);
+    btnNorm.setAttribute('aria-selected', !isP9 ? 'true' : 'false');
   }
   initFillBlank();
 }
@@ -3193,9 +3207,9 @@ function nextFillQuestion() {
     const resultBox = document.getElementById('fill-result-box');
     const nextBtn = document.getElementById('fill-next-btn');
     const fillCounterEl = document.getElementById('fill-counter');
-    if (meaningEl) meaningEl.textContent = '🎉 Hoàn thành toàn bộ phiên điền từ!';
+    if (meaningEl) meaningEl.textContent = 'Hoàn thành toàn bộ phiên điền từ';
     if (sentenceEl) {
-      sentenceEl.innerHTML = `<div class="not-italic flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200 text-sm font-semibold"><span>Bạn đã hoàn thành tất cả ${total}/${total} mục trong bộ lọc hiện tại.</span><button type="button" onclick="initFillBlank()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm transition cursor-pointer whitespace-nowrap">Luyện vòng mới</button></div>`;
+      sentenceEl.innerHTML = `<div class="not-italic flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl vertx-badge-emerald text-sm font-semibold"><span>Bạn đã hoàn thành tất cả ${total}/${total} mục trong bộ lọc hiện tại.</span><button type="button" onclick="initFillBlank()" class="vertx-btn-primary text-xs py-2 px-4">Luyện vòng mới</button></div>`;
     }
     if (inputEl) { inputEl.value = ''; inputEl.disabled = true; }
     if (hintEl) hintEl.textContent = '';
@@ -3226,7 +3240,7 @@ function nextFillQuestion() {
     const fillCounterEl = document.getElementById('fill-counter');
     if (fillCounterEl) fillCounterEl.textContent = `Cụm ${state.fillIndex}/${total}`;
 
-    const blankBadge = '<span class="bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 font-bold px-2 py-0.5 rounded">____</span>';
+    const blankBadge = '<span class="vertx-blank-underline">&nbsp;&nbsp;&nbsp;&nbsp;</span>';
     const maskedHtml = escapeHtml(cloze.masked).replace('____', blankBadge);
     const rawSentence = (target.example_sentence || '').trim();
     const escPhraseRe = new RegExp(escapeRegex(rawPhrase), 'i');
@@ -3237,9 +3251,9 @@ function nextFillQuestion() {
       const end = start + m[0].length;
       const before = escapeHtml(rawSentence.slice(0, start));
       const after = escapeHtml(rawSentence.slice(end));
-      document.getElementById('fill-sentence').innerHTML = `"${before}<strong class="not-italic text-indigo-700 dark:text-indigo-300">${maskedHtml}</strong>${after}"`;
+      document.getElementById('fill-sentence').innerHTML = `"${before}<strong class="not-italic">${maskedHtml}</strong>${after}"`;
     } else {
-      document.getElementById('fill-sentence').innerHTML = `<span class="not-italic font-bold text-indigo-700 dark:text-indigo-300">${maskedHtml}</span>`;
+      document.getElementById('fill-sentence').innerHTML = `<span class="not-italic font-bold">${maskedHtml}</span>`;
     }
     return;
   }
@@ -3275,7 +3289,7 @@ function nextFillQuestion() {
   state.currentFillMatchedForm = matchedForm;
 
   // Mask in sentence safely without HTML entity corruption
-  const maskSpan = '<span class="bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold px-2 py-0.5 rounded">______</span>';
+  const maskSpan = '<span class="vertx-blank-underline">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>';
   let activeRegex = new RegExp(`\\b${escapedRawWord}\\w*\\b`, 'gi');
   if (!activeRegex.test(rawSentence)) {
     activeRegex = new RegExp(escapedRawWord, 'gi');
@@ -3323,8 +3337,9 @@ function checkFillAnswer() {
     const expected = state.currentClozeToken.answer || '';
     const isMatch = normalizeEnSpelling(inputRaw) === normalizeEnSpelling(expected);
     if (isMatch) {
-      box.className = 'p-4 rounded-xl text-sm font-semibold bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200';
-      box.textContent = `🎉 Chính xác! Cụm đầy đủ: "${state.currentFillWord.word}".`;
+      box.className = 'p-4 rounded-2xl text-sm font-semibold vertx-badge-emerald';
+      box.style.display = 'block';
+      box.textContent = `Chính xác. Cụm đầy đủ: "${state.currentFillWord.word}".`;
       speakText(state.currentFillWord.word);
       document.getElementById('fill-input').disabled = true;
       const nextBtn = document.getElementById('fill-next-btn');
@@ -3338,8 +3353,9 @@ function checkFillAnswer() {
         body: JSON.stringify({ word_id: state.currentFillWord.id, quality: 5, mode: 'cloze' })
       }).then(() => { loadStats(); loadExamDeckTree(); }).catch(err => console.warn('Cloze review update failed:', err));
     } else {
-      box.className = 'p-4 rounded-xl text-sm font-semibold bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200';
-      box.textContent = 'Chưa đúng! Thử lại hoặc nhấn "Gợi ý chữ cái đầu".';
+      box.className = 'p-4 rounded-2xl text-sm font-semibold vertx-badge-rose';
+      box.style.display = 'block';
+      box.textContent = 'Chưa đúng. Thử lại hoặc bấm "Gợi ý chữ cái đầu".';
     }
     return;
   }
@@ -3359,9 +3375,10 @@ function checkFillAnswer() {
     (target.endsWith('y') && input === target.slice(0, -1) + 'ied');
 
   if (isMatch) {
-    box.className = 'p-4 rounded-xl text-sm font-semibold bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200';
+    box.className = 'p-4 rounded-2xl text-sm font-semibold vertx-badge-emerald';
+    box.style.display = 'block';
     const displayedWord = (input === target) ? target : `${input} (${target})`;
-    box.textContent = `🎉 Hoàn hảo! Bạn đã điền chính xác từ "${displayedWord}".`;
+    box.textContent = `Chính xác. Bạn đã điền đúng từ "${displayedWord}".`;
     speakText(target);
     document.getElementById('fill-input').disabled = true;
     const nextBtn = document.getElementById('fill-next-btn');
@@ -3377,8 +3394,9 @@ function checkFillAnswer() {
       body: JSON.stringify({ word_id: state.currentFillWord.id, quality: 5, mode: 'fill' })
     }).catch(err => console.warn('Background fill review update failed:', err));
   } else {
-    box.className = 'p-4 rounded-xl text-sm font-semibold bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200';
-    box.textContent = `Chưa đúng! Thử lại hoặc nhấn "Gợi ý chữ cái đầu".`;
+    box.className = 'p-4 rounded-2xl text-sm font-semibold vertx-badge-rose';
+    box.style.display = 'block';
+    box.textContent = `Chưa đúng. Thử lại hoặc bấm "Gợi ý chữ cái đầu".`;
   }
 }
 
@@ -3398,13 +3416,15 @@ function startMatchGame() {
   if (!state.words || state.words.length < 4) {
     if (grid) {
       grid.innerHTML = `
-        <div class="col-span-full py-16 text-center space-y-3">
-          <p class="text-sm font-semibold text-slate-400">Trò chơi cần ít nhất 4 từ vựng trong kho để ghép cặp thẻ.</p>
-          <button onclick="openPremadeDecksModal()" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-sm transition cursor-pointer">
+        <div class="col-span-full vertx-empty">
+          <div class="vertx-empty-icon"><i data-lucide="grid-2x2" class="w-7 h-7"></i></div>
+          <p class="vertx-sub">Cần ít nhất 4 từ vựng trong kho để ghép cặp thẻ.</p>
+          <button type="button" onclick="openPremadeDecksModal()" class="vertx-btn-primary">
             Nạp bộ từ mẫu từ Thư viện
           </button>
         </div>
       `;
+      refreshIcons(grid);
     }
     showToast('Cần ít nhất 4 từ vựng để chơi trò chơi ghép thẻ.');
     return;
@@ -3463,9 +3483,9 @@ function startMatchGame() {
 
   if (grid) grid.innerHTML = '';
 
-  cards.forEach((card, idx) => {
+  cards.forEach((card) => {
     const el = document.createElement('div');
-    el.className = 'match-card uiv-glass-card uiv-tilt-card p-3 sm:p-5 rounded-2xl border-2 border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-900 flex items-center justify-center text-center font-bold text-xs sm:text-sm md:text-base text-slate-800 dark:text-zinc-100 min-h-[90px] sm:min-h-[110px] shadow-sm cursor-pointer select-none transition-all duration-200 break-words';
+    el.className = 'match-card text-xs sm:text-sm md:text-base break-words';
     el.textContent = card.text;
     el.setAttribute('role', 'button');
     el.setAttribute('tabindex', '0');
@@ -3532,9 +3552,9 @@ function handleMatchCardClick(el, card) {
           const banner = document.getElementById('match-win-banner');
           if (banner) banner.classList.remove('hidden');
           const finalScoreEl = document.getElementById('match-final-score');
-          if (finalScoreEl) finalScoreEl.textContent = `Điểm số: ${finalScore} điểm ⭐ (Chuỗi tối đa: ${state.matchMaxStreak || 0} 🔥, Lỗi: ${state.matchErrors || 0})`;
+          if (finalScoreEl) finalScoreEl.textContent = `Điểm số: ${finalScore} điểm (Chuỗi tối đa: ${state.matchMaxStreak || 0}, Lỗi: ${state.matchErrors || 0})`;
           const finalTimeEl = document.getElementById('match-final-time');
-          if (finalTimeEl) finalTimeEl.textContent = `Thời gian hoàn thành: ${state.matchSeconds} giây!`;
+          if (finalTimeEl) finalTimeEl.textContent = `Thời gian hoàn thành: ${state.matchSeconds} giây`;
           triggerConfetti();
 
           // Background SRS update for all matched words
