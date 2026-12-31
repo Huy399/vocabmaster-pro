@@ -3787,6 +3787,7 @@ function renderThesaurusResult(data) {
   const levelEl = document.getElementById('thesaurus-level');
   if (levelEl) {
     levelEl.textContent = data.cefr_level || '';
+    levelEl.className = getVertxCefrClass(data.cefr_level);
     levelEl.classList.toggle('hidden', !data.cefr_level);
   }
 
@@ -3823,7 +3824,9 @@ function renderThesaurusInitialFast(data) {
 
   const levelEl = document.getElementById('thesaurus-level');
   if (levelEl) {
-    levelEl.textContent = data.cefr_level || 'B1';
+    const fastLvl = data.cefr_level || 'B1';
+    levelEl.textContent = fastLvl;
+    levelEl.className = getVertxCefrClass(fastLvl);
     levelEl.classList.remove('hidden');
   }
 
@@ -4023,21 +4026,21 @@ function updateThesaurusSavedState(isSaved) {
   if (isSaved) {
     const wasSaved = badge.dataset.saved === 'true';
     badge.dataset.saved = 'true';
-    badge.className = 'px-3 py-1 text-xs font-bold rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 flex items-center space-x-1';
+    badge.className = 'vertx-badge vertx-badge-emerald';
     badge.innerHTML = '<i data-lucide="check" class="w-3.5 h-3.5"></i><span>Đã lưu trong kho</span>';
     btn.disabled = true;
-    btn.className = 'uiv-pill-btn w-full py-3.5 px-5 bg-emerald-600/90 text-white font-bold text-sm rounded-2xl cursor-default flex items-center justify-center space-x-2 border border-emerald-400/30';
+    btn.className = 'vertx-btn-secondary w-full cursor-default';
     btn.innerHTML = '<i data-lucide="check" class="w-4 h-4"></i><span>Đã có trong Flashcards</span>';
     if (!wasSaved) {
       window.VocabUI?.triggerCelebrateBurst?.('#thesaurus-saved-badge');
     }
   } else {
     badge.dataset.saved = 'false';
-    badge.className = 'px-3 py-1 text-xs font-bold rounded-full bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 border border-transparent dark:border-white/10';
+    badge.className = 'vertx-badge vertx-badge-neutral';
     badge.textContent = 'Chưa lưu';
     btn.disabled = false;
-    btn.className = 'uiv-cta-btn uiv-cta-btn--block w-full font-bold text-sm cursor-pointer';
-    btn.innerHTML = '<span class="uiv-cta-label">+ Thêm vào Flashcards</span><span class="uiv-cta-icon"><i data-lucide="bookmark-plus" class="w-4 h-4"></i></span>';
+    btn.className = 'vertx-btn-primary w-full';
+    btn.innerHTML = '<i data-lucide="bookmark-plus" class="w-4 h-4"></i><span>+ Thêm vào Flashcards</span>';
   }
 }
 
@@ -4050,7 +4053,7 @@ function renderThesaurusList(containerId, countId, items, type) {
 
   if (!items || items.length === 0) {
     container.innerHTML = `
-      <div class="col-span-full py-8 text-center text-xs text-slate-400 dark:text-zinc-500 italic">
+      <div class="col-span-full py-8 text-center vertx-muted italic">
         ${type === 'synonym' ? 'Chưa tìm thấy từ đồng nghĩa phù hợp.' : 'Không có từ trái nghĩa trực tiếp cho từ này.'}
       </div>
     `;
@@ -4067,20 +4070,20 @@ function renderThesaurusList(containerId, countId, items, type) {
     const isSaved = it.is_saved;
 
     return `
-      <div class="thesaurus-item-card uiv-glass-card uiv-tilt-card ${type === 'synonym' ? 'is-synonym' : 'is-antonym'} p-3 sm:p-3.5 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 bg-slate-50/80 dark:bg-zinc-900/70 hover:border-indigo-400/80 dark:hover:border-indigo-500/80 transition-all duration-150 group flex items-center justify-between space-x-2.5" data-word="${wordEncoded}" data-meaning="${meaningEncoded}">
+      <div class="thesaurus-item-card vertx-subcard ${type === 'synonym' ? 'is-synonym' : 'is-antonym'} p-3.5 group flex items-center justify-between gap-2.5" data-word="${wordEncoded}" data-meaning="${meaningEncoded}">
         <div class="thesaurus-lookup-trigger flex-1 min-w-0 cursor-pointer" title="Nhấp để tra cứu tiếp từ '${escapeHtml(it.word)}'">
-          <div class="flex items-center space-x-1.5">
-            <span class="thesaurus-word-text font-bold text-sm sm:text-base text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition truncate tracking-tight">${escapeHtml(it.word)}</span>
-            ${it.pos ? `<span class="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-700 text-slate-500 dark:text-zinc-400 ml-1.5">${escapeHtml(it.pos)}</span>` : ''}
-            <span class="thesaurus-saved-indicator ${isSaved ? '' : 'hidden'} w-1.5 h-1.5 rounded-full bg-emerald-500 flex-shrink-0" title="Đã có trong kho"></span>
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="thesaurus-word-text font-bold text-sm sm:text-base truncate" style="color: var(--ink);">${escapeHtml(it.word)}</span>
+            ${it.pos ? `<span class="vertx-badge vertx-badge-neutral py-0.5 px-2 text-[11px]">${escapeHtml(it.pos)}</span>` : ''}
+            <span class="thesaurus-saved-indicator ${isSaved ? '' : 'hidden'} vertx-status-dot vertx-status-dot--mastered" title="Đã có trong kho"></span>
           </div>
-          <p class="thesaurus-meaning-text text-xs text-slate-600 dark:text-zinc-300 line-clamp-2 mt-0.5 leading-snug font-normal">${escapeHtml(meaningClean)}</p>
+          <p class="thesaurus-meaning-text text-xs line-clamp-2 mt-1 leading-snug" style="color: var(--ink-2);">${escapeHtml(meaningClean)}</p>
         </div>
-        <div class="flex items-center space-x-1 flex-shrink-0">
-          <button type="button" class="thesaurus-btn-speak p-1.5 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-300 rounded-lg hover:bg-white dark:hover:bg-zinc-800 transition cursor-pointer" title="Phát âm">
+        <div class="flex items-center gap-1 flex-shrink-0">
+          <button type="button" class="thesaurus-btn-speak vertx-icon-btn w-8 h-8" title="Phát âm">
             <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
           </button>
-          <button type="button" class="thesaurus-btn-save p-1.5 ${isSaved ? 'text-emerald-500 cursor-default' : 'text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 cursor-pointer'} rounded-lg hover:bg-white dark:hover:bg-zinc-800 transition" title="${isSaved ? 'Đã lưu trong kho' : 'Thêm vào kho từ'}" ${isSaved ? 'disabled' : ''}>
+          <button type="button" class="thesaurus-btn-save vertx-icon-btn w-8 h-8" style="${isSaved ? 'color: var(--emerald-ink); cursor: default;' : ''}" title="${isSaved ? 'Đã lưu trong kho' : 'Thêm vào kho từ'}" ${isSaved ? 'disabled' : ''}>
             <i data-lucide="${isSaved ? 'check' : 'plus'}" class="w-3.5 h-3.5"></i>
           </button>
         </div>
@@ -4875,7 +4878,7 @@ function renderVocabTable() {
   if (btnLast) btnLast.disabled = (vocabTablePage >= totalPages);
 
   if (totalItems === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400">Không tìm thấy từ vựng nào</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center vertx-muted">Không tìm thấy từ vựng nào</td></tr>`;
     return;
   }
 
@@ -4883,28 +4886,31 @@ function renderVocabTable() {
   const pageItems = filtered.slice(startIdx, endIdx);
 
   tbody.innerHTML = pageItems.map(w => {
-    let statusBadge = '<span class="px-2 py-0.5 text-xs font-semibold rounded-full bg-slate-100 text-slate-600">Mới</span>';
-    if (w.status === 'learning') statusBadge = '<span class="px-2 py-0.5 text-xs font-semibold rounded-full bg-indigo-50 text-indigo-700">Đang học</span>';
-    if (w.status === 'mastered') statusBadge = '<span class="px-2 py-0.5 text-xs font-semibold rounded-full bg-emerald-50 text-emerald-700">Thành thạo</span>';
+    let statusBadge = '<span class="vertx-badge vertx-badge-neutral"><span class="vertx-status-dot vertx-status-dot--new" aria-hidden="true"></span><span>Mới</span></span>';
+    if (w.status === 'learning') statusBadge = '<span class="vertx-badge vertx-badge-sky"><span class="vertx-status-dot vertx-status-dot--learning" aria-hidden="true"></span><span>Đang học</span></span>';
+    if (w.status === 'mastered') statusBadge = '<span class="vertx-badge vertx-badge-emerald"><span class="vertx-status-dot vertx-status-dot--mastered" aria-hidden="true"></span><span>Thành thạo</span></span>';
 
     const rawWord = decodeHtmlEntities(w.word || '');
     const cleanIpa = decodeHtmlEntities(w.ipa || '') || `/${rawWord}/`;
     const cleanCefr = decodeHtmlEntities(w.cefr_level || 'B1');
+    const cefrCls = getVertxCefrClass(cleanCefr);
     return `
-      <tr class="hover:bg-slate-50/80 dark:hover:bg-zinc-800/60 transition">
-        <td class="py-3 px-4 font-bold text-slate-900 dark:text-zinc-100 flex items-center space-x-2">
-          <button data-word="${escapeHtml(rawWord)}" onclick="speakText(this.getAttribute('data-word'))" class="text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 p-1 cursor-pointer" title="Phát âm">
-            <i data-lucide="volume-2" class="w-4 h-4"></i>
-          </button>
-          <span>${escapeHtml(rawWord)}</span>
+      <tr>
+        <td class="font-semibold">
+          <div class="flex items-center gap-2">
+            <button type="button" data-word="${escapeHtml(rawWord)}" onclick="speakText(this.getAttribute('data-word'))" class="vertx-icon-btn w-8 h-8" title="Phát âm">
+              <i data-lucide="volume-2" class="w-4 h-4"></i>
+            </button>
+            <span>${escapeHtml(rawWord)}</span>
+          </div>
         </td>
-        <td class="py-3 px-4 text-slate-400 font-mono text-xs">${escapeHtml(cleanIpa)}</td>
-        <td class="py-3 px-4 font-medium text-slate-800 dark:text-zinc-200">${escapeHtml(cleanVietnamese(w.meaning_vi))}</td>
-        <td class="py-3 px-4"><span class="px-2 py-0.5 text-[10px] font-bold rounded bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300">${escapeHtml(cleanCefr)}</span></td>
-        <td class="py-3 px-4">${statusBadge}</td>
-        <td class="py-3 px-4 text-xs text-slate-500 dark:text-zinc-400">${parseInt(w.repetitions, 10) || 0} lần (${parseInt(w.interval, 10) || 1} ngày)</td>
-        <td class="py-3 px-4 text-right">
-          <button onclick="deleteWord(${parseInt(w.id, 10)})" class="text-rose-500 hover:text-rose-700 p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer" title="Xóa từ này">
+        <td class="vertx-muted text-xs">${escapeHtml(cleanIpa)}</td>
+        <td class="font-medium">${escapeHtml(cleanVietnamese(w.meaning_vi))}</td>
+        <td><span class="${cefrCls}">${escapeHtml(cleanCefr)}</span></td>
+        <td>${statusBadge}</td>
+        <td class="vertx-muted text-xs tabular-nums">${parseInt(w.repetitions, 10) || 0} lần (${parseInt(w.interval, 10) || 1} ngày)</td>
+        <td class="text-right">
+          <button type="button" onclick="deleteWord(${parseInt(w.id, 10)})" class="vertx-icon-btn w-8 h-8" style="color: var(--rose-ink);" title="Xóa từ này">
             <i data-lucide="trash-2" class="w-4 h-4"></i>
           </button>
         </td>
@@ -6616,9 +6622,11 @@ function clearTranslatorInput() {
   const emptyState = document.getElementById('translator-empty-state');
   const resultContainer = document.getElementById('translator-result-container');
   const loadingState = document.getElementById('translator-loading');
+  const vocabSection = document.getElementById('translator-vocab-section');
   if (emptyState) emptyState.classList.remove('hidden');
   if (resultContainer) resultContainer.classList.add('hidden');
   if (loadingState) loadingState.classList.add('hidden');
+  if (vocabSection) vocabSection.classList.add('hidden');
   translatorState.extractedWords = [];
   translatorState.translation = '';
 }
@@ -6722,12 +6730,14 @@ async function executeSmartTranslation() {
   const emptyState = document.getElementById('translator-empty-state');
   const loadingState = document.getElementById('translator-loading');
   const resultContainer = document.getElementById('translator-result-container');
+  const vocabSection = document.getElementById('translator-vocab-section');
   const outputText = document.getElementById('translator-output-text');
   const notesBox = document.getElementById('translator-notes-box');
   const notesEl = document.getElementById('translator-notes');
 
   if (emptyState) emptyState.classList.add('hidden');
   if (resultContainer) resultContainer.classList.add('hidden');
+  if (vocabSection) vocabSection.classList.add('hidden');
   if (loadingState) loadingState.classList.remove('hidden');
   refreshIcons(document.getElementById('pane-translator') || document);
 
@@ -6834,6 +6844,7 @@ async function executeSmartTranslation() {
   // Hiển thị kết quả ra DOM
   if (loadingState) loadingState.classList.add('hidden');
   if (resultContainer) resultContainer.classList.remove('hidden');
+  if (vocabSection) vocabSection.classList.remove('hidden');
 
   if (outputText) {
     outputText.textContent = cleanVietnamese(translation);
@@ -6927,7 +6938,7 @@ function renderTranslatorVocabGrid(vocabList, contextSentence) {
 
   if (vocabList.length === 0) {
     grid.innerHTML = `
-      <div class="col-span-full py-8 text-center text-xs text-slate-400 dark:text-zinc-500 italic">
+      <div class="col-span-full py-8 text-center vertx-muted italic">
         Không phát hiện từ vựng học thuật phức tạp hoặc tất cả đều là từ giao tiếp cơ bản.
       </div>
     `;
@@ -6944,37 +6955,37 @@ function renderTranslatorVocabGrid(vocabList, contextSentence) {
     const safeIpa = escapeHtml(item.ipa || `/${cleanWord}/`);
     const safePos = escapeHtml(item.pos || 'word');
     const safeMeaning = escapeHtml(cleanVietnamese(item.meaning_vi || cleanWord));
-    const safeEx = escapeHtml(item.example_sentence || contextSentence || '');
+    const cefrCls = getVertxCefrClass(cefr);
 
     return `
-      <div class="extracted-vocab-card uiv-glass-card uiv-tilt-card bg-slate-50/70 dark:bg-zinc-900/60 p-4 rounded-2xl border border-slate-200/80 dark:border-zinc-800 transition hover:shadow-md flex flex-col justify-between space-y-3 group">
-        <div>
-          <div class="flex items-center justify-between gap-2 mb-1.5">
-            <div class="flex items-center space-x-2 min-w-0">
-              <span class="font-black text-base text-slate-800 dark:text-zinc-100 truncate">${safeWord}</span>
-              <button type="button" onclick="speakTranslatorWordByIndex(${idx})" class="text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 p-1 rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition cursor-pointer" title="Phát âm" aria-label="Phát âm ${safeWord}">
+      <div class="vertx-subcard p-4 flex flex-col justify-between gap-3">
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="font-bold text-base truncate" style="color: var(--ink);">${safeWord}</span>
+              <button type="button" onclick="speakTranslatorWordByIndex(${idx})" class="vertx-icon-btn w-7 h-7" title="Phát âm" aria-label="Phát âm ${safeWord}">
                 <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
               </button>
             </div>
-            <span class="cefr-badge text-[10px] font-black px-2 py-0.5 rounded-md uppercase font-mono">${escapeHtml(cefr)}</span>
+            <span class="${cefrCls}">${escapeHtml(cefr)}</span>
           </div>
 
-          <div class="flex items-center space-x-2 text-xs text-slate-400 dark:text-zinc-400 font-mono mb-2">
+          <div class="flex items-center gap-2 text-xs vertx-muted">
             <span>${safeIpa}</span>
-            <span>&bull;</span>
-            <span class="italic text-indigo-600 dark:text-indigo-400 font-sans">${safePos}</span>
+            <span>·</span>
+            <span>${safePos}</span>
           </div>
 
-          <p class="text-sm font-semibold text-slate-700 dark:text-zinc-200 leading-snug line-clamp-2">
+          <p class="text-sm font-medium line-clamp-2 leading-snug" style="color: var(--ink-2);">
             ${safeMeaning}
           </p>
         </div>
 
-        <div class="pt-2 border-t border-slate-200/50 dark:border-zinc-800/60">
+        <div class="pt-2.5 border-t" style="border-color: var(--line-soft);">
           <button type="button" 
                   id="btn-save-extracted-${idx}" 
                   onclick="saveTranslatorWordByIndex(this, ${idx})" 
-                  class="btn-add-extracted w-full py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5 cursor-pointer ${isSaved ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 cursor-default' : 'bg-white dark:bg-zinc-800 hover:bg-indigo-600 hover:text-white text-slate-700 dark:text-zinc-200 border border-slate-200 dark:border-zinc-700 shadow-sm'}" 
+                  class="${isSaved ? 'vertx-btn-secondary w-full py-2 text-xs cursor-default' : 'vertx-btn-primary w-full py-2 text-xs'}" 
                   ${isSaved ? 'disabled' : ''}>
             <i data-lucide="${isSaved ? 'check' : 'bookmark-plus'}" class="w-3.5 h-3.5"></i>
             <span>${isSaved ? 'Đã trong kho' : '+ Thêm vào thẻ nhớ'}</span>
@@ -7033,7 +7044,7 @@ async function saveTranslatorWordToDeck(btn, word, meaning_vi, ipa, pos, example
     if (res.ok) {
       if (btn) {
         btn.disabled = true;
-        btn.className = 'btn-add-extracted w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center space-x-1.5 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 cursor-default';
+        btn.className = 'vertx-btn-secondary w-full py-2 text-xs cursor-default';
         btn.innerHTML = '<i data-lucide="check" class="w-3.5 h-3.5"></i><span>Đã lưu vào kho</span>';
         refreshIcons(btn);
       }
@@ -7215,30 +7226,34 @@ function renderTopicResults() {
 
   listEl.innerHTML = topicSearchState.items.map((item, idx) => {
     const wordSafe = escapeHtml(item.word || '');
+    const initialChar = escapeHtml(((item.word || '?').trim()[0] || '?').toUpperCase());
     const ipaSafe = item.ipa ? escapeHtml(item.ipa) : '';
     const posSafe = escapeHtml(item.pos || 'vocabulary');
     const cefrSafe = item.cefr_level ? escapeHtml(item.cefr_level) : '';
+    const cefrCls = cefrSafe ? getVertxCefrClass(item.cefr_level) : '';
     const meaningSafe = escapeHtml(item.meaning_vi || '');
     const isSaved = !!item.is_saved;
     const isChecked = topicSearchState.selected.has(idx);
 
     return `
-      <div class="px-5 py-3.5 flex items-start sm:items-center justify-between gap-4 hover:bg-slate-50/70 dark:hover:bg-zinc-900/50 transition-colors">
-        <div class="flex items-start sm:items-center gap-3.5 min-w-0 flex-1">
-          <input type="checkbox" ${isSaved ? 'disabled' : ''} ${isChecked ? 'checked' : ''} onchange="toggleTopicWordSelect(${idx}, this.checked)" class="mt-1 sm:mt-0 rounded border-slate-300 dark:border-zinc-700 text-indigo-600 focus:ring-indigo-500 disabled:opacity-30 cursor-pointer" aria-label="Chọn từ ${wordSafe}">
+      <div class="vertx-topic-row justify-between">
+        <div class="flex items-center gap-3.5 min-w-0 flex-1">
+          <input type="checkbox" ${isSaved ? 'disabled' : ''} ${isChecked ? 'checked' : ''} onchange="toggleTopicWordSelect(${idx}, this.checked)" class="rounded disabled:opacity-30 cursor-pointer flex-shrink-0" aria-label="Chọn từ ${wordSafe}">
+          <span class="vertx-initial-circle" aria-hidden="true">${initialChar}</span>
           <div class="min-w-0 flex-1">
-            <div class="flex items-center flex-wrap gap-x-2.5 gap-y-1">
-              <button type="button" onclick="openTopicWordInThesaurus(${idx})" class="text-base font-bold text-slate-900 dark:text-zinc-100 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer text-left">${wordSafe}</button>
-              <button type="button" onclick="speakTopicWord(${idx})" class="p-1 text-slate-400 hover:text-indigo-600 dark:text-zinc-500 dark:hover:text-indigo-400 rounded-lg transition-colors cursor-pointer" title="Nghe phát âm" aria-label="Nghe phát âm ${wordSafe}">
-                <i data-lucide="volume-2" class="w-4 h-4"></i>
+            <div class="flex items-center flex-wrap gap-x-2 gap-y-1">
+              <button type="button" onclick="openTopicWordInThesaurus(${idx})" class="text-base font-bold text-left cursor-pointer" style="color: var(--ink);">${wordSafe}</button>
+              <button type="button" onclick="speakTopicWord(${idx})" class="vertx-icon-btn w-7 h-7" title="Nghe phát âm" aria-label="Nghe phát âm ${wordSafe}">
+                <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
               </button>
-              ${ipaSafe ? `<span class="text-xs font-mono text-slate-500 dark:text-indigo-300/80">${ipaSafe}</span>` : ''}
-              <span class="text-xs font-medium text-slate-500 dark:text-zinc-400">${posSafe}${cefrSafe ? ` · ${cefrSafe}` : ''}</span>
+              ${ipaSafe ? `<span class="vertx-muted text-xs">${ipaSafe}</span>` : ''}
+              <span class="vertx-badge vertx-badge-neutral py-0.5 px-2 text-[11px]">${posSafe}</span>
+              ${cefrSafe ? `<span class="${cefrCls} py-0.5 px-2 text-[11px]">${cefrSafe}</span>` : ''}
             </div>
-            <p class="text-sm text-slate-700 dark:text-zinc-300 mt-0.5 leading-snug">${meaningSafe}</p>
+            <p class="text-sm mt-0.5 leading-snug" style="color: var(--ink-2);">${meaningSafe}</p>
           </div>
         </div>
-        <button type="button" onclick="saveSingleTopicWord(${idx})" ${isSaved ? 'disabled' : ''} class="flex-shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${isSaved ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 cursor-default' : 'bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white dark:bg-indigo-950/60 dark:hover:bg-indigo-600 dark:text-indigo-300 dark:hover:text-white'}">
+        <button type="button" onclick="saveSingleTopicWord(${idx})" ${isSaved ? 'disabled' : ''} class="${isSaved ? 'vertx-badge vertx-badge-emerald cursor-default' : 'vertx-btn-primary py-1.5 px-3.5 text-xs min-h-[34px]'} flex-shrink-0">
           ${isSaved ? 'Đã lưu' : '+ Lưu'}
         </button>
       </div>

@@ -764,207 +764,143 @@
         </section>
 
         <!-- TAB 6: SMART THESAURUS & DICTIONARY -->
-        <section id="pane-thesaurus" class="tab-pane hidden flex flex-col items-center">
-          <div class="w-full max-w-5xl 2xl:max-w-6xl space-y-6">
+        <section id="pane-thesaurus" class="tab-pane hidden flex flex-col">
+          <div class="w-full space-y-5">
 
-            <!-- Hero Header & Search Section -->
-            <div class="uiv-glass-card bg-white dark:bg-[#0d0d0d] p-6 sm:p-8 rounded-3xl border border-slate-200 dark:border-zinc-800/80 shadow-sm">
-              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100 dark:border-zinc-800/80">
-                <div class="flex items-center space-x-3.5">
-                  <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 to-cyan-500 text-white flex items-center justify-center shadow-md shadow-indigo-200 dark:shadow-none flex-shrink-0">
-                    <i data-lucide="split" class="w-6 h-6"></i>
-                  </div>
-                  <div>
-                    <h2 class="text-xl sm:text-2xl font-black text-slate-800 dark:text-zinc-100 tracking-tight">Tra Cứu Từ Vựng, Từ Đồng Nghĩa &amp; Trái Nghĩa</h2>
-                    <p class="text-xs sm:text-sm text-slate-400 dark:text-zinc-400 mt-0.5">Dịch nghĩa tiếng Việt, phân tích từ đồng nghĩa &amp; phản nghĩa đa chiều với phát âm chuẩn</p>
-                  </div>
+            <!-- Header & Pill Search Card -->
+            <div class="vertx-bento-card p-6 sm:p-7 space-y-5">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b" style="border-color: var(--line-soft);">
+                <div>
+                  <h2 class="vertx-h1">Đồng &amp; trái nghĩa</h2>
+                  <p class="vertx-sub mt-0.5">Tra cứu nghĩa tiếng Việt, phát âm chuẩn và mạng lưới từ đồng nghĩa, trái nghĩa</p>
                 </div>
-                <div class="flex items-center space-x-2">
-                  <span id="thesaurus-engine-badge" class="px-3 py-1.5 text-xs font-bold rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-800/50 flex items-center space-x-1.5">
-                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-indigo-500"></i>
-                    <span>Datamuse + Google GTX</span>
-                  </span>
-                </div>
+                <span id="thesaurus-engine-badge" class="vertx-badge vertx-badge-neutral self-start sm:self-auto">
+                  <span>Datamuse + Google GTX</span>
+                </span>
               </div>
 
-              <!-- UIverse #5: Conic-Glow Futuristic Search Input + UIverse #12 AI Glow Compact Submit -->
-              <div class="mt-6">
-                <div class="uiv-search-glow">
-                  <div class="uiv-glow-halo" aria-hidden="true"></div>
-                  <div class="uiv-glow-ring" aria-hidden="true"></div>
-                  <div class="uiv-search-inner relative flex items-center w-full">
-                    <div class="absolute inset-y-0 left-0 pl-4 sm:pl-5 flex items-center pointer-events-none text-slate-400 dark:text-zinc-500">
-                      <i data-lucide="search" class="w-5 h-5"></i>
-                    </div>
-
-                    <input type="text" id="thesaurus-input" placeholder="Nhập từ vựng tiếng Anh (ví dụ: abundant, optimistic, resilient, courageous)..." class="w-full pl-12 sm:pl-14 pr-40 sm:pr-48 py-3.5 sm:py-4 bg-transparent border-0 rounded-2xl text-slate-800 dark:text-white font-semibold text-base sm:text-lg focus:outline-none transition" onkeydown="if(event.key==='Enter' && !event.isComposing) executeThesaurusSearch(); else if(event.key==='Escape') clearThesaurusInput();" oninput="toggleThesaurusClearBtn(this.value)">
-
-                    <div class="absolute inset-y-0 right-0 pr-2 sm:pr-2.5 flex items-center space-x-1.5">
-                      <button type="button" id="thesaurus-btn-clear" onclick="clearThesaurusInput()" class="hidden p-2 text-slate-400 hover:text-slate-600 dark:text-zinc-500 dark:hover:text-zinc-300 rounded-xl hover:bg-slate-200/60 dark:hover:bg-zinc-800 transition cursor-pointer" title="Xóa từ đang nhập" aria-label="Xóa từ đang nhập">
-                        <i data-lucide="x" class="w-4 h-4"></i>
-                      </button>
-                      <button type="button" onclick="executeThesaurusSearch()" id="thesaurus-btn-submit" class="uiv-ai-glow-btn uiv-ai-glow-btn--compact" aria-label="Tra cứu">
-                        <i data-lucide="search" class="w-4 h-4"></i>
-                        <span>Tra cứu</span>
-                      </button>
-                    </div>
-                  </div>
+              <!-- Flat Pill Search Bar -->
+              <div class="space-y-3">
+                <div class="vertx-search-pill">
+                  <i data-lucide="search" class="w-5 h-5 flex-shrink-0" style="color: var(--ink-3);"></i>
+                  <input type="text" id="thesaurus-input" placeholder="Nhập từ vựng tiếng Anh (ví dụ: abundant, optimistic, resilient, courageous)..." onkeydown="if(event.key==='Enter' && !event.isComposing) executeThesaurusSearch(); else if(event.key==='Escape') clearThesaurusInput();" oninput="toggleThesaurusClearBtn(this.value)">
+                  <button type="button" id="thesaurus-btn-clear" onclick="clearThesaurusInput()" class="vertx-icon-btn hidden" title="Xóa từ đang nhập" aria-label="Xóa từ đang nhập">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                  </button>
+                  <button type="button" onclick="executeThesaurusSearch()" id="thesaurus-btn-submit" class="vertx-btn-primary py-2 px-5 text-sm" aria-label="Tra cứu">
+                    <i data-lucide="search" class="w-4 h-4"></i>
+                    <span>Tra cứu</span>
+                  </button>
                 </div>
 
-                <!-- Quick Suggestion Chips (UIverse #15: Sparkle Hover Pill Buttons) -->
-                <div class="flex items-center flex-wrap gap-2 mt-3.5 text-xs">
-                  <span class="text-slate-400 dark:text-zinc-500 font-medium">Gợi ý từ hay:</span>
-                  <button type="button" onclick="quickThesaurusLookup('abundant')" class="thesaurus-chip uiv-sparkle-chip px-3 py-1 rounded-xl bg-slate-100 hover:bg-indigo-50 dark:bg-zinc-800 dark:hover:bg-indigo-950/40 text-slate-700 dark:text-zinc-300 hover:text-indigo-600 transition cursor-pointer font-medium" aria-label="abundant"><svg class="uiv-sparkle-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M10,21.236,6.755,14.745.264,11.5,6.755,8.255,10,1.764l3.245,6.491L19.736,11.5l-6.491,3.245ZM18,21l1.5,3L21,21l3-1.5L21,18l-1.5-3L18,18l-3,1.5ZM19.333,4.667,20.5,7l1.167-2.333L24,3.5,21.667,2.333,20.5,0,19.333,2.333,17,3.5Z"></path></svg><span class="uiv-sparkle-text">abundant</span></button>
-                  <button type="button" onclick="quickThesaurusLookup('optimistic')" class="thesaurus-chip uiv-sparkle-chip px-3 py-1 rounded-xl bg-slate-100 hover:bg-indigo-50 dark:bg-zinc-800 dark:hover:bg-indigo-950/40 text-slate-700 dark:text-zinc-300 hover:text-indigo-600 transition cursor-pointer font-medium" aria-label="optimistic"><svg class="uiv-sparkle-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M10,21.236,6.755,14.745.264,11.5,6.755,8.255,10,1.764l3.245,6.491L19.736,11.5l-6.491,3.245ZM18,21l1.5,3L21,21l3-1.5L21,18l-1.5-3L18,18l-3,1.5ZM19.333,4.667,20.5,7l1.167-2.333L24,3.5,21.667,2.333,20.5,0,19.333,2.333,17,3.5Z"></path></svg><span class="uiv-sparkle-text">optimistic</span></button>
-                  <button type="button" onclick="quickThesaurusLookup('courageous')" class="thesaurus-chip uiv-sparkle-chip px-3 py-1 rounded-xl bg-slate-100 hover:bg-indigo-50 dark:bg-zinc-800 dark:hover:bg-indigo-950/40 text-slate-700 dark:text-zinc-300 hover:text-indigo-600 transition cursor-pointer font-medium" aria-label="courageous"><svg class="uiv-sparkle-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M10,21.236,6.755,14.745.264,11.5,6.755,8.255,10,1.764l3.245,6.491L19.736,11.5l-6.491,3.245ZM18,21l1.5,3L21,21l3-1.5L21,18l-1.5-3L18,18l-3,1.5ZM19.333,4.667,20.5,7l1.167-2.333L24,3.5,21.667,2.333,20.5,0,19.333,2.333,17,3.5Z"></path></svg><span class="uiv-sparkle-text">courageous</span></button>
-                  <button type="button" onclick="quickThesaurusLookup('resilient')" class="thesaurus-chip uiv-sparkle-chip px-3 py-1 rounded-xl bg-slate-100 hover:bg-indigo-50 dark:bg-zinc-800 dark:hover:bg-indigo-950/40 text-slate-700 dark:text-zinc-300 hover:text-indigo-600 transition cursor-pointer font-medium" aria-label="resilient"><svg class="uiv-sparkle-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M10,21.236,6.755,14.745.264,11.5,6.755,8.255,10,1.764l3.245,6.491L19.736,11.5l-6.491,3.245ZM18,21l1.5,3L21,21l3-1.5L21,18l-1.5-3L18,18l-3,1.5ZM19.333,4.667,20.5,7l1.167-2.333L24,3.5,21.667,2.333,20.5,0,19.333,2.333,17,3.5Z"></path></svg><span class="uiv-sparkle-text">resilient</span></button>
-                  <button type="button" onclick="quickThesaurusLookup('diligent')" class="thesaurus-chip uiv-sparkle-chip px-3 py-1 rounded-xl bg-slate-100 hover:bg-indigo-50 dark:bg-zinc-800 dark:hover:bg-indigo-950/40 text-slate-700 dark:text-zinc-300 hover:text-indigo-600 transition cursor-pointer font-medium" aria-label="diligent"><svg class="uiv-sparkle-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M10,21.236,6.755,14.745.264,11.5,6.755,8.255,10,1.764l3.245,6.491L19.736,11.5l-6.491,3.245ZM18,21l1.5,3L21,21l3-1.5L21,18l-1.5-3L18,18l-3,1.5ZM19.333,4.667,20.5,7l1.167-2.333L24,3.5,21.667,2.333,20.5,0,19.333,2.333,17,3.5Z"></path></svg><span class="uiv-sparkle-text">diligent</span></button>
-                  <button type="button" onclick="quickThesaurusLookup('innovate')" class="thesaurus-chip uiv-sparkle-chip px-3 py-1 rounded-xl bg-slate-100 hover:bg-indigo-50 dark:bg-zinc-800 dark:hover:bg-indigo-950/40 text-slate-700 dark:text-zinc-300 hover:text-indigo-600 transition cursor-pointer font-medium" aria-label="innovate"><svg class="uiv-sparkle-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M10,21.236,6.755,14.745.264,11.5,6.755,8.255,10,1.764l3.245,6.491L19.736,11.5l-6.491,3.245ZM18,21l1.5,3L21,21l3-1.5L21,18l-1.5-3L18,18l-3,1.5ZM19.333,4.667,20.5,7l1.167-2.333L24,3.5,21.667,2.333,20.5,0,19.333,2.333,17,3.5Z"></path></svg><span class="uiv-sparkle-text">innovate</span></button>
-                  <button type="button" onclick="quickThesaurusLookup('accommodate')" class="thesaurus-chip uiv-sparkle-chip px-3 py-1 rounded-xl bg-slate-100 hover:bg-indigo-50 dark:bg-zinc-800 dark:hover:bg-indigo-950/40 text-slate-700 dark:text-zinc-300 hover:text-indigo-600 transition cursor-pointer font-medium" aria-label="accommodate"><svg class="uiv-sparkle-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M10,21.236,6.755,14.745.264,11.5,6.755,8.255,10,1.764l3.245,6.491L19.736,11.5l-6.491,3.245ZM18,21l1.5,3L21,21l3-1.5L21,18l-1.5-3L18,18l-3,1.5ZM19.333,4.667,20.5,7l1.167-2.333L24,3.5,21.667,2.333,20.5,0,19.333,2.333,17,3.5Z"></path></svg><span class="uiv-sparkle-text">accommodate</span></button>
+                <!-- Flat Suggestion Chips -->
+                <div class="flex items-center flex-wrap gap-2">
+                  <span class="vertx-muted font-medium">Gợi ý:</span>
+                  <button type="button" onclick="quickThesaurusLookup('abundant')" class="thesaurus-chip vertx-chip" aria-label="abundant">abundant</button>
+                  <button type="button" onclick="quickThesaurusLookup('optimistic')" class="thesaurus-chip vertx-chip" aria-label="optimistic">optimistic</button>
+                  <button type="button" onclick="quickThesaurusLookup('courageous')" class="thesaurus-chip vertx-chip" aria-label="courageous">courageous</button>
+                  <button type="button" onclick="quickThesaurusLookup('resilient')" class="thesaurus-chip vertx-chip" aria-label="resilient">resilient</button>
+                  <button type="button" onclick="quickThesaurusLookup('diligent')" class="thesaurus-chip vertx-chip" aria-label="diligent">diligent</button>
+                  <button type="button" onclick="quickThesaurusLookup('innovate')" class="thesaurus-chip vertx-chip" aria-label="innovate">innovate</button>
+                  <button type="button" onclick="quickThesaurusLookup('accommodate')" class="thesaurus-chip vertx-chip" aria-label="accommodate">accommodate</button>
                 </div>
               </div>
             </div>
 
-            <!-- Initial Placeholder / Empty State (UIverse #13: 3D Rotating Cube) -->
-            <div id="thesaurus-empty-state" class="uiv-glass-card bg-white dark:bg-[#0d0d0d] p-10 sm:p-16 rounded-3xl border border-slate-200 dark:border-zinc-800/80 text-center space-y-4 shadow-sm">
-              <div class="uiv-cube-scene" aria-hidden="true">
-                <div class="uiv-cube-3d">
-                  <div></div><div></div><div></div><div></div><div></div><div></div>
-                </div>
+            <!-- Flat Empty State -->
+            <div id="thesaurus-empty-state" class="vertx-bento-card vertx-empty">
+              <div class="vertx-empty-icon">
+                <i data-lucide="split" class="w-7 h-7"></i>
               </div>
-              <h3 class="text-xl font-bold text-slate-800 dark:text-zinc-100">Bắt đầu tra từ vựng ngay</h3>
-              <p class="text-sm text-slate-400 dark:text-zinc-400 max-w-md mx-auto leading-relaxed">
-                Nhập một từ tiếng Anh vào thanh tìm kiếm ở trên hoặc bấm vào các từ gợi ý để xem nghĩa tiếng Việt, phân tích phát âm và danh sách đầy đủ từ đồng nghĩa &amp; trái nghĩa.
+              <h3 class="vertx-h2">Bắt đầu tra cứu từ vựng</h3>
+              <p class="vertx-sub max-w-md mx-auto">
+                Nhập một từ tiếng Anh ở thanh tìm kiếm phía trên hoặc chọn một gợi ý để xem nghĩa tiếng Việt, phiên âm và danh sách từ đồng nghĩa, trái nghĩa.
               </p>
             </div>
 
-            <!-- Loading State (UIverse #6: Bouncing 3-Circle Dots Loader) -->
-            <div id="thesaurus-loading-state" class="hidden uiv-glass-card bg-white dark:bg-[#0d0d0d] p-12 rounded-3xl border border-slate-200 dark:border-zinc-800/80 text-center space-y-4 shadow-sm">
-              <div class="uiv-bounce-loader" aria-hidden="true">
-                <div class="uiv-dot"></div>
-                <div class="uiv-dot"></div>
-                <div class="uiv-dot"></div>
-                <div class="uiv-dot-shadow"></div>
-                <div class="uiv-dot-shadow"></div>
-                <div class="uiv-dot-shadow"></div>
-              </div>
-              <p class="text-base font-bold text-slate-700 dark:text-zinc-200">Đang tra cứu từ điển và tổng hợp từ đồng/trái nghĩa...</p>
-              <p class="text-xs text-slate-400 dark:text-zinc-500">Đang dịch nghĩa tiếng Việt và phân tích mạng lưới ngữ nghĩa</p>
+            <!-- Flat Loading State -->
+            <div id="thesaurus-loading-state" class="vertx-bento-card vertx-empty hidden">
+              <div class="vertx-spinner" aria-hidden="true"></div>
+              <p class="text-sm font-semibold" style="color: var(--ink);">Đang tra cứu từ điển và tổng hợp từ đồng/trái nghĩa...</p>
+              <p class="vertx-muted">Đang đối chiếu nghĩa tiếng Việt và mạng lưới ngữ nghĩa</p>
             </div>
 
-            <!-- Error State -->
+            <!-- Error State (Direct sibling of #thesaurus-result-container) -->
             <div id="thesaurus-error-state" class="hidden"></div>
 
             <!-- Result Container -->
-            <div id="thesaurus-result-container" class="hidden space-y-6">
-              <!-- Main Word Overview Card (UIverse #4 Glowing Card + Tilt Spotlight) -->
-              <div class="uiv-glow-card uiv-tilt-card bg-gradient-to-br from-white to-indigo-50/40 dark:from-[#0f1422] dark:to-[#090d16] p-6 sm:p-8 rounded-3xl border border-indigo-100 dark:border-indigo-900/40 shadow-sm relative">
+            <div id="thesaurus-result-container" class="hidden space-y-5">
+              <!-- Headword Bento Card -->
+              <div class="vertx-bento-card p-6 sm:p-8">
                 <div class="flex flex-col md:flex-row md:items-start justify-between gap-6">
-                  <div class="space-y-3 flex-1">
-                    <div class="flex items-center space-x-3 flex-wrap gap-y-2">
-                      <h2 id="thesaurus-headword" class="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white tracking-tight">word</h2>
-                      <div class="uiv-tooltip-wrap">
-                        <button type="button" onclick="speakThesaurusHeadword()" class="uiv-pill-btn p-2.5 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900 text-indigo-600 dark:text-indigo-300 rounded-full transition cursor-pointer shadow-sm" aria-label="Nghe phát âm">
-                          <i data-lucide="volume-2" class="w-5 h-5"></i>
-                        </button>
-                        <span class="uiv-tooltip" role="tooltip">Nghe phát âm</span>
-                      </div>
-                      <!-- UIverse #14: Audio Equalizer Wave Bars -->
-                      <div class="uiv-audio-wave" aria-hidden="true">
-                        <span class="uiv-wave-bar"></span>
-                        <span class="uiv-wave-bar"></span>
-                        <span class="uiv-wave-bar"></span>
-                        <span class="uiv-wave-bar"></span>
-                        <span class="uiv-wave-bar"></span>
-                      </div>
-                      <span id="thesaurus-ipa" class="text-sm sm:text-base font-mono text-slate-500 dark:text-indigo-300/90 font-medium tracking-wide">/.../</span>
+                  <div class="space-y-3 flex-1 min-w-0">
+                    <div class="flex items-center gap-3 flex-wrap">
+                      <h2 id="thesaurus-headword" class="text-3xl sm:text-4xl font-bold tracking-tight" style="color: var(--ink);">word</h2>
+                      <button type="button" onclick="speakThesaurusHeadword()" class="vertx-nav-circle" title="Nghe phát âm" aria-label="Nghe phát âm">
+                        <i data-lucide="volume-2" class="w-4 h-4"></i>
+                      </button>
+                      <span id="thesaurus-ipa" class="vertx-sub text-sm sm:text-base font-medium">/.../</span>
                     </div>
 
-                    <div class="flex items-center space-x-2.5 flex-wrap gap-y-1.5">
-                      <span id="thesaurus-pos" class="px-3 py-1 text-xs font-bold uppercase rounded-full bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 border border-transparent dark:border-white/10">adjective</span>
-                      <span id="thesaurus-level" class="px-3 py-1 text-xs font-bold rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-500/30">—</span>
-                      <span class="uiv-burst-wrap inline-flex items-center gap-1.5">
-                        <!-- UIverse #24: SVG Stroke-Draw Checkmark -->
-                        <svg class="uiv-stroke-check pointer-events-none" viewBox="0 0 64 64" height="16" width="16" aria-hidden="true">
-                          <path d="M 0 16 V 56 A 8 8 90 0 0 8 64 H 56 A 8 8 90 0 0 64 56 V 8 A 8 8 90 0 0 56 0 H 8 A 8 8 90 0 0 0 8 V 16 L 32 48 L 64 16 V 8 A 8 8 90 0 0 56 0 H 8 A 8 8 90 0 0 0 8 V 56 A 8 8 90 0 0 8 64 H 56 A 8 8 90 0 0 64 56 V 16" pathLength="575.0541381835938" class="uiv-stroke-path"></path>
-                        </svg>
-                        <span id="thesaurus-saved-badge" class="px-3 py-1 text-xs font-bold rounded-full bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 border border-transparent dark:border-white/10">Chưa lưu</span>
-                        <svg class="uiv-celebrate-svg" viewBox="0 0 100 100" aria-hidden="true"><polygon points="10,10 20,20"></polygon><polygon points="10,50 20,50"></polygon><polygon points="20,80 30,70"></polygon><polygon points="90,10 80,20"></polygon><polygon points="90,50 80,50"></polygon><polygon points="80,80 70,70"></polygon></svg>
-                      </span>
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span id="thesaurus-pos" class="vertx-badge vertx-badge-neutral">adjective</span>
+                      <span id="thesaurus-level" class="vertx-badge vertx-badge-sky">—</span>
+                      <span id="thesaurus-saved-badge" class="vertx-badge vertx-badge-neutral">Chưa lưu</span>
                     </div>
 
-                    <div class="pt-2">
-                      <p class="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-400">Nghĩa tiếng Việt:</p>
-                      <h3 id="thesaurus-meaning-vi" class="text-xl sm:text-2xl lg:text-3xl font-bold text-amber-700 dark:text-amber-400 mt-1 leading-relaxed tracking-tight">...</h3>
+                    <div class="pt-1">
+                      <p class="vertx-muted font-semibold">Nghĩa tiếng Việt</p>
+                      <h3 id="thesaurus-meaning-vi" class="text-xl sm:text-2xl font-bold mt-1 leading-snug" style="color: var(--ink);">...</h3>
                     </div>
 
                     <!-- Context Example Box -->
-                    <div id="thesaurus-example-box" class="bg-white/80 dark:bg-black/40 p-4 sm:p-5 rounded-2xl border border-slate-200/80 dark:border-white/[0.08] backdrop-blur-sm space-y-1.5">
-                      <p class="text-xs font-semibold uppercase text-indigo-600 dark:text-indigo-400 tracking-wider">Câu ví dụ ngữ cảnh:</p>
-                      <p id="thesaurus-example-en" class="text-sm sm:text-base italic text-slate-800 dark:text-zinc-100 leading-relaxed font-medium">"..."</p>
-                      <p id="thesaurus-example-vi" class="text-xs sm:text-sm text-slate-600 dark:text-zinc-300 leading-relaxed mt-1">"..."</p>
+                    <div id="thesaurus-example-box" class="vertx-subcard p-4 space-y-1">
+                      <p class="vertx-muted font-semibold">Câu ví dụ ngữ cảnh</p>
+                      <p id="thesaurus-example-en" class="text-sm sm:text-base italic leading-relaxed font-medium" style="color: var(--ink);">"..."</p>
+                      <p id="thesaurus-example-vi" class="text-xs sm:text-sm leading-relaxed" style="color: var(--ink-2);">"..."</p>
                     </div>
                   </div>
 
-                  <!-- Quick Action Card -->
-                  <div class="flex-shrink-0 flex flex-col space-y-2.5 sm:min-w-[200px]">
-                    <button type="button" id="thesaurus-btn-add-deck" onclick="saveCurrentThesaurusToDeck()" class="uiv-cta-btn uiv-cta-btn--block w-full font-bold text-sm cursor-pointer" aria-label="+ Thêm vào Flashcards">
-                      <span class="uiv-cta-label">+ Thêm vào Flashcards</span>
-                      <span class="uiv-cta-icon" aria-hidden="true">
-                        <svg fill="currentColor" viewBox="0 0 24 24" class="w-4 h-4">
-                          <path clip-rule="evenodd" fill-rule="evenodd" d="M12 2.25c-5.385 0-9.75 4.365-9.75 9.75s4.365 9.75 9.75 9.75 9.75-4.365 9.75-9.75S17.385 2.25 12 2.25zm4.28 10.28a.75.75 0 000-1.06l-3-3a.75.75 0 10-1.06 1.06l1.72 1.72H8.25a.75.75 0 000 1.5h5.69l-1.72 1.72a.75.75 0 101.06 1.06l3-3z"></path>
-                        </svg>
-                      </span>
+                  <div class="flex-shrink-0 flex flex-col gap-2 sm:min-w-[210px]">
+                    <button type="button" id="thesaurus-btn-add-deck" onclick="saveCurrentThesaurusToDeck()" class="vertx-btn-primary w-full" aria-label="+ Thêm vào Flashcards">
+                      <i data-lucide="bookmark-plus" class="w-4 h-4"></i>
+                      <span>+ Thêm vào Flashcards</span>
                     </button>
                   </div>
                 </div>
               </div>
 
-              <!-- 2 Columns: Synonyms & Antonyms -->
-              <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-
-                <!-- Left: Synonyms Column (Tông Indigo/Emerald) -->
-                <div class="uiv-glass-card bg-white dark:bg-[#0d0d0d] p-6 sm:p-7 rounded-3xl border border-slate-200 dark:border-zinc-800/80 shadow-sm flex flex-col">
-                  <div class="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-zinc-800 mb-4">
-                    <div class="flex items-center space-x-2.5">
-                      <div class="p-2 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 rounded-xl">
-                        <i data-lucide="check-circle-2" class="w-5 h-5"></i>
-                      </div>
-                      <div>
-                        <h3 class="text-base sm:text-lg font-bold text-slate-800 dark:text-zinc-100">Từ Đồng Nghĩa (Synonyms)</h3>
-                        <p class="text-xs text-slate-400 dark:text-zinc-400">Các từ mang ý nghĩa tương đương hoặc bổ trợ</p>
-                      </div>
+              <!-- 2 Parallel Bento Cards: Synonyms (Emerald) & Antonyms (Rose) -->
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                <!-- Left: Synonyms -->
+                <div class="vertx-bento-card p-6 flex flex-col">
+                  <div class="flex items-center justify-between pb-4 border-b mb-4" style="border-color: var(--line-soft);">
+                    <div>
+                      <h3 class="vertx-h2" style="color: var(--emerald-ink);">Từ đồng nghĩa (Synonyms)</h3>
+                      <p class="vertx-muted mt-0.5">Các từ mang ý nghĩa tương đương hoặc bổ trợ</p>
                     </div>
-                    <span id="thesaurus-syn-count" class="px-3 py-1 text-xs font-bold rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300">0 từ</span>
+                    <span id="thesaurus-syn-count" class="vertx-badge vertx-badge-emerald">0 từ</span>
                   </div>
 
-                  <!-- Synonyms Grid / List -->
                   <div id="thesaurus-synonyms-grid" class="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2.5 overflow-y-auto max-h-[520px] pr-1">
                     <!-- Rendered dynamically -->
                   </div>
                 </div>
 
-                <!-- Right: Antonyms Column (Tông Rose/Amber) -->
-                <div class="uiv-glass-card bg-white dark:bg-[#0d0d0d] p-6 sm:p-7 rounded-3xl border border-slate-200 dark:border-zinc-800/80 shadow-sm flex flex-col">
-                  <div class="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-zinc-800 mb-4">
-                    <div class="flex items-center space-x-2.5">
-                      <div class="p-2 bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 rounded-xl">
-                        <i data-lucide="shuffle" class="w-5 h-5"></i>
-                      </div>
-                      <div>
-                        <h3 class="text-base sm:text-lg font-bold text-slate-800 dark:text-zinc-100">Từ Trái Nghĩa (Antonyms)</h3>
-                        <p class="text-xs text-slate-400 dark:text-zinc-400">Các từ mang ý nghĩa đối nghịch hoặc trái ngược</p>
-                      </div>
+                <!-- Right: Antonyms -->
+                <div class="vertx-bento-card p-6 flex flex-col">
+                  <div class="flex items-center justify-between pb-4 border-b mb-4" style="border-color: var(--line-soft);">
+                    <div>
+                      <h3 class="vertx-h2" style="color: var(--rose-ink);">Từ trái nghĩa (Antonyms)</h3>
+                      <p class="vertx-muted mt-0.5">Các từ mang ý nghĩa đối nghịch hoặc trái ngược</p>
                     </div>
-                    <span id="thesaurus-ant-count" class="px-3 py-1 text-xs font-bold rounded-full bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300">0 từ</span>
+                    <span id="thesaurus-ant-count" class="vertx-badge vertx-badge-rose">0 từ</span>
                   </div>
 
-                  <!-- Antonyms Grid / List -->
                   <div id="thesaurus-antonyms-grid" class="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2.5 overflow-y-auto max-h-[520px] pr-1">
                     <!-- Rendered dynamically -->
                   </div>
                 </div>
-
               </div>
             </div>
 
@@ -972,413 +908,329 @@
         </section>
 
         <!-- TAB TOPICS: TOPIC VOCABULARY SEARCH -->
-        <section id="pane-topics" class="tab-pane hidden flex flex-col items-center">
-          <div class="w-full max-w-5xl 2xl:max-w-6xl space-y-6">
-              <div class="uiv-glass-card bg-white dark:bg-[#0d0d0d] p-6 sm:p-8 rounded-3xl border border-slate-200 dark:border-zinc-800/80 shadow-sm space-y-5">
-                <div class="pb-4 border-b border-slate-100 dark:border-zinc-800/80">
-                  <h2 class="text-xl sm:text-2xl font-black text-slate-800 dark:text-zinc-100 tracking-tight">Tìm Từ Vựng Theo Chủ Đề</h2>
-                  <p class="text-xs sm:text-sm text-slate-500 dark:text-zinc-400 mt-1">Nhập chủ đề bằng tiếng Anh hoặc tiếng Việt để lọc từ kho 208.867 từ và mở rộng ngữ nghĩa</p>
-                </div>
+        <section id="pane-topics" class="tab-pane hidden flex flex-col">
+          <div class="w-full space-y-5">
+            <div class="vertx-bento-card p-6 sm:p-7 space-y-5">
+              <div class="pb-4 border-b" style="border-color: var(--line-soft);">
+                <h2 class="vertx-h1">Tìm từ vựng theo chủ đề</h2>
+                <p class="vertx-sub mt-0.5">Nhập chủ đề bằng tiếng Anh hoặc tiếng Việt để lọc từ kho 208.867 từ và mở rộng ngữ nghĩa</p>
+              </div>
 
-                <div class="uiv-search-glow">
-                  <div class="uiv-glow-halo" aria-hidden="true"></div>
-                  <div class="uiv-glow-ring" aria-hidden="true"></div>
-                  <div class="uiv-search-inner relative flex items-center w-full">
-                    <div class="absolute inset-y-0 left-0 pl-4 sm:pl-5 flex items-center pointer-events-none text-slate-400 dark:text-zinc-500">
-                      <i data-lucide="search" class="w-5 h-5"></i>
-                    </div>
-                    <input type="text" id="topic-search-input" placeholder="Nhập chủ đề tự do (vd: môi trường, finance, du lịch, phỏng vấn xin việc...)" class="w-full pl-12 sm:pl-14 pr-36 sm:pr-44 py-3.5 sm:py-4 bg-transparent border-0 rounded-2xl text-slate-800 dark:text-white font-semibold text-base sm:text-lg focus:outline-none transition-colors" onkeydown="if(event.key==='Enter' && !event.isComposing) executeTopicSearch(); else if(event.key==='Escape') clearTopicInput();" oninput="toggleTopicClearBtn(this.value)">
-                    <div class="absolute inset-y-0 right-0 pr-2 sm:pr-2.5 flex items-center space-x-1.5">
-                      <button type="button" id="topic-btn-clear" onclick="clearTopicInput()" class="hidden p-2 text-slate-400 hover:text-slate-600 dark:text-zinc-500 dark:hover:text-zinc-300 rounded-xl hover:bg-slate-200/60 dark:hover:bg-zinc-800 transition-colors cursor-pointer" title="Xóa chủ đề đang nhập" aria-label="Xóa chủ đề đang nhập">
-                        <i data-lucide="x" class="w-4 h-4"></i>
-                      </button>
-                      <button type="button" onclick="executeTopicSearch()" id="topic-btn-submit" class="uiv-ai-glow-btn uiv-ai-glow-btn--compact" aria-label="Tìm kiếm theo chủ đề">
-                        <i data-lucide="search" class="w-4 h-4"></i>
-                        <span>Tìm kiếm</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
+              <div class="vertx-search-pill">
+                <i data-lucide="search" class="w-5 h-5 flex-shrink-0" style="color: var(--ink-3);"></i>
+                <input type="text" id="topic-search-input" placeholder="Nhập chủ đề tự do (vd: môi trường, finance, du lịch, phỏng vấn xin việc...)" onkeydown="if(event.key==='Enter' && !event.isComposing) executeTopicSearch(); else if(event.key==='Escape') clearTopicInput();" oninput="toggleTopicClearBtn(this.value)">
+                <button type="button" id="topic-btn-clear" onclick="clearTopicInput()" class="vertx-icon-btn hidden" title="Xóa chủ đề đang nhập" aria-label="Xóa chủ đề đang nhập">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+                <button type="button" onclick="executeTopicSearch()" id="topic-btn-submit" class="vertx-btn-primary py-2 px-5 text-sm" aria-label="Tìm kiếm theo chủ đề">
+                  <i data-lucide="search" class="w-4 h-4"></i>
+                  <span>Tìm kiếm</span>
+                </button>
+              </div>
 
-                <div class="flex items-center flex-wrap gap-2 text-xs">
-                  <span class="text-slate-500 dark:text-zinc-400 font-medium">Chủ đề phổ biến:</span>
-                  <button type="button" onclick="quickTopicSearch('kinh tế')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-50 dark:bg-zinc-800 dark:hover:bg-indigo-950/50 text-slate-700 dark:text-zinc-300 hover:text-indigo-600 dark:hover:text-indigo-300 transition-colors cursor-pointer font-medium">Kinh tế</button>
-                  <button type="button" onclick="quickTopicSearch('công nghệ')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-50 dark:bg-zinc-800 dark:hover:bg-indigo-950/50 text-slate-700 dark:text-zinc-300 hover:text-indigo-600 dark:hover:text-indigo-300 transition-colors cursor-pointer font-medium">Công nghệ</button>
-                  <button type="button" onclick="quickTopicSearch('y học')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-50 dark:bg-zinc-800 dark:hover:bg-indigo-950/50 text-slate-700 dark:text-zinc-300 hover:text-indigo-600 dark:hover:text-indigo-300 transition-colors cursor-pointer font-medium">Y học</button>
-                  <button type="button" onclick="quickTopicSearch('môi trường')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-50 dark:bg-zinc-800 dark:hover:bg-indigo-950/50 text-slate-700 dark:text-zinc-300 hover:text-indigo-600 dark:hover:text-indigo-300 transition-colors cursor-pointer font-medium">Môi trường</button>
-                  <button type="button" onclick="quickTopicSearch('du lịch')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-50 dark:bg-zinc-800 dark:hover:bg-indigo-950/50 text-slate-700 dark:text-zinc-300 hover:text-indigo-600 dark:hover:text-indigo-300 transition-colors cursor-pointer font-medium">Du lịch</button>
-                  <button type="button" onclick="quickTopicSearch('giáo dục')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-50 dark:bg-zinc-800 dark:hover:bg-indigo-950/50 text-slate-700 dark:text-zinc-300 hover:text-indigo-600 dark:hover:text-indigo-300 transition-colors cursor-pointer font-medium">Giáo dục</button>
-                  <button type="button" onclick="quickTopicSearch('thể thao')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-50 dark:bg-zinc-800 dark:hover:bg-indigo-950/50 text-slate-700 dark:text-zinc-300 hover:text-indigo-600 dark:hover:text-indigo-300 transition-colors cursor-pointer font-medium">Thể thao</button>
-                  <button type="button" onclick="quickTopicSearch('âm nhạc')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-50 dark:bg-zinc-800 dark:hover:bg-indigo-950/50 text-slate-700 dark:text-zinc-300 hover:text-indigo-600 dark:hover:text-indigo-300 transition-colors cursor-pointer font-medium">Âm nhạc</button>
-                  <button type="button" onclick="quickTopicSearch('pháp lý')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-50 dark:bg-zinc-800 dark:hover:bg-indigo-950/50 text-slate-700 dark:text-zinc-300 hover:text-indigo-600 dark:hover:text-indigo-300 transition-colors cursor-pointer font-medium">Pháp lý</button>
-                  <button type="button" onclick="quickTopicSearch('ẩm thực')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-50 dark:bg-zinc-800 dark:hover:bg-indigo-950/50 text-slate-700 dark:text-zinc-300 hover:text-indigo-600 dark:hover:text-indigo-300 transition-colors cursor-pointer font-medium">Ẩm thực</button>
-                </div>
+              <div class="flex items-center flex-wrap gap-2">
+                <span class="vertx-muted font-medium">Chủ đề phổ biến:</span>
+                <button type="button" onclick="quickTopicSearch('kinh tế')" class="vertx-chip">Kinh tế</button>
+                <button type="button" onclick="quickTopicSearch('công nghệ')" class="vertx-chip">Công nghệ</button>
+                <button type="button" onclick="quickTopicSearch('y học')" class="vertx-chip">Y học</button>
+                <button type="button" onclick="quickTopicSearch('môi trường')" class="vertx-chip">Môi trường</button>
+                <button type="button" onclick="quickTopicSearch('du lịch')" class="vertx-chip">Du lịch</button>
+                <button type="button" onclick="quickTopicSearch('giáo dục')" class="vertx-chip">Giáo dục</button>
+                <button type="button" onclick="quickTopicSearch('thể thao')" class="vertx-chip">Thể thao</button>
+                <button type="button" onclick="quickTopicSearch('âm nhạc')" class="vertx-chip">Âm nhạc</button>
+                <button type="button" onclick="quickTopicSearch('pháp lý')" class="vertx-chip">Pháp lý</button>
+                <button type="button" onclick="quickTopicSearch('ẩm thực')" class="vertx-chip">Ẩm thực</button>
+              </div>
 
-                <!-- Filter & Batch Toolbar -->
-                <div class="pt-3 border-t border-slate-100 dark:border-zinc-800/80 flex flex-wrap items-center justify-between gap-3">
-                  <div class="flex flex-wrap items-center gap-3">
-                    <select id="topic-pos-filter" aria-label="Lọc từ loại theo chủ đề" onchange="if(document.getElementById('topic-search-input').value.trim()) executeTopicSearch()" class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs sm:text-sm font-medium text-slate-700 dark:text-zinc-200 focus:outline-none">
-                      <option value="">Tất cả từ loại</option>
-                      <option value="noun">Danh từ (noun)</option>
-                      <option value="verb">Động từ (verb)</option>
-                      <option value="adjective">Tính từ (adj)</option>
-                      <option value="adverb">Trạng từ (adv)</option>
-                    </select>
-                    <label class="inline-flex items-center space-x-2 text-xs sm:text-sm font-medium text-slate-600 dark:text-zinc-300 cursor-pointer select-none">
-                      <input type="checkbox" id="topic-cefr-only" onchange="if(document.getElementById('topic-search-input').value.trim()) executeTopicSearch()" class="rounded border-slate-300 dark:border-zinc-700 text-indigo-600 focus:ring-indigo-500">
-                      <span>Chỉ từ thông dụng CEFR</span>
-                    </label>
-                  </div>
-                  <div class="flex items-center gap-3">
-                    <span id="topic-result-meta" class="text-xs text-slate-500 dark:text-zinc-400 font-medium" style="font-variant-numeric: tabular-nums;"></span>
-                    <button type="button" id="topic-save-selected-btn" onclick="saveSelectedTopicWords()" disabled class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold transition-colors cursor-pointer" style="font-variant-numeric: tabular-nums;">
-                      Lưu đã chọn (0)
-                    </button>
-                  </div>
+              <!-- Filter & Batch Toolbar -->
+              <div class="pt-3 border-t flex flex-wrap items-center justify-between gap-3" style="border-color: var(--line-soft);">
+                <div class="flex flex-wrap items-center gap-3">
+                  <select id="topic-pos-filter" aria-label="Lọc từ loại theo chủ đề" onchange="if(document.getElementById('topic-search-input').value.trim()) executeTopicSearch()" class="vertx-select text-xs sm:text-sm font-medium py-2 px-3 cursor-pointer">
+                    <option value="">Tất cả từ loại</option>
+                    <option value="noun">Danh từ (noun)</option>
+                    <option value="verb">Động từ (verb)</option>
+                    <option value="adjective">Tính từ (adj)</option>
+                    <option value="adverb">Trạng từ (adv)</option>
+                  </select>
+                  <label class="inline-flex items-center gap-2 text-xs sm:text-sm font-medium cursor-pointer select-none" style="color: var(--ink-2);">
+                    <input type="checkbox" id="topic-cefr-only" onchange="if(document.getElementById('topic-search-input').value.trim()) executeTopicSearch()" class="rounded cursor-pointer">
+                    <span>Chỉ từ thông dụng CEFR</span>
+                  </label>
+                </div>
+                <div class="flex items-center gap-3">
+                  <span id="topic-result-meta" class="vertx-muted font-medium"></span>
+                  <button type="button" id="topic-save-selected-btn" onclick="saveSelectedTopicWords()" disabled class="vertx-btn-primary py-2 px-4 text-xs">
+                    Lưu đã chọn (0)
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Topic Results Bento Card -->
+            <div class="vertx-bento-card overflow-hidden">
+              <div id="topic-empty-state" class="vertx-empty">
+                <div class="vertx-empty-icon">
+                  <i data-lucide="compass" class="w-7 h-7"></i>
+                </div>
+                <h3 class="vertx-h2">Khám phá từ vựng theo chủ đề</h3>
+                <p class="vertx-sub max-w-md mx-auto">Nhập một chủ đề bất kỳ bằng tiếng Anh hoặc tiếng Việt ở trên để tìm các từ liên quan và lưu thẳng vào Flashcards.</p>
+              </div>
+
+              <div id="topic-loading-state" class="vertx-empty hidden">
+                <div class="vertx-spinner" aria-hidden="true"></div>
+                <p class="text-sm font-semibold" style="color: var(--ink);">Đang tìm từ vựng theo chủ đề trong kho 208.867 từ...</p>
+              </div>
+
+              <div id="topic-no-results" class="vertx-empty hidden">
+                <div class="vertx-empty-icon">
+                  <i data-lucide="search-x" class="w-7 h-7"></i>
+                </div>
+                <h3 class="vertx-h2">Không tìm thấy từ phù hợp cho chủ đề này</h3>
+                <p class="vertx-sub">Thử tắt bộ lọc CEFR hoặc chọn nhanh một chủ đề gợi ý:</p>
+                <div class="flex items-center justify-center flex-wrap gap-2 pt-1">
+                  <button type="button" onclick="quickTopicSearch('environment')" class="vertx-chip">environment</button>
+                  <button type="button" onclick="quickTopicSearch('finance')" class="vertx-chip">finance</button>
+                  <button type="button" onclick="quickTopicSearch('du lịch')" class="vertx-chip">du lịch</button>
+                  <button type="button" onclick="quickTopicSearch('công nghệ')" class="vertx-chip">công nghệ</button>
                 </div>
               </div>
 
-              <!-- Topic Results Shell -->
-              <div class="uiv-glass-card bg-white dark:bg-[#0d0d0d] rounded-3xl border border-slate-200 dark:border-zinc-800/80 shadow-sm overflow-hidden">
-                <div id="topic-empty-state" class="p-10 sm:p-14 text-center space-y-2">
-                  <h3 class="text-lg font-bold text-slate-800 dark:text-zinc-100">Khám phá từ vựng theo chủ đề</h3>
-                  <p class="text-sm text-slate-500 dark:text-zinc-400 max-w-md mx-auto">Nhập một chủ đề bất kỳ bằng tiếng Anh hoặc tiếng Việt ở trên để tìm các từ liên quan và lưu thẳng vào Flashcards.</p>
+              <div id="topic-results-wrap" class="hidden">
+                <div class="px-5 py-3 border-b flex items-center justify-between gap-2 flex-wrap text-xs" style="background-color: var(--surface-2); border-color: var(--line); color: var(--ink-2);">
+                  <label class="inline-flex items-center gap-2 cursor-pointer font-semibold">
+                    <input type="checkbox" id="topic-select-all" onchange="toggleSelectAllTopicWords(this.checked)" class="rounded cursor-pointer">
+                    <span>Chọn tất cả từ chưa lưu</span>
+                  </label>
+                  <span class="vertx-muted">Bấm vào từ để xem đồng/trái nghĩa chi tiết</span>
                 </div>
-
-                <div id="topic-loading-state" class="hidden p-12 text-center space-y-4">
-                  <div class="uiv-bounce-loader" aria-hidden="true">
-                    <div class="uiv-dot"></div><div class="uiv-dot"></div><div class="uiv-dot"></div>
-                    <div class="uiv-dot-shadow"></div><div class="uiv-dot-shadow"></div><div class="uiv-dot-shadow"></div>
-                  </div>
-                  <p class="text-sm font-bold text-slate-700 dark:text-zinc-200">Đang tìm từ vựng theo chủ đề trong kho 208.867 từ...</p>
-                </div>
-
-                <div id="topic-no-results" class="hidden p-10 text-center space-y-3">
-                  <h3 class="text-base font-bold text-slate-800 dark:text-zinc-100">Không tìm thấy từ phù hợp cho chủ đề này</h3>
-                  <p class="text-xs sm:text-sm text-slate-500 dark:text-zinc-400">Thử tắt bộ lọc CEFR/từ loại hoặc chọn nhanh một chủ đề gợi ý:</p>
-                  <div class="flex items-center justify-center flex-wrap gap-2 pt-1 text-xs">
-                    <button type="button" onclick="quickTopicSearch('environment')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-50 dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 font-medium cursor-pointer transition-colors">environment</button>
-                    <button type="button" onclick="quickTopicSearch('finance')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-50 dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 font-medium cursor-pointer transition-colors">finance</button>
-                    <button type="button" onclick="quickTopicSearch('du lịch')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-50 dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 font-medium cursor-pointer transition-colors">du lịch</button>
-                    <button type="button" onclick="quickTopicSearch('công nghệ')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-50 dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 font-medium cursor-pointer transition-colors">công nghệ</button>
-                  </div>
-                </div>
-
-                <div id="topic-results-wrap" class="hidden">
-                  <div class="px-5 py-3 bg-slate-50/70 dark:bg-zinc-900/60 border-b border-slate-100 dark:border-zinc-800/80 flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
-                    <label class="inline-flex items-center space-x-2 cursor-pointer font-semibold">
-                      <input type="checkbox" id="topic-select-all" onchange="toggleSelectAllTopicWords(this.checked)" class="rounded border-slate-300 dark:border-zinc-700 text-indigo-600 focus:ring-indigo-500">
-                      <span>Chọn tất cả từ chưa lưu</span>
-                    </label>
-                    <span>Bấm vào từ để xem đồng/trái nghĩa chi tiết</span>
-                  </div>
-                  <div id="topic-results-list" class="divide-y divide-slate-100 dark:divide-zinc-800/70"></div>
-                </div>
+                <div id="topic-results-list" class="divide-y" style="border-color: var(--line-soft);"></div>
               </div>
+            </div>
           </div>
         </section>
 
-        <!-- TAB 7: SMART TRANSLATION & SENTENCE ANALYSIS (VOCABMASTER PRO) -->
-        <section id="pane-translator" class="tab-pane hidden flex-1 flex flex-col items-center">
-          <div class="w-full max-w-5xl 2xl:max-w-6xl space-y-6">
+        <!-- TAB 7: SMART TRANSLATION & SENTENCE ANALYSIS -->
+        <section id="pane-translator" class="tab-pane hidden flex-1 flex flex-col">
+          <div class="w-full space-y-5">
 
-            <!-- Header & Control Bar -->
-            <div class="uiv-glass-card bg-white dark:bg-[#0d0d0d] p-6 sm:p-8 rounded-3xl border border-slate-200 dark:border-zinc-800/80 shadow-sm">
-              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100 dark:border-zinc-800/80">
-                <div class="flex items-center space-x-3.5">
-                  <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-500 text-white flex items-center justify-center shadow-md shadow-indigo-200 dark:shadow-none flex-shrink-0">
-                    <i data-lucide="languages" class="w-6 h-6"></i>
-                  </div>
-                  <div>
-                    <div class="flex items-center space-x-2">
-                      <h2 class="text-xl sm:text-2xl font-black text-slate-800 dark:text-zinc-100 tracking-tight">Dịch Thuật &amp; Phân Tích Câu AI</h2>
-                      <span class="pro-badge text-[10px] font-black px-2 py-0.5 rounded-full text-white shadow-sm uppercase">VocabMaster Pro</span>
-                    </div>
-                    <p class="text-xs sm:text-sm text-slate-400 dark:text-zinc-400 mt-0.5">Dịch ngữ cảnh câu &amp; đoạn văn, nghe phát âm và tự động bóc tách từ vựng trọng tâm kèm nghĩa 108K từ điển</p>
-                  </div>
-                </div>
-                <div class="flex items-center space-x-2">
-                  <span id="translator-engine-badge" class="px-3 py-1.5 text-xs font-bold rounded-xl bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-100 dark:border-purple-800/50 flex items-center space-x-1.5">
-                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-purple-500"></i>
-                    <span>Smart Context + 108K Dict</span>
-                  </span>
-                </div>
+            <!-- Header Strip -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 class="vertx-h1">Dịch thuật &amp; phân tích câu AI</h2>
+                <p class="vertx-sub mt-0.5">Dịch ngữ cảnh tự nhiên và tự động bóc tách từ vựng trọng tâm từ kho từ điển</p>
               </div>
+              <span id="translator-engine-badge" class="vertx-badge vertx-badge-neutral self-start sm:self-auto">
+                <span>Smart Context + 108K Dict</span>
+              </span>
+            </div>
 
-              <!-- Input Area -->
-              <div class="mt-6 space-y-4">
-                <div class="relative">
-                  <!-- UIverse #22: Center-Expanding Focus Bar Input -->
-                  <div class="uiv-focus-bar-wrap">
-                    <textarea id="translator-input" rows="4" placeholder="Nhập câu hoặc đoạn văn tiếng Anh cần dịch (ví dụ: The rapid advancement of artificial intelligence brings unprecedented opportunities and challenges for modern education)..." class="w-full p-4 sm:p-5 pr-14 bg-slate-50/80 dark:bg-zinc-900/80 border-2 border-slate-200 dark:border-zinc-800 rounded-2xl text-slate-800 dark:text-white font-medium text-base sm:text-lg focus:outline-none focus:border-indigo-600 transition shadow-inner leading-relaxed resize-y min-h-[120px]" onkeydown="if(event.key==='Enter' && (event.ctrlKey || event.metaKey)) executeSmartTranslation();"></textarea>
-                    <span class="uiv-focus-highlight" aria-hidden="true"></span>
-                    <span class="uiv-focus-bar" aria-hidden="true"></span>
-                  </div>
-
-                  <div class="absolute top-3.5 right-3.5 flex flex-col space-y-1.5">
-                    <div class="uiv-tooltip-wrap">
-                      <button type="button" onclick="clearTranslatorInput()" class="p-2 text-slate-400 hover:text-slate-600 dark:text-zinc-500 dark:hover:text-zinc-300 rounded-xl hover:bg-slate-200/60 dark:hover:bg-zinc-800 transition cursor-pointer" aria-label="Xóa nội dung">
+            <!-- 2-Column Bento: Source Input (Left) + Translation Output & Notes (Right) -->
+            <div class="vertx-translator-grid">
+              <!-- Left Bento Card: Source Text -->
+              <div class="vertx-bento-card p-5 sm:p-6 flex flex-col justify-between gap-4">
+                <div class="space-y-3">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-sm font-semibold" style="color: var(--ink);">Đoạn văn tiếng Anh</span>
+                    <div class="flex items-center gap-1">
+                      <button type="button" onclick="speakTranslatorInput()" class="vertx-icon-btn" title="Nghe phát âm đoạn văn" aria-label="Nghe phát âm đoạn văn">
+                        <i data-lucide="volume-2" class="w-4 h-4"></i>
+                      </button>
+                      <button type="button" onclick="clearTranslatorInput()" class="vertx-icon-btn" title="Xóa nội dung" aria-label="Xóa nội dung">
                         <i data-lucide="x" class="w-4 h-4"></i>
                       </button>
-                      <span class="uiv-tooltip uiv-tooltip--end" role="tooltip">Xóa nội dung</span>
-                    </div>
-                    <div class="uiv-tooltip-wrap">
-                      <button type="button" onclick="speakTranslatorInput()" class="p-2 text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 rounded-xl hover:bg-indigo-50 dark:hover:bg-indigo-950/50 transition cursor-pointer" aria-label="Nghe phát âm đoạn văn">
-                        <i data-lucide="volume-2" class="w-4 h-4"></i>
-                      </button>
-                      <span class="uiv-tooltip uiv-tooltip--end" role="tooltip">Nghe phát âm đoạn văn</span>
                     </div>
                   </div>
+
+                  <textarea id="translator-input" rows="6" placeholder="Nhập câu hoặc đoạn văn tiếng Anh cần dịch (Ctrl+Enter để dịch nhanh)..." class="vertx-textarea w-full text-base leading-relaxed resize-y min-h-[168px]" onkeydown="if(event.key==='Enter' && (event.ctrlKey || event.metaKey)) executeSmartTranslation();"></textarea>
                 </div>
 
-                <!-- Controls & Suggestion Chips (UIverse #15: Sparkle Hover Pill Buttons) -->
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-                  <div class="flex items-center flex-wrap gap-2 text-xs">
-                    <span class="text-slate-400 dark:text-zinc-500 font-medium">Câu mẫu thử nghiệm:</span>
-                    <button type="button" onclick="setTranslatorSample(1)" class="uiv-sparkle-chip px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-indigo-50 dark:bg-zinc-800 dark:hover:bg-indigo-950/40 text-slate-700 dark:text-zinc-300 hover:text-indigo-600 transition cursor-pointer font-medium" aria-label="Mẫu 1: Công nghệ"><svg class="uiv-sparkle-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M10,21.236,6.755,14.745.264,11.5,6.755,8.255,10,1.764l3.245,6.491L19.736,11.5l-6.491,3.245ZM18,21l1.5,3L21,21l3-1.5L21,18l-1.5-3L18,18l-3,1.5ZM19.333,4.667,20.5,7l1.167-2.333L24,3.5,21.667,2.333,20.5,0,19.333,2.333,17,3.5Z"></path></svg><span class="uiv-sparkle-text">AI &amp; Công nghệ</span></button>
-                    <button type="button" onclick="setTranslatorSample(2)" class="uiv-sparkle-chip px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-indigo-50 dark:bg-zinc-800 dark:hover:bg-indigo-950/40 text-slate-700 dark:text-zinc-300 hover:text-indigo-600 transition cursor-pointer font-medium" aria-label="Mẫu 2: Kinh tế"><svg class="uiv-sparkle-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M10,21.236,6.755,14.745.264,11.5,6.755,8.255,10,1.764l3.245,6.491L19.736,11.5l-6.491,3.245ZM18,21l1.5,3L21,21l3-1.5L21,18l-1.5-3L18,18l-3,1.5ZM19.333,4.667,20.5,7l1.167-2.333L24,3.5,21.667,2.333,20.5,0,19.333,2.333,17,3.5Z"></path></svg><span class="uiv-sparkle-text">Kinh tế &amp; Đầu tư</span></button>
-                    <button type="button" onclick="setTranslatorSample(3)" class="uiv-sparkle-chip px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-indigo-50 dark:bg-zinc-800 dark:hover:bg-indigo-950/40 text-slate-700 dark:text-zinc-300 hover:text-indigo-600 transition cursor-pointer font-medium" aria-label="Mẫu 3: IELTS Academic"><svg class="uiv-sparkle-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M10,21.236,6.755,14.745.264,11.5,6.755,8.255,10,1.764l3.245,6.491L19.736,11.5l-6.491,3.245ZM18,21l1.5,3L21,21l3-1.5L21,18l-1.5-3L18,18l-3,1.5ZM19.333,4.667,20.5,7l1.167-2.333L24,3.5,21.667,2.333,20.5,0,19.333,2.333,17,3.5Z"></path></svg><span class="uiv-sparkle-text">IELTS Academic</span></button>
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t" style="border-color: var(--line-soft);">
+                  <div class="flex items-center flex-wrap gap-1.5">
+                    <span class="vertx-muted font-medium mr-0.5">Mẫu:</span>
+                    <button type="button" onclick="setTranslatorSample(1)" class="vertx-chip" aria-label="Mẫu 1: Công nghệ">AI &amp; Công nghệ</button>
+                    <button type="button" onclick="setTranslatorSample(2)" class="vertx-chip" aria-label="Mẫu 2: Kinh tế">Kinh tế</button>
+                    <button type="button" onclick="setTranslatorSample(3)" class="vertx-chip" aria-label="Mẫu 3: IELTS Academic">IELTS Academic</button>
+                  </div>
+                  <button type="button" onclick="executeSmartTranslation()" id="translator-btn-submit" class="vertx-btn-primary self-end sm:self-auto" aria-label="Dịch &amp; Phân tích">
+                    <i data-lucide="languages" class="w-4 h-4"></i>
+                    <span>Dịch &amp; Phân tích</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Right Bento Card: Translation Output / Empty / Loading -->
+              <div class="vertx-bento-card p-5 sm:p-6 flex flex-col justify-center">
+                <!-- Placeholder / Empty State -->
+                <div id="translator-empty-state" class="vertx-empty py-8">
+                  <div class="vertx-empty-icon">
+                    <i data-lucide="languages" class="w-7 h-7"></i>
+                  </div>
+                  <h3 class="vertx-h2">Bản dịch ngữ cảnh tiếng Việt</h3>
+                  <p class="vertx-sub max-w-sm mx-auto">
+                    Nhập câu ở cột bên trái hoặc chọn câu mẫu. Bản dịch, ghi chú ngữ pháp và danh sách từ trọng tâm sẽ hiển thị ngay tại đây.
+                  </p>
+                </div>
+
+                <!-- Loading State -->
+                <div id="translator-loading" class="vertx-empty py-8 hidden">
+                  <div class="vertx-spinner" aria-hidden="true"></div>
+                  <p class="text-sm font-semibold" style="color: var(--ink);">Đang dịch câu và bóc tách từ vựng...</p>
+                  <p class="vertx-muted">Đối chiếu ngữ nghĩa và từ điển ngoại tuyến</p>
+                </div>
+
+                <!-- Translation Output Card -->
+                <div id="translator-result-container" class="hidden flex-1 flex flex-col justify-between gap-4">
+                  <div class="space-y-3">
+                    <div class="flex items-center justify-between pb-3 border-b" style="border-color: var(--line-soft);">
+                      <span class="text-sm font-semibold" style="color: var(--ink);">Bản dịch tiếng Việt</span>
+                      <div class="flex items-center gap-1">
+                        <button type="button" onclick="speakTranslatorOutput()" class="vertx-icon-btn" title="Nghe đọc tiếng Việt" aria-label="Nghe đọc tiếng Việt">
+                          <i data-lucide="volume-2" class="w-4 h-4"></i>
+                        </button>
+                        <button type="button" onclick="copyTranslatorOutput()" class="vertx-icon-btn" title="Sao chép bản dịch" aria-label="Sao chép bản dịch">
+                          <i data-lucide="copy" class="w-4 h-4"></i>
+                        </button>
+                      </div>
+                    </div>
+
+                    <p id="translator-output-text" class="text-lg sm:text-xl font-semibold leading-relaxed" style="color: var(--ink);">
+                      ...
+                    </p>
                   </div>
 
-                  <!-- UIverse #12: Violet Neon Glow AI Button -->
-                  <div class="flex items-center space-x-2 self-end sm:self-auto">
-                    <button type="button" onclick="executeSmartTranslation()" id="translator-btn-submit" class="uiv-ai-glow-btn" aria-label="Dịch &amp; Phân tích">
-                      <i data-lucide="sparkles" class="w-4 h-4"></i>
-                      <span>Dịch &amp; Phân tích AI</span>
-                      <span class="hidden md:inline-block text-[11px] opacity-75 font-mono ml-1">(Ctrl+Enter)</span>
-                    </button>
+                  <div id="translator-notes-box" class="vertx-subcard hidden p-3.5 text-xs sm:text-sm leading-relaxed" style="color: var(--ink-2);">
+                    <span class="font-semibold" style="color: var(--ink);">Ghi chú ngữ pháp &amp; ngữ cảnh: </span>
+                    <span id="translator-notes"></span>
                   </div>
                 </div>
               </div>
             </div>
 
-            <!-- Placeholder / Empty State (UIverse #13: 3D Rotating Cube) -->
-            <div id="translator-empty-state" class="uiv-glass-card bg-white dark:bg-[#0d0d0d] p-10 sm:p-14 rounded-3xl border border-slate-200 dark:border-zinc-800/80 text-center space-y-4 shadow-sm">
-              <div class="uiv-cube-scene" aria-hidden="true">
-                <div class="uiv-cube-3d">
-                  <div></div><div></div><div></div><div></div><div></div><div></div>
+            <!-- Bottom Full-Width Bento Card: Extracted Vocabulary Mini-Cards -->
+            <div id="translator-vocab-section" class="vertx-bento-card hidden p-6 sm:p-7 space-y-5">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b" style="border-color: var(--line-soft);">
+                <div>
+                  <h3 class="vertx-h2">Từ vựng trọng tâm bóc tách từ đoạn văn</h3>
+                  <p class="vertx-muted mt-0.5">Đối chiếu nghĩa qua kho từ điển offline để lưu nhanh vào Flashcards</p>
                 </div>
-              </div>
-              <h3 class="text-xl font-bold text-slate-800 dark:text-zinc-100">Khám phá tính năng Dịch thuật &amp; Bóc tách Từ vựng Pro</h3>
-              <p class="text-sm text-slate-400 dark:text-zinc-400 max-w-lg mx-auto leading-relaxed">
-                Nhập một câu hoặc đoạn văn tiếng Anh vào khung phía trên. Hệ thống sẽ dịch nghĩa tiếng Việt mượt mà theo ngữ cảnh thực tế, đồng thời tự động phân tích và trích xuất danh sách từ vựng trọng tâm để bạn lưu ngay vào Flashcards chỉ với 1 click!
-              </p>
-            </div>
-
-            <!-- Loading State (UIverse #23: Three-Body Orbiting Calm Loader) -->
-            <div id="translator-loading" class="hidden uiv-glass-card bg-white dark:bg-[#0d0d0d] p-12 rounded-3xl border border-slate-200 dark:border-zinc-800/80 text-center space-y-4 shadow-sm">
-              <div class="uiv-three-body" aria-hidden="true">
-                <div class="uiv-three-body__dot"></div>
-                <div class="uiv-three-body__dot"></div>
-                <div class="uiv-three-body__dot"></div>
-              </div>
-              <p class="text-base font-bold text-slate-700 dark:text-zinc-200">Đang dịch câu và bóc tách từ vựng qua AI &amp; Từ điển 108K...</p>
-              <p class="text-xs text-slate-400 dark:text-zinc-500">Phân tích ngữ nghĩa chuyên sâu và xác thực nghĩa tiếng Việt chuẩn xác</p>
-            </div>
-
-            <!-- Result Container -->
-            <div id="translator-result-container" class="hidden space-y-6">
-
-              <!-- Translation Output Card (UIverse #4 Glowing Card + Tilt Spotlight) -->
-              <div class="uiv-glow-card uiv-tilt-card bg-gradient-to-br from-white to-purple-50/30 dark:from-[#0f1422] dark:to-[#0a0d16] p-6 sm:p-8 rounded-3xl border border-indigo-100 dark:border-indigo-900/40 shadow-sm space-y-4">
-                <div class="flex items-center justify-between pb-3 border-b border-indigo-100/60 dark:border-white/[0.08]">
-                  <div class="flex items-center space-x-2">
-                    <span class="p-1.5 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 rounded-lg inline-flex items-center justify-center">
-                      <svg class="uiv-stroke-check is-checked pointer-events-none" viewBox="0 0 64 64" height="16" width="16" aria-hidden="true">
-                        <path d="M 0 16 V 56 A 8 8 90 0 0 8 64 H 56 A 8 8 90 0 0 64 56 V 8 A 8 8 90 0 0 56 0 H 8 A 8 8 90 0 0 0 8 V 16 L 32 48 L 64 16 V 8 A 8 8 90 0 0 56 0 H 8 A 8 8 90 0 0 0 8 V 56 A 8 8 90 0 0 8 64 H 56 A 8 8 90 0 0 64 56 V 16" pathLength="575.0541381835938" class="uiv-stroke-path"></path>
-                      </svg>
-                    </span>
-                    <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">Bản dịch tiếng Việt chuẩn xác:</span>
-                  </div>
-                  <div class="flex items-center space-x-2">
-                    <!-- UIverse #14: Audio Equalizer Wave Bars -->
-                    <div class="uiv-audio-wave" aria-hidden="true">
-                      <span class="uiv-wave-bar"></span>
-                      <span class="uiv-wave-bar"></span>
-                      <span class="uiv-wave-bar"></span>
-                      <span class="uiv-wave-bar"></span>
-                      <span class="uiv-wave-bar"></span>
-                    </div>
-                    <div class="uiv-tooltip-wrap">
-                      <button type="button" onclick="speakTranslatorOutput()" class="uiv-pill-btn p-2 text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 rounded-xl hover:bg-indigo-50 dark:hover:bg-indigo-950/50 transition cursor-pointer" aria-label="Nghe đọc tiếng Việt">
-                        <i data-lucide="volume-2" class="w-4 h-4"></i>
-                      </button>
-                      <span class="uiv-tooltip uiv-tooltip--end" role="tooltip">Nghe đọc tiếng Việt</span>
-                    </div>
-                    <div class="uiv-tooltip-wrap">
-                      <button type="button" onclick="copyTranslatorOutput()" class="uiv-pill-btn p-2 text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-100 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800 transition cursor-pointer" aria-label="Sao chép bản dịch">
-                        <i data-lucide="copy" class="w-4 h-4"></i>
-                      </button>
-                      <span class="uiv-tooltip uiv-tooltip--end" role="tooltip">Sao chép bản dịch</span>
-                    </div>
-                  </div>
-                </div>
-
-                <p id="translator-output-text" class="text-lg sm:text-xl lg:text-2xl font-bold text-slate-900 dark:text-white leading-relaxed tracking-normal">
-                  ...
-                </p>
-
-                <div id="translator-notes-box" class="hidden text-xs text-slate-500 dark:text-zinc-400 pt-2 border-t border-indigo-100/40 dark:border-white/[0.05] italic">
-                  <span class="font-semibold text-indigo-600 dark:text-indigo-400">Ghi chú ngữ pháp &amp; ngữ cảnh: </span>
-                  <span id="translator-notes"></span>
+                <div class="flex items-center gap-2">
+                  <span id="translator-vocab-count" class="vertx-badge vertx-badge-neutral">0 từ</span>
+                  <button type="button" onclick="saveAllTranslatorWordsToDeck()" id="translator-btn-save-all" class="vertx-btn-primary py-2 px-4 text-xs" aria-label="Lưu tất cả vào Flashcards">
+                    <i data-lucide="bookmark-check" class="w-3.5 h-3.5"></i>
+                    <span>Lưu tất cả vào Flashcards</span>
+                  </button>
                 </div>
               </div>
 
-              <!-- Extracted Vocabulary Section -->
-              <div class="uiv-glass-card bg-white dark:bg-[#0d0d0d] p-6 sm:p-8 rounded-3xl border border-slate-200 dark:border-zinc-800/80 shadow-sm space-y-5">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-zinc-800/80">
-                  <div class="flex items-center space-x-3">
-                    <div class="p-2 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 rounded-xl">
-                      <i data-lucide="sparkles" class="w-5 h-5"></i>
-                    </div>
-                    <div>
-                      <h3 class="text-lg sm:text-xl font-bold text-slate-800 dark:text-zinc-100">Từ Vựng Trọng Tâm Bóc Tách Từ Đoạn Văn</h3>
-                      <p class="text-xs text-slate-400 dark:text-zinc-400">Được đối chiếu và xác thực qua kho dữ liệu 108.854 từ điển offline</p>
-                    </div>
-                  </div>
-                  <div class="flex items-center space-x-2">
-                    <span id="translator-vocab-count" class="px-3 py-1 text-xs font-bold rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300">0 từ</span>
-                    <button type="button" onclick="saveAllTranslatorWordsToDeck()" id="translator-btn-save-all" class="uiv-pill-btn px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl transition shadow-sm flex items-center space-x-1.5 cursor-pointer" aria-label="Lưu tất cả vào Flashcards">
-                      <i data-lucide="bookmark-check" class="w-3.5 h-3.5"></i>
-                      <span>Lưu tất cả vào Flashcards</span>
-                    </button>
-                  </div>
-                </div>
-
-                <!-- Vocabulary Cards Grid -->
-                <div id="translator-vocab-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4">
-                  <!-- Rendered dynamically by app.js -->
-                </div>
+              <div id="translator-vocab-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                <!-- Rendered dynamically by app.js -->
               </div>
-
             </div>
 
           </div>
         </section>
 
         <!-- TAB 8: INTERACTIVE DOCUMENT READER -->
-        <section id="pane-reader" class="tab-pane hidden flex-1 flex flex-col">
-          <div class="uiv-glass-card bg-white dark:bg-[#0d0d0d] p-6 rounded-3xl border border-slate-200 dark:border-zinc-800/80 shadow-sm flex-1 flex flex-col">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 dark:border-zinc-800 gap-3">
-              <div class="flex items-center space-x-2">
-                <div class="p-2 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 rounded-xl">
-                  <i data-lucide="file-text" class="w-5 h-5"></i>
-                </div>
-                <div>
-                  <h2 class="text-lg font-bold text-slate-800 dark:text-white">Đọc Tài Liệu Tương Tác</h2>
-                  <p class="text-xs text-slate-400 dark:text-zinc-400">Click vào bất kỳ từ nào để tra cứu và thêm vào danh sách học</p>
-                </div>
-              </div>
+        <section id="pane-reader" class="tab-pane hidden flex-1 flex flex-col gap-4">
+          <!-- Reader Header & Document Controls -->
+          <div class="vertx-bento-card p-5 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="vertx-h1">Đọc tài liệu tương tác</h2>
+              <p class="vertx-sub mt-0.5">Bấm vào bất kỳ từ nào trong văn bản để tra nghĩa ngữ cảnh và lưu vào kho học</p>
+            </div>
 
-              <div class="flex items-center space-x-2 flex-wrap gap-2">
-                <select id="reader-doc-select" aria-label="Chọn tài liệu để đọc tương tác" onchange="loadReaderDoc(this.value)" class="text-sm border border-slate-200 dark:border-zinc-800 rounded-xl px-3 py-2 bg-slate-50 dark:bg-zinc-900 text-slate-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-600 max-w-xs truncate">
-                  <option value="">-- Chọn tài liệu đã tải lên --</option>
-                </select>
-                <button id="btn-delete-doc" onclick="deleteCurrentDocument()" class="uiv-pill-btn inline-flex items-center space-x-1.5 px-3 py-2 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/30 dark:hover:bg-rose-950/50 text-rose-700 dark:text-rose-400 text-xs font-semibold rounded-xl border border-rose-200 dark:border-rose-900/60 transition disabled:opacity-40 disabled:cursor-not-allowed" title="Xóa tài liệu đang chọn" disabled aria-label="Xóa tài liệu đang chọn">
-                  <i data-lucide="trash-2" class="w-4 h-4 text-rose-600 dark:text-rose-400"></i>
-                  <span>Xóa file này</span>
-                </button>
-                <button onclick="clearAllDocuments()" class="uiv-pill-btn inline-flex items-center space-x-1.5 px-3 py-2 bg-slate-100 hover:bg-rose-50 hover:text-rose-700 dark:bg-zinc-900 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 text-slate-600 dark:text-zinc-300 text-xs font-semibold rounded-xl border border-slate-200 dark:border-zinc-800 transition" title="Xóa tất cả các file tài liệu đã tải lên" aria-label="Xóa tất cả các file tài liệu đã tải lên">
-                  <i data-lucide="folder-x" class="w-4 h-4"></i>
-                  <span>Xóa tất cả file</span>
-                </button>
+            <div class="flex items-center flex-wrap gap-2">
+              <select id="reader-doc-select" aria-label="Chọn tài liệu để đọc tương tác" onchange="loadReaderDoc(this.value)" class="vertx-select text-sm max-w-xs truncate cursor-pointer">
+                <option value="">-- Chọn tài liệu đã tải lên --</option>
+              </select>
+              <button type="button" id="btn-delete-doc" onclick="deleteCurrentDocument()" class="vertx-btn-danger py-2 px-3.5 text-xs" title="Xóa tài liệu đang chọn" disabled aria-label="Xóa tài liệu đang chọn">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                <span>Xóa file này</span>
+              </button>
+              <button type="button" onclick="clearAllDocuments()" class="vertx-btn-secondary py-2 px-3.5 text-xs" title="Xóa tất cả các file tài liệu đã tải lên" aria-label="Xóa tất cả các file tài liệu đã tải lên">
+                <i data-lucide="folder-x" class="w-3.5 h-3.5"></i>
+                <span>Xóa tất cả</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 2-Column Bento Reader: Document Sheet (Left) + Sticky Lookup Card (Right 360px) -->
+          <div class="vertx-reader-grid flex-1">
+            <div class="vertx-reader-sheet" id="reader-text-container">
+              <div class="vertx-empty py-16">
+                <div class="vertx-empty-icon">
+                  <i data-lucide="file-text" class="w-7 h-7"></i>
+                </div>
+                <p class="vertx-sub max-w-md mx-auto">Chọn một tài liệu đã tải lên hoặc tải file PDF/Word mới để bắt đầu đọc tương tác.</p>
+                <button type="button" onclick="openUploadModal()" class="vertx-btn-primary">Tải tài liệu lên</button>
               </div>
             </div>
 
-            <!-- Document reading pane -->
-            <div class="flex-1 mt-4 grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <div class="lg:col-span-2 border border-slate-200 dark:border-zinc-800 rounded-2xl p-6 overflow-y-auto max-h-[600px] bg-slate-50/50 dark:bg-black/50 leading-loose text-base text-slate-700 dark:text-zinc-200" id="reader-text-container">
-                <p class="text-slate-400 dark:text-zinc-500 italic text-center py-20">Vui lòng chọn hoặc tải lên một tài liệu PDF/Word để bắt đầu đọc tương tác.</p>
-              </div>
-
-              <!-- Lookup Sidebar / Popup (UIverse #20: 3D Layered Concentric-Rings) -->
-              <div class="uiv-glass-card uiv-rings-card bg-slate-50 dark:bg-[#111111] border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 flex flex-col justify-between">
-                <div class="uiv-corner-rings" aria-hidden="true">
-                  <span class="uiv-ring uiv-ring-1"></span>
-                  <span class="uiv-ring uiv-ring-2"></span>
-                  <span class="uiv-ring uiv-ring-3"></span>
+            <!-- Sticky Context Lookup Card -->
+            <aside class="vertx-reader-aside flex flex-col justify-between gap-5" aria-label="Tra từ ngữ cảnh">
+              <div class="space-y-4">
+                <div class="flex items-center justify-between border-b pb-3" style="border-color: var(--line-soft);">
+                  <span class="text-sm font-semibold" style="color: var(--ink);">Tra từ ngữ cảnh</span>
+                  <span id="lookup-badge" class="vertx-badge vertx-badge-neutral">Sẵn sàng</span>
                 </div>
-                <div class="relative z-10">
-                  <div class="flex items-center justify-between border-b border-slate-200 dark:border-zinc-800 pb-3 mb-4">
-                    <span class="text-xs font-bold text-slate-400 dark:text-zinc-500 uppercase tracking-wider">Tra từ ngữ cảnh</span>
-                    <span id="lookup-badge" class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-slate-200 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300">Sẵn sàng</span>
-                  </div>
 
-                  <div id="lookup-content" class="space-y-4">
-                    <div>
-                      <h3 id="lookup-word" class="text-2xl font-extrabold text-slate-900 dark:text-white">...</h3>
-                      <div class="flex items-center flex-wrap gap-2 mt-1">
-                        <span id="lookup-ipa" class="text-sm font-mono text-slate-400 dark:text-zinc-400">/.../</span>
-                        <div class="uiv-tooltip-wrap">
-                          <button onclick="speakLookupWord()" class="text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 p-1 rounded transition cursor-pointer" aria-label="Phát âm từ vựng">
-                            <i data-lucide="volume-2" class="w-4 h-4"></i>
-                          </button>
-                          <span class="uiv-tooltip" role="tooltip">Phát âm từ vựng</span>
-                        </div>
-                        <!-- UIverse #14: Audio Equalizer Wave Bars -->
-                        <div class="uiv-audio-wave" aria-hidden="true">
-                          <span class="uiv-wave-bar"></span>
-                          <span class="uiv-wave-bar"></span>
-                          <span class="uiv-wave-bar"></span>
-                          <span class="uiv-wave-bar"></span>
-                          <span class="uiv-wave-bar"></span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div>
-                      <span class="text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase">Nghĩa tiếng Việt:</span>
-                      <p id="lookup-meaning" class="text-base font-semibold text-indigo-700 dark:text-indigo-400 mt-0.5">Click vào một từ trong văn bản để xem nghĩa</p>
-                    </div>
-
-                    <div>
-                      <div class="flex items-center justify-between mb-0.5">
-                        <span class="text-xs font-semibold text-slate-500 dark:text-zinc-400 uppercase">Câu trong bài đọc:</span>
-                        <button type="button" id="btn-speak-sentence" onclick="speakLookupSentence()" class="text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 p-1 rounded transition flex items-center space-x-1 cursor-pointer" title="Nghe đọc cả câu" aria-label="Nghe đọc cả câu">
-                          <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
-                          <span class="text-[11px] font-normal">Nghe câu</span>
-                        </button>
-                      </div>
-                      <p id="lookup-sentence" class="text-xs italic text-slate-600 dark:text-zinc-300 mt-0.5 bg-white dark:bg-black/60 p-2.5 rounded-xl border border-slate-200 dark:border-zinc-800 leading-relaxed">...</p>
+                <div id="lookup-content" class="space-y-4">
+                  <div>
+                    <h3 id="lookup-word" class="text-2xl font-bold tracking-tight" style="color: var(--ink);">...</h3>
+                    <div class="flex items-center flex-wrap gap-2 mt-1.5">
+                      <span id="lookup-ipa" class="vertx-muted">/.../</span>
+                      <button type="button" onclick="speakLookupWord()" class="vertx-icon-btn w-8 h-8" title="Phát âm từ vựng" aria-label="Phát âm từ vựng">
+                        <i data-lucide="volume-2" class="w-4 h-4"></i>
+                      </button>
                     </div>
                   </div>
-                </div>
 
-                <div class="relative z-10">
-                  <button id="lookup-save-btn" onclick="saveLookupWordToStudy()" class="uiv-pill-btn w-full mt-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-bold text-sm rounded-xl transition shadow-sm flex items-center justify-center space-x-2 disabled:opacity-50 cursor-pointer" disabled aria-label="+ Thêm vào danh sách học">
-                    <i data-lucide="bookmark-plus" class="w-4 h-4"></i>
-                    <span>+ Thêm vào danh sách học</span>
-                  </button>
-                  <button id="lookup-thesaurus-btn" onclick="openThesaurusFromReader()" class="uiv-pill-btn uiv-sparkle-chip w-full mt-2 py-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 font-semibold text-xs rounded-xl transition flex items-center justify-center space-x-1.5 cursor-pointer" aria-label="Tra từ đồng nghĩa &amp; trái nghĩa">
-                    <svg class="uiv-sparkle-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M10,21.236,6.755,14.745.264,11.5,6.755,8.255,10,1.764l3.245,6.491L19.736,11.5l-6.491,3.245ZM18,21l1.5,3L21,21l3-1.5L21,18l-1.5-3L18,18l-3,1.5ZM19.333,4.667,20.5,7l1.167-2.333L24,3.5,21.667,2.333,20.5,0,19.333,2.333,17,3.5Z"></path></svg>
-                    <span class="uiv-sparkle-text">Tra từ đồng nghĩa &amp; trái nghĩa</span>
-                  </button>
+                  <div>
+                    <span class="vertx-muted font-semibold">Nghĩa tiếng Việt</span>
+                    <p id="lookup-meaning" class="text-base font-semibold mt-1 leading-snug" style="color: var(--ink);">Click vào một từ trong văn bản để xem nghĩa</p>
+                  </div>
+
+                  <div>
+                    <div class="flex items-center justify-between mb-1">
+                      <span class="vertx-muted font-semibold">Câu trong bài đọc</span>
+                      <button type="button" id="btn-speak-sentence" onclick="speakLookupSentence()" class="vertx-chip py-1 px-2.5 text-xs" title="Nghe đọc cả câu" aria-label="Nghe đọc cả câu">
+                        <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+                        <span>Nghe câu</span>
+                      </button>
+                    </div>
+                    <p id="lookup-sentence" class="vertx-subcard text-xs sm:text-sm italic p-3 leading-relaxed" style="color: var(--ink-2);">...</p>
+                  </div>
                 </div>
               </div>
-            </div>
+
+              <div class="space-y-2 pt-2 border-t" style="border-color: var(--line-soft);">
+                <button type="button" id="lookup-save-btn" onclick="saveLookupWordToStudy()" class="vertx-btn-primary w-full text-sm" disabled aria-label="+ Thêm vào danh sách học">
+                  <i data-lucide="bookmark-plus" class="w-4 h-4"></i>
+                  <span>+ Thêm vào danh sách học</span>
+                </button>
+                <button type="button" id="lookup-thesaurus-btn" onclick="openThesaurusFromReader()" class="vertx-btn-secondary w-full text-xs" aria-label="Tra từ đồng nghĩa &amp; trái nghĩa">
+                  <i data-lucide="split" class="w-3.5 h-3.5"></i>
+                  <span>Tra từ đồng nghĩa &amp; trái nghĩa</span>
+                </button>
+              </div>
+            </aside>
           </div>
         </section>
 
-        <!-- TAB 9: VOCABULARY MANAGEMENT TABLE -->
+        <!-- TAB 9: VOCABULARY MANAGEMENT TABLE (Vertx Recent Activities Style) -->
         <section id="pane-manage" class="tab-pane hidden flex-1 flex flex-col">
-          <div class="uiv-glass-card bg-white dark:bg-[#0d0d0d] p-6 sm:p-8 rounded-3xl border border-slate-200 dark:border-zinc-800/80 shadow-sm flex-1 flex flex-col">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 dark:border-zinc-800 gap-3">
+          <div class="vertx-bento-card p-5 sm:p-7 flex-1 flex flex-col gap-4">
+            <div class="flex flex-col xl:flex-row xl:items-center justify-between pb-4 border-b gap-3" style="border-color: var(--line-soft);">
               <div>
-                <h2 class="text-lg sm:text-xl font-bold text-slate-800 dark:text-zinc-100">Quản Lý Kho Từ Vựng</h2>
-                <p class="text-xs text-slate-400 dark:text-zinc-500">Xem toàn bộ danh sách từ, tiến độ SRS và tìm kiếm</p>
+                <h2 class="vertx-h1">Kho từ vựng</h2>
+                <p class="vertx-sub mt-0.5">Danh sách toàn bộ từ vựng, cấp độ CEFR và tiến độ ghi nhớ SRS</p>
               </div>
 
-              <div class="flex items-center space-x-2 flex-wrap gap-2">
-                <!-- UIverse #5: Compact Conic-Glow Search Input -->
-                <div class="uiv-search-glow uiv-search-glow--sm w-full sm:w-60">
-                  <div class="uiv-glow-halo" aria-hidden="true"></div>
-                  <div class="uiv-glow-ring" aria-hidden="true"></div>
-                  <div class="uiv-search-inner relative flex items-center w-full">
-                    <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 dark:text-zinc-500">
-                      <i data-lucide="search" class="w-4 h-4"></i>
-                    </div>
-                    <input type="text" id="vocab-search-input" placeholder="Tìm kiếm từ hoặc nghĩa..." oninput="debounceFilterVocabTable()" class="w-full pl-9 pr-3.5 py-2 bg-transparent border-0 rounded-xl text-sm focus:outline-none text-slate-800 dark:text-zinc-200">
-                  </div>
+              <div class="flex items-center flex-wrap gap-2.5">
+                <!-- Pill Search -->
+                <div class="vertx-search-pill py-0.5 px-3.5 w-full sm:w-64">
+                  <i data-lucide="search" class="w-4 h-4 flex-shrink-0" style="color: var(--ink-3);"></i>
+                  <input type="text" id="vocab-search-input" placeholder="Tìm từ hoặc nghĩa..." oninput="debounceFilterVocabTable()" class="text-sm py-1.5">
                 </div>
 
                 <select id="vocab-filter-status" onchange="filterVocabTable()" class="sr-only">
@@ -1387,59 +1239,57 @@
                   <option value="learning">Đang học</option>
                   <option value="mastered">Đã thành thạo</option>
                 </select>
-                <!-- UIverse #18: Bouncy Glassmorphic Multi-Glow Selector -->
                 <div class="uiv-glass-tabs" id="uiv-vocab-filter-tabs" data-active-index="0" role="tablist" aria-label="Lọc trạng thái từ vựng">
-                  <button type="button" class="uiv-glass-tab active" data-filter="all" data-idx="0" onclick="window.VocabUI && window.VocabUI.setVocabFilterTab('all')">Tất cả</button>
-                  <button type="button" class="uiv-glass-tab" data-filter="new" data-idx="1" onclick="window.VocabUI && window.VocabUI.setVocabFilterTab('new')">Từ mới</button>
-                  <button type="button" class="uiv-glass-tab" data-filter="learning" data-idx="2" onclick="window.VocabUI && window.VocabUI.setVocabFilterTab('learning')">Đang học</button>
-                  <button type="button" class="uiv-glass-tab" data-filter="mastered" data-idx="3" onclick="window.VocabUI && window.VocabUI.setVocabFilterTab('mastered')">Thành thạo</button>
-                  <div class="uiv-glass-glider" aria-hidden="true"></div>
+                  <button type="button" role="tab" aria-selected="true" class="uiv-glass-tab active" data-filter="all" data-idx="0" onclick="window.VocabUI && window.VocabUI.setVocabFilterTab('all')">Tất cả</button>
+                  <button type="button" role="tab" aria-selected="false" class="uiv-glass-tab" data-filter="new" data-idx="1" onclick="window.VocabUI && window.VocabUI.setVocabFilterTab('new')">Từ mới</button>
+                  <button type="button" role="tab" aria-selected="false" class="uiv-glass-tab" data-filter="learning" data-idx="2" onclick="window.VocabUI && window.VocabUI.setVocabFilterTab('learning')">Đang học</button>
+                  <button type="button" role="tab" aria-selected="false" class="uiv-glass-tab" data-filter="mastered" data-idx="3" onclick="window.VocabUI && window.VocabUI.setVocabFilterTab('mastered')">Thành thạo</button>
                 </div>
 
-                <div class="flex items-center space-x-2">
-                  <button onclick="openPremadeDecksModal()" class="uiv-pill-btn inline-flex items-center space-x-1.5 px-3 py-2 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 text-sm font-semibold rounded-xl border border-indigo-200 dark:border-indigo-900/50 shadow-sm transition cursor-pointer" title="Thư viện bộ từ vựng" aria-label="Thư viện bộ từ vựng">
-                    <i data-lucide="library" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="openPremadeDecksModal()" class="vertx-btn-secondary py-2 px-3.5 text-xs" title="Thư viện bộ từ vựng" aria-label="Thư viện bộ từ vựng">
+                    <i data-lucide="library" class="w-4 h-4"></i>
                     <span class="hidden sm:inline">Thư viện</span>
                   </button>
-                  <button onclick="exportWordsToCSV()" class="uiv-pill-btn inline-flex items-center space-x-1.5 px-3 py-2 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 text-sm font-semibold rounded-xl border border-emerald-200 dark:border-emerald-900/50 shadow-sm transition cursor-pointer" title="Xuất file CSV Anki" aria-label="Xuất file CSV Anki">
-                    <i data-lucide="download" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
+                  <button type="button" onclick="exportWordsToCSV()" class="vertx-btn-secondary py-2 px-3.5 text-xs" title="Xuất file CSV Anki" aria-label="Xuất file CSV Anki">
+                    <i data-lucide="download" class="w-4 h-4"></i>
                     <span class="hidden sm:inline">Xuất CSV</span>
                   </button>
-                  <button onclick="clearAllWords()" class="uiv-pill-btn inline-flex items-center space-x-1.5 px-3 py-2 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/70 text-rose-700 dark:text-rose-300 text-sm font-semibold rounded-xl border border-rose-200 dark:border-rose-900/50 shadow-sm transition cursor-pointer" title="Xóa toàn bộ từ vựng đã lưu" aria-label="Xóa toàn bộ từ vựng đã lưu">
-                    <i data-lucide="trash-2" class="w-4 h-4 text-rose-600 dark:text-rose-400"></i>
+                  <button type="button" onclick="clearAllWords()" class="vertx-btn-danger py-2 px-3.5 text-xs" title="Xóa toàn bộ từ vựng đã lưu" aria-label="Xóa toàn bộ từ vựng đã lưu">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
                     <span class="hidden sm:inline">Xóa tất cả</span>
                   </button>
                 </div>
               </div>
             </div>
 
-            <div class="uiv-table-wrap flex-1 mt-4 overflow-x-auto">
-              <table class="w-full text-left text-sm">
-                <thead class="text-xs uppercase bg-slate-50 dark:bg-zinc-900 text-slate-500 dark:text-zinc-400 border-b border-slate-200 dark:border-zinc-800">
+            <div class="flex-1 overflow-x-auto rounded-2xl border" style="border-color: var(--line-soft);">
+              <table class="vertx-table">
+                <thead>
                   <tr>
-                    <th class="py-3 px-2.5 sm:px-3 lg:px-4">Từ vựng</th>
-                    <th class="py-3 px-2.5 sm:px-3 lg:px-4">Phiên âm</th>
-                    <th class="py-3 px-2.5 sm:px-3 lg:px-4">Nghĩa tiếng Việt</th>
-                    <th class="py-3 px-2.5 sm:px-3 lg:px-4">Cấp độ</th>
-                    <th class="py-3 px-2.5 sm:px-3 lg:px-4">Trạng thái</th>
-                    <th class="py-3 px-2.5 sm:px-3 lg:px-4">Lặp lại</th>
-                    <th class="py-3 px-2.5 sm:px-3 lg:px-4 text-right">Thao tác</th>
+                    <th>Từ vựng</th>
+                    <th>Phiên âm</th>
+                    <th>Nghĩa tiếng Việt</th>
+                    <th>Cấp độ</th>
+                    <th>Trạng thái</th>
+                    <th>Lặp lại</th>
+                    <th class="text-right">Thao tác</th>
                   </tr>
                 </thead>
-                <tbody id="vocab-table-body" class="divide-y divide-slate-100 dark:divide-zinc-800/80">
+                <tbody id="vocab-table-body">
                   <!-- Rendered by JS -->
                 </tbody>
               </table>
             </div>
 
-            <!-- Table Pagination Footer -->
-            <div id="vocab-pagination" class="mt-4 pt-4 border-t border-slate-100 dark:border-zinc-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-zinc-400">
-              <div class="flex items-center space-x-2">
-                <span id="vocab-page-info">Đang hiển thị...</span>
-                <span class="text-slate-300 dark:text-zinc-700">|</span>
-                <label class="flex items-center space-x-1.5">
+            <!-- Pill Pagination Footer -->
+            <div id="vocab-pagination" class="pt-3 border-t flex flex-col sm:flex-row items-center justify-between gap-3 text-xs" style="border-color: var(--line-soft); color: var(--ink-2);">
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <span id="vocab-page-info" class="font-medium">Đang hiển thị...</span>
+                <span aria-hidden="true" style="color: var(--line);">|</span>
+                <label class="flex items-center gap-1.5">
                   <span>Hiển thị:</span>
-                  <select id="vocab-page-size" onchange="changeVocabPageSize(this.value)" class="border border-slate-200 dark:border-zinc-700 rounded-lg px-2 py-1 bg-white dark:bg-zinc-900 font-semibold text-slate-700 dark:text-zinc-200 focus:outline-none cursor-pointer">
+                  <select id="vocab-page-size" onchange="changeVocabPageSize(this.value)" class="vertx-select py-1 px-2.5 text-xs font-semibold cursor-pointer">
                     <option value="25">25 từ / trang</option>
                     <option value="50" selected>50 từ / trang</option>
                     <option value="100">100 từ / trang</option>
@@ -1448,18 +1298,18 @@
                 </label>
               </div>
 
-              <div class="flex items-center space-x-1.5">
-                <button onclick="changeVocabPage('first')" id="btn-page-first" class="uiv-pill-btn uiv-push-3d px-2.5 py-1.5 border border-slate-200 dark:border-zinc-700 rounded-lg hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 font-medium disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer" aria-label="Đầu">
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="changeVocabPage('first')" id="btn-page-first" class="vertx-chip disabled:opacity-40 disabled:cursor-not-allowed" aria-label="Đầu">
                   Đầu
                 </button>
-                <button onclick="changeVocabPage('prev')" id="btn-page-prev" class="uiv-pill-btn uiv-push-3d p-1.5 border border-slate-200 dark:border-zinc-700 rounded-lg hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 font-medium disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer" title="Trang trước" aria-label="Trang trước">
+                <button type="button" onclick="changeVocabPage('prev')" id="btn-page-prev" class="vertx-chip px-2 disabled:opacity-40 disabled:cursor-not-allowed" title="Trang trước" aria-label="Trang trước">
                   <i data-lucide="chevron-left" class="w-4 h-4"></i>
                 </button>
-                <span id="vocab-page-current" class="px-3 py-1 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 font-bold rounded-lg border border-indigo-100 dark:border-indigo-900/50">Trang 1 / 1</span>
-                <button onclick="changeVocabPage('next')" id="btn-page-next" class="uiv-pill-btn uiv-push-3d p-1.5 border border-slate-200 dark:border-zinc-700 rounded-lg hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 font-medium disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer" title="Trang sau" aria-label="Trang sau">
+                <span id="vocab-page-current" class="vertx-badge vertx-badge-neutral font-bold">Trang 1 / 1</span>
+                <button type="button" onclick="changeVocabPage('next')" id="btn-page-next" class="vertx-chip px-2 disabled:opacity-40 disabled:cursor-not-allowed" title="Trang sau" aria-label="Trang sau">
                   <i data-lucide="chevron-right" class="w-4 h-4"></i>
                 </button>
-                <button onclick="changeVocabPage('last')" id="btn-page-last" class="uiv-pill-btn uiv-push-3d px-2.5 py-1.5 border border-slate-200 dark:border-zinc-700 rounded-lg hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 font-medium disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer" aria-label="Cuối">
+                <button type="button" onclick="changeVocabPage('last')" id="btn-page-last" class="vertx-chip disabled:opacity-40 disabled:cursor-not-allowed" aria-label="Cuối">
                   Cuối
                 </button>
               </div>

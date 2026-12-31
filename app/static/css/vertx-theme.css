@@ -1442,6 +1442,13 @@ html.dark .btn-rate-easy span {
   min-height: 460px;
   max-height: 74dvh;
   overflow-y: auto;
+  font-size: 1.125rem;
+  line-height: 1.75 !important;
+  color: var(--ink);
+}
+
+.vertx-reader-sheet > *:not(.vertx-empty) {
+  max-width: 74ch;
 }
 
 .vertx-reader-prose {
