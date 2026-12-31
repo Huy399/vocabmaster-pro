@@ -529,7 +529,7 @@ function getActiveOpenModal() {
 }
 
 function setBackgroundLandmarksInert(isInert) {
-  document.querySelectorAll('body > header, body > main').forEach((el) => {
+  document.querySelectorAll('body > #vertx-app-shell, body > header, body > aside, body > main').forEach((el) => {
     if (isInert) {
       el.setAttribute('inert', '');
       el.setAttribute('aria-hidden', 'true');
@@ -734,10 +734,13 @@ function resetUserSessionState() {
     translatorState.lastText = '';
   }
 
-  ['stat-total', 'stat-due', 'stat-learning', 'stat-mastered', 'nav-badge-srs'].forEach((id) => {
+  ['stat-total', 'stat-due', 'stat-learning', 'stat-mastered', 'nav-badge-srs', 'nav-badge-total'].forEach((id) => {
     const node = document.getElementById(id);
     if (node) node.textContent = '0';
   });
+  syncNavBadgeMirrors();
+  const dueBar = document.getElementById('kpi-due-progress');
+  if (dueBar) dueBar.style.width = '0%';
   ['vocab-table-body', 'reader-content', 'exam-filter-decks', 'exam-filter-quick'].forEach((id) => {
     const node = document.getElementById(id);
     if (node) node.innerHTML = '';
@@ -953,8 +956,66 @@ function handleGlobalKeydown(e) {
 }
 
 // ==========================================
-// Navigation & Tab Management
+// Navigation & Tab Management (Vertx 6-Group + 10-Tab Rail + Sub-Pills)
 // ==========================================
+const TAB_TO_GROUP = {
+  flashcards: 'flashcards',
+  srs: 'srs',
+  quiz: 'practice',
+  fill: 'practice',
+  match: 'practice',
+  thesaurus: 'ai',
+  translator: 'ai',
+  topics: 'ai',
+  reader: 'reader',
+  manage: 'manage',
+};
+
+state.lastGroupTab = {
+  practice: 'quiz',
+  ai: 'thesaurus',
+};
+
+function syncNavBadgeMirrors() {
+  const navSrs = document.getElementById('nav-badge-srs');
+  const navTotal = document.getElementById('nav-badge-total');
+  const srsVal = navSrs ? navSrs.textContent.trim() || '0' : '0';
+  const totalVal = navTotal ? navTotal.textContent.trim() || '0' : '0';
+
+  document.querySelectorAll('[data-mirror-badge="srs"]').forEach((el) => {
+    el.textContent = srsVal;
+  });
+  document.querySelectorAll('[data-mirror-badge="total"]').forEach((el) => {
+    el.textContent = totalVal;
+  });
+}
+
+function switchGroupTab(groupName) {
+  if (groupName === 'practice') {
+    const nextTab = ['quiz', 'fill', 'match'].includes(state.lastGroupTab?.practice)
+      ? state.lastGroupTab.practice
+      : 'quiz';
+    switchTab(nextTab);
+    return;
+  }
+  if (groupName === 'ai') {
+    const nextTab = ['thesaurus', 'translator', 'topics'].includes(state.lastGroupTab?.ai)
+      ? state.lastGroupTab.ai
+      : 'thesaurus';
+    switchTab(nextTab);
+    return;
+  }
+  switchTab(groupName);
+}
+
+function openQuickVocabSearch() {
+  switchTab('manage');
+  window.requestAnimationFrame(() => {
+    const searchInput = document.getElementById('vocab-search-input');
+    if (searchInput) searchInput.focus();
+  });
+}
+
 function switchTab(tabName) {
   // Clear match timer & timeouts when navigating away
   if (tabName !== 'match') {
@@ -1005,7 +1066,15 @@ function switchTab(tabName) {
     vocabDebounceTimer = null;
   }
 
-  // Update Tab buttons + ARIA selected state
+  // Remember most recent sub-tab for Practice & AI Lookup groups
+  if (!state.lastGroupTab) {
+    state.lastGroupTab = { practice: 'quiz', ai: 'thesaurus' };
+  }
+  const activeGroup = TAB_TO_GROUP[tabName] || 'flashcards';
+  if (activeGroup === 'practice') state.lastGroupTab.practice = tabName;
+  if (activeGroup === 'ai') state.lastGroupTab.ai = tabName;
+
+  // Update Left Icon Rail 10 Tab buttons + ARIA selected state
   document.querySelectorAll('.tab-btn').forEach(btn => {
     btn.classList.remove('active');
     btn.setAttribute('aria-selected', 'false');
@@ -1014,6 +1083,45 @@ function switchTab(tabName) {
   if (activeBtn) {
     activeBtn.classList.add('active');
     activeBtn.setAttribute('aria-selected', 'true');
+  }
+
+  // Sync Floating Topbar 6-group pill bar
+  let activeGroupBtn = null;
+  document.querySelectorAll('#vertx-top-groups [data-group]').forEach((btn) => {
+    const isMatch = btn.getAttribute('data-group') === activeGroup;
+    btn.classList.toggle('is-active', isMatch);
+    if (isMatch) {
+      btn.setAttribute('aria-current', 'page');
+      activeGroupBtn = btn;
+    } else {
+      btn.removeAttribute('aria-current');
+    }
+  });
+
+  // Sync contextual sub-pill bars (Practice & AI Lookup)
+  const practiceSubnav = document.getElementById('vertx-subnav-practice');
+  if (practiceSubnav) {
+    practiceSubnav.classList.toggle('hidden', activeGroup !== 'practice');
+    practiceSubnav.querySelectorAll('[data-subtab]').forEach((btn) => {
+      const isSub = btn.getAttribute('data-subtab') === tabName;
+      btn.classList.toggle('is-active', isSub);
+      btn.setAttribute('aria-selected', isSub ? 'true' : 'false');
+    });
+  }
+  const aiSubnav = document.getElementById('vertx-subnav-ai');
+  if (aiSubnav) {
+    aiSubnav.classList.toggle('hidden', activeGroup !== 'ai');
+    aiSubnav.querySelectorAll('[data-subtab]').forEach((btn) => {
+      const isSub = btn.getAttribute('data-subtab') === tabName;
+      btn.classList.toggle('is-active', isSub);
+      btn.setAttribute('aria-selected', isSub ? 'true' : 'false');
+    });
+  }
+
+  // Show 4 Bento KPI strip only on default Flashcards tab to give full vertical room on the other 9 tabs
+  const kpiStrip = document.getElementById('vertx-kpi-strip');
+  if (kpiStrip) {
+    kpiStrip.classList.toggle('hidden', tabName !== 'flashcards');
   }
 
   // Hide all panes
@@ -1051,9 +1159,9 @@ function switchTab(tabName) {
   window.VocabUI?.updateSidebarGlider?.(tabName);
   window.VocabUI?.animatePaneEntrance?.(tabName);
 
-  // Keep active tab centered inside horizontal mobile tab strip without vertically scrolling the window
-  if (window.innerWidth < 1024 && activeBtn && typeof activeBtn.scrollIntoView === 'function') {
-    activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  // Keep active group centered inside horizontal mobile topbar strip without vertically scrolling the window
+  if (window.innerWidth <= 900 && activeGroupBtn && typeof activeGroupBtn.scrollIntoView === 'function') {
+    activeGroupBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
   }
 }
 
@@ -1066,11 +1174,23 @@ async function loadStats() {
   try {
     const res = await authFetch('/api/stats');
     const data = await res.json();
+    const totalWords = Number(data.total_words) || 0;
+    const dueReviews = Number(data.due_reviews) || 0;
+    const learningWords = Number(data.learning_words) || 0;
     const nextMastered = Number(data.mastered_words) || 0;
-    document.getElementById('stat-total').textContent = data.total_words || 0;
-    document.getElementById('stat-due').textContent = data.due_reviews || 0;
-    document.getElementById('stat-learning').textContent = data.learning_words || 0;
+
+    document.getElementById('stat-total').textContent = totalWords;
+    document.getElementById('stat-due').textContent = dueReviews;
+    document.getElementById('stat-learning').textContent = learningWords;
     document.getElementById('stat-mastered').textContent = nextMastered;
+
+    const dueProgressEl = document.getElementById('kpi-due-progress');
+    if (dueProgressEl) {
+      const reviewedRatio = totalWords > 0
+        ? Math.max(8, Math.min(100, Math.round(((totalWords - dueReviews) / totalWords) * 100)))
+        : 0;
+      dueProgressEl.style.width = `${reviewedRatio}%`;
+    }
 
     if (_prevMasteredWords !== null && nextMastered > _prevMasteredWords) {
       window.VocabUI?.triggerCelebrateBurst?.('#stat-mastered');
@@ -1078,9 +1198,10 @@ async function loadStats() {
     _prevMasteredWords = nextMastered;
 
     const navSrs = document.getElementById('nav-badge-srs');
-    if (navSrs) navSrs.textContent = data.due_reviews || 0;
+    if (navSrs) navSrs.textContent = dueReviews;
     const navTotal = document.getElementById('nav-badge-total');
-    if (navTotal) navTotal.textContent = data.total_words || 0;
+    if (navTotal) navTotal.textContent = totalWords;
+    syncNavBadgeMirrors();
   } catch (err) {
     console.error('Error fetching stats:', err);
   }
@@ -1188,8 +1309,7 @@ function renderExamFilterBar() {
   bar.classList.remove('hidden');
 
   const f = state.examFilter || { deck: '', section: '', group: '', crossOnly: false };
-  const activeChipCls = 'bg-indigo-600 text-white border-indigo-600 shadow-sm';
-  const idleChipCls = 'bg-slate-100 dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 border-slate-200 dark:border-zinc-700 hover:border-indigo-400';
+  const hasAnyFilter = Boolean(f.deck || f.section || f.group || f.crossOnly);
 
   if (decks.length > 6) {
     const searchVal = state.examDeckSearch || '';
@@ -1203,15 +1323,15 @@ function renderExamFilterBar() {
       existingSelect.innerHTML = optsHtml;
     } else {
       decksWrap.innerHTML = `
-        <input type="search" id="exam-deck-search" value="${escapeHtml(searchVal)}" oninput="onExamDeckSearchInput(this.value)" placeholder="Tìm bộ đề..." class="text-xs px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 w-32 focus:outline-none focus:border-indigo-500">
-        <select id="exam-deck-select" onchange="setExamFilterDeck(this.value)" aria-label="Chọn bộ đề" class="text-xs font-semibold px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 focus:outline-none focus:border-indigo-500 cursor-pointer">${optsHtml}</select>
+        <input type="search" id="exam-deck-search" value="${escapeHtml(searchVal)}" oninput="onExamDeckSearchInput(this.value)" placeholder="Tìm bộ đề..." class="vertx-input text-xs py-1.5 px-3 w-36">
+        <select id="exam-deck-select" onchange="setExamFilterDeck(this.value)" aria-label="Chọn bộ đề" class="vertx-select text-xs font-semibold py-1.5 px-2.5 cursor-pointer">${optsHtml}</select>
       `;
     }
   } else {
-    const allBtn = `<button type="button" onclick="setExamFilterDeck('')" class="px-2.5 py-1 rounded-full text-xs font-bold border transition cursor-pointer ${!f.deck ? activeChipCls : idleChipCls}">Tất cả</button>`;
+    const allBtn = `<button type="button" onclick="setExamFilterDeck('')" class="vertx-chip ${!f.deck ? 'is-active' : ''}">Tất cả</button>`;
     const deckBtns = decks.map(d => {
       const isAct = f.deck === d.deck;
-      return `<button type="button" data-deck="${escapeHtml(d.deck)}" onclick="setExamFilterDeck(this.getAttribute('data-deck'))" class="px-2.5 py-1 rounded-full text-xs font-bold border transition cursor-pointer ${isAct ? activeChipCls : idleChipCls}">${escapeHtml(d.label || d.deck)} <span class="opacity-75">(${Number(d.total) || 0})</span></button>`;
+      return `<button type="button" data-deck="${escapeHtml(d.deck)}" onclick="setExamFilterDeck(this.getAttribute('data-deck'))" class="vertx-chip ${isAct ? 'is-active' : ''}">${escapeHtml(d.label || d.deck)} <span class="opacity-75">(${Number(d.total) || 0})</span></button>`;
     }).join('');
     decksWrap.innerHTML = allBtn + deckBtns;
   }
@@ -1236,13 +1356,18 @@ function renderExamFilterBar() {
   const cxTotal = Number(tree?.cross_exam?.total) || 0;
   if (p9Total > 0) {
     const isP9 = f.group === 'phrase9';
-    quickHtml += `<button type="button" onclick="toggleExamFilterGroup('phrase9')" class="px-2.5 py-1 rounded-full text-xs font-bold border transition cursor-pointer ${isP9 ? 'bg-violet-600 text-white border-violet-600' : idleChipCls}">🧩 Cụm từ (${p9Total})</button>`;
+    quickHtml += `<button type="button" onclick="toggleExamFilterGroup('phrase9')" class="vertx-chip ${isP9 ? 'is-active' : ''}">Cụm từ (${p9Total})</button>`;
   }
   if (cxTotal > 0) {
     const isCx = Boolean(f.crossOnly);
-    quickHtml += `<button type="button" onclick="toggleExamFilterCross()" class="px-2.5 py-1 rounded-full text-xs font-bold border transition cursor-pointer ${isCx ? 'bg-amber-700 text-white border-amber-700' : idleChipCls}">🔥 Lặp nhiều bộ (${cxTotal})</button>`;
+    quickHtml += `<button type="button" onclick="toggleExamFilterCross()" class="vertx-chip ${isCx ? 'is-active' : ''}">Lặp nhiều bộ (${cxTotal})</button>`;
   }
   quickWrap.innerHTML = quickHtml;
+
+  const clearBtn = document.getElementById('exam-filter-clear-btn');
+  if (clearBtn) {
+    clearBtn.classList.toggle('hidden', !hasAnyFilter);
+  }
 }
 
 function buildExamDeckSelectOptionsHtml(decks, activeDeck, searchVal) {
@@ -1303,6 +1428,13 @@ function toggleExamFilterGroup(groupName) {
 function toggleExamFilterCross() {
   state.examFilter.crossOnly = !state.examFilter.crossOnly;
   applyExamFilterChange();
+}
+
+function clearExamFilter() {
+  state.examDeckSearch = '';
+  state.examFilter = { deck: '', section: '', group: '', crossOnly: false };
+  saveExamFilter(state.examFilter);
+  return applyExamFilterChange();
 }
 
 function selectImportedDeckNode(deckSlug, sectionSlug) {
@@ -1370,6 +1502,7 @@ async function loadWords() {
     state.words = data.words || [];
     const navTotal = document.getElementById('nav-badge-total');
     if (navTotal) navTotal.textContent = state.words.length;
+    syncNavBadgeMirrors();
     renderFlashcard();
     renderVocabTable();
   } catch (err) {

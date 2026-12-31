@@ -1,0 +1,1924 @@
+/* ==========================================================================
+   VocabMaster — Minimalist Fintech Bento ("Vertx" Dashboard V14)
+   Tokens, Full-Bleed Shell, 5 Breakpoints, Bento Cards & Obsidian Dark Mode
+   ========================================================================== */
+
+:root {
+  --bg: #F5F6F8;
+  --surface: #FFFFFF;
+  --surface-2: #F8F9FB;
+  --surface-hover: #F1F3F7;
+  --line: #E5E7EB;
+  --line-soft: #ECEEF2;
+
+  --ink: #111827;
+  --ink-2: #4B5563;
+  --ink-3: #6B7280;
+
+  --ink-btn: #111111;
+  --ink-btn-hover: #27272A;
+  --ink-btn-fg: #FFFFFF;
+
+  --coral: #FF6B3D;
+  --coral-grad: linear-gradient(135deg, #FF6B3D 0%, #E85020 100%);
+  --coral-soft: #FFF1EC;
+  --coral-ink: #C2410C;
+
+  --emerald: #10B981;
+  --emerald-soft: #ECFDF5;
+  --emerald-ink: #047857;
+
+  --rose: #EF4444;
+  --rose-soft: #FEF2F2;
+  --rose-ink: #B91C1C;
+
+  --amber: #F59E0B;
+  --amber-soft: #FFFBEB;
+  --amber-ink: #B45309;
+
+  --sky: #3B82F6;
+  --sky-soft: #EFF6FF;
+  --sky-ink: #1D4ED8;
+
+  --r-card: 22px;
+  --r-modal: 24px;
+  --r-sub: 14px;
+  --r-ctrl: 12px;
+  --r-pill: 9999px;
+
+  --shadow-card: 0 1px 2px rgba(17, 24, 39, 0.04);
+  --shadow-float: 0 6px 24px -6px rgba(17, 24, 39, 0.08), 0 1px 3px rgba(17, 24, 39, 0.04);
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --backdrop-flat: rgba(17, 24, 39, 0.52);
+}
+
+html.dark {
+  --bg: #0E0F12;
+  --surface: #181A1F;
+  --surface-2: #20232A;
+  --surface-hover: #262A33;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-soft: rgba(255, 255, 255, 0.05);
+
+  --ink: #F9FAFB;
+  --ink-2: #D1D5DB;
+  --ink-3: #9CA3AF;
+
+  /* Polarity Inversion on Obsidian Dark */
+  --ink-btn: #FFFFFF;
+  --ink-btn-hover: #E5E7EB;
+  --ink-btn-fg: #111111;
+
+  --coral: #F05A28;
+  --coral-grad: linear-gradient(135deg, #F05A28 0%, #D9461C 100%);
+  --coral-soft: rgba(240, 90, 40, 0.14);
+  --coral-ink: #FDBA74;
+
+  --emerald: #10B981;
+  --emerald-soft: rgba(16, 185, 129, 0.14);
+  --emerald-ink: #6EE7B7;
+
+  --rose: #EF4444;
+  --rose-soft: rgba(239, 68, 68, 0.14);
+  --rose-ink: #FCA5A5;
+
+  --amber: #F59E0B;
+  --amber-soft: rgba(245, 158, 11, 0.14);
+  --amber-ink: #FCD34D;
+
+  --sky: #3B82F6;
+  --sky-soft: rgba(59, 130, 246, 0.14);
+  --sky-ink: #93C5FD;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-float: 0 10px 30px -8px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.32);
+  --backdrop-flat: rgba(5, 6, 8, 0.74);
+}
+
+/* ==========================================================================
+   1. Base Reset, Typography & Accessibility Focus
+   ========================================================================== */
+html,
+body {
+  background-color: var(--bg) !important;
+  color: var(--ink);
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+.tabular-nums,
+.vertx-num,
+#stat-total,
+#stat-due,
+#stat-learning,
+#stat-mastered,
+#nav-badge-srs,
+#nav-badge-total,
+[data-mirror-badge],
+#fc-jump-input,
+#fc-total-count,
+#srs-queue-counter,
+#srs-rep-count,
+#srs-cur-interval,
+#srs-cur-ef,
+#srs-fsrs-stability,
+#srs-fsrs-difficulty,
+#quiz-score,
+#quiz-streak,
+#trap-quiz-progress,
+#fill-counter,
+#match-live-score,
+#match-timer,
+#match-final-score,
+#match-final-time,
+#thesaurus-syn-count,
+#thesaurus-ant-count,
+#translator-vocab-count,
+#topic-result-meta,
+#topic-save-selected-btn,
+#vocab-page-info,
+#vocab-page-current {
+  font-variant-numeric: tabular-nums;
+}
+
+.vertx-h1 {
+  font-size: clamp(1.375rem, 1.8vw, 1.65rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.vertx-h2 {
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.vertx-sub {
+  font-size: 0.84375rem;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.vertx-muted {
+  font-size: 0.8125rem;
+  color: var(--ink-3);
+}
+
+/* Universal Keyboard Focus Ring */
+:where(a, button, input, select, textarea, [role="button"], [role="tab"]):focus-visible {
+  outline: 2px solid var(--coral) !important;
+  outline-offset: 2px !important;
+}
+
+/* Auth Gate Background Lock */
+body.auth-locked > #vertx-app-shell,
+body.auth-locked > header,
+body.auth-locked > aside,
+body.auth-locked > main {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   2. Full-Bleed Fluid Shell & Responsive Grid (5 Breakpoints)
+   ========================================================================== */
+.vertx-app-shell {
+  width: 100%;
+  max-width: none;
+  min-height: 100dvh;
+  padding: 12px clamp(14px, 2vw, 32px) 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Sticky Floating Top Bar (Zero backdrop-blur) */
+.vertx-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 35;
+  background-color: var(--bg);
+  padding: 4px 0 6px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.vertx-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 14px 5px 6px;
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  box-shadow: var(--shadow-float);
+  cursor: pointer;
+  min-height: 48px;
+  user-select: none;
+  transition: transform 0.18s var(--ease), border-color 0.18s var(--ease);
+}
+
+.vertx-brand:hover {
+  border-color: var(--ink-3);
+}
+
+.vertx-brand-logo {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--r-pill);
+  background: var(--coral-grad);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.vertx-brand-name {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+/* Center 6-Group Floating Pill Bar */
+.vertx-top-groups-wrap {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+.vertx-top-groups {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  box-shadow: var(--shadow-float);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.vertx-top-groups::-webkit-scrollbar {
+  display: none;
+}
+
+.vertx-group-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  min-height: 38px;
+  border-radius: var(--r-pill);
+  font-size: 0.84375rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.18s var(--ease), color 0.18s var(--ease);
+}
+
+.vertx-group-btn:hover:not(.is-active) {
+  background-color: var(--surface-hover);
+  color: var(--ink);
+}
+
+.vertx-group-btn.is-active {
+  background-color: var(--ink-btn);
+  color: var(--ink-btn-fg);
+}
+
+.vertx-pill-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  font-size: 0.75rem;
+  font-weight: 700;
+  background-color: var(--surface-2);
+  color: var(--ink-2);
+  border: 1px solid var(--line);
+}
+
+.vertx-group-btn.is-active .vertx-pill-count {
+  background-color: rgba(128, 128, 128, 0.24);
+  color: var(--ink-btn-fg);
+  border-color: transparent;
+}
+
+/* Right Utility Pill + Account Pill */
+.vertx-top-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.vertx-utility-pill,
+.vertx-account-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  box-shadow: var(--shadow-float);
+}
+
+.vertx-icon-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--r-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-2);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.18s var(--ease), color 0.18s var(--ease);
+}
+
+.vertx-icon-btn:hover {
+  background-color: var(--surface-hover);
+  color: var(--ink);
+}
+
+/* Sun / Moon icon swap in theme toggle */
+.vertx-theme-icon-sun {
+  display: none;
+}
+.vertx-theme-icon-moon {
+  display: block;
+}
+html.dark .vertx-theme-icon-sun {
+  display: block;
+}
+html.dark .vertx-theme-icon-moon {
+  display: none;
+}
+
+.vertx-signin-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 14px;
+  height: 38px;
+  border-radius: var(--r-pill);
+  font-size: 0.84375rem;
+  font-weight: 600;
+  background-color: var(--ink-btn);
+  color: var(--ink-btn-fg);
+  border: 0;
+  cursor: pointer;
+  transition: background-color 0.18s var(--ease);
+}
+
+.vertx-signin-pill:hover {
+  background-color: var(--ink-btn-hover);
+}
+
+/* Account Chip inside Account Pill */
+.vertx-account-pill .auth-user-chip {
+  background: transparent;
+  border: 0;
+  padding: 2px 4px 2px 4px;
+  border-radius: var(--r-pill);
+  max-width: 14.5rem;
+}
+
+.vertx-account-pill .auth-avatar-fallback {
+  background: var(--ink-btn);
+  color: var(--ink-btn-fg);
+}
+
+.vertx-account-pill .auth-user-name {
+  color: var(--ink);
+  font-size: 0.8125rem;
+}
+
+.vertx-account-pill .auth-signout-btn {
+  border-radius: var(--r-pill);
+  color: var(--ink-2);
+  min-height: 34px;
+  padding: 4px 10px;
+}
+
+.vertx-account-pill .auth-signout-btn:hover {
+  background-color: var(--rose-soft);
+  color: var(--rose-ink);
+}
+
+/* ==========================================================================
+   3. Lower Grid: Floating Left Icon Rail (64px) + Bento Workspace
+   ========================================================================== */
+.vertx-body-grid {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  flex: 1;
+}
+
+.vertx-rail {
+  position: sticky;
+  top: 74px;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 64px;
+}
+
+.vertx-rail-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 32px;
+  box-shadow: var(--shadow-float);
+  width: 60px;
+}
+
+.vertx-rail-btn {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-2);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.18s var(--ease), color 0.18s var(--ease), transform 0.18s var(--ease);
+}
+
+.vertx-rail-btn:hover:not(.active) {
+  background-color: var(--surface-hover);
+  color: var(--ink);
+}
+
+.vertx-rail-btn.active {
+  background-color: var(--ink-btn) !important;
+  color: var(--ink-btn-fg) !important;
+  box-shadow: none !important;
+}
+
+/* Compact corner badge for #nav-badge-srs and #nav-badge-total on Rail */
+.vertx-rail-badge {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: var(--r-pill);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  background-color: var(--surface-2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  pointer-events: none;
+}
+
+.vertx-rail-badge--due {
+  background-color: var(--coral-soft);
+  color: var(--coral-ink);
+  border-color: rgba(255, 107, 61, 0.28);
+}
+
+.vertx-rail-btn.active .vertx-rail-badge {
+  background-color: var(--coral);
+  color: #FFFFFF;
+  border-color: var(--surface);
+}
+
+/* Clean Right-Side Tooltip on Left Rail */
+.vertx-rail-btn[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: calc(100% + 12px);
+  top: 50%;
+  transform: translateY(-50%) translateX(-4px);
+  padding: 6px 11px;
+  border-radius: 10px;
+  background-color: var(--ink-btn);
+  color: var(--ink-btn-fg);
+  font-size: 0.78125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: var(--shadow-float);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: 50;
+  transition: opacity 0.16s var(--ease), transform 0.16s var(--ease), visibility 0.16s;
+}
+
+.vertx-rail-btn[data-tooltip]:hover::after,
+.vertx-rail-btn[data-tooltip]:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(-50%) translateX(0);
+}
+
+/* Mobile Quick Actions Strip (visible <= 900px where Left Rail is hidden) */
+.vertx-mobile-tools {
+  display: none;
+}
+
+/* Workspace Column */
+.vertx-workspace {
+  min-width: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* ==========================================================================
+   4. Bento KPI Strip (1 Hero Coral + 3 White Bento Cards) & Smart Deck
+   ========================================================================== */
+.vertx-kpi-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr 1fr 1fr;
+  gap: 14px;
+  width: 100%;
+}
+
+.vertx-kpi-grid.hidden {
+  display: none !important;
+}
+
+/* Single Coral Hero Card (Strictly 1 per screen) */
+.vertx-hero-card {
+  background: var(--coral-grad);
+  border-radius: var(--r-card);
+  padding: 15px 20px;
+  color: #FFFFFF;
+  box-shadow: var(--shadow-float);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.2s var(--ease);
+}
+
+.vertx-hero-card:hover {
+  transform: translateY(-3px);
+}
+
+.vertx-hero-main {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* High-contrast label chip on Coral gradient: rgba(17,17,17,0.36) -> >= 5.4:1 WCAG AA */
+.vertx-hero-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  background-color: rgba(17, 17, 17, 0.36);
+  color: #FFFFFF;
+  font-size: 0.78125rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.vertx-hero-stat-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.vertx-hero-number {
+  font-size: 2.125rem;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  color: #FFFFFF;
+}
+
+.vertx-hero-unit {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background-color: rgba(17, 17, 17, 0.34);
+  color: #FFFFFF;
+}
+
+.vertx-hero-progress {
+  width: 100%;
+  max-width: 210px;
+  height: 5px;
+  border-radius: var(--r-pill);
+  background-color: rgba(17, 17, 17, 0.26);
+  overflow: hidden;
+}
+
+.vertx-hero-progress-bar {
+  height: 100%;
+  width: 0%;
+  border-radius: var(--r-pill);
+  background-color: #FFFFFF;
+  transition: width 0.3s var(--ease);
+}
+
+.vertx-hero-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 16px;
+  min-height: 40px;
+  border-radius: var(--r-pill);
+  background-color: #FFFFFF;
+  color: #111111;
+  font-size: 0.84375rem;
+  font-weight: 700;
+  border: 0;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(17, 17, 17, 0.14);
+  transition: transform 0.18s var(--ease), background-color 0.18s var(--ease);
+}
+
+.vertx-hero-cta:hover {
+  background-color: #F3F4F6;
+  transform: translateY(-1px);
+}
+
+/* 3 White / Obsidian Surface Bento KPI Cards */
+.vertx-kpi-card {
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  padding: 15px 18px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  transition: transform 0.2s var(--ease), border-color 0.2s var(--ease);
+}
+
+.vertx-kpi-card--interactive {
+  cursor: pointer;
+}
+
+.vertx-kpi-card--interactive:hover {
+  transform: translateY(-3px);
+  border-color: var(--ink-3);
+}
+
+.vertx-kpi-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  line-height: 1.35;
+}
+
+.vertx-kpi-value {
+  font-size: 1.875rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  color: var(--ink);
+  margin-top: 6px;
+}
+
+.vertx-kpi-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: var(--r-pill);
+  background-color: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  color: var(--ink-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Smart Deck Bento Bar */
+.vertx-smart-deck {
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  padding: 10px 16px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.vertx-smart-deck.hidden {
+  display: none !important;
+}
+
+.vertx-smart-deck-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  margin-right: 4px;
+}
+
+/* ==========================================================================
+   5. Generic Bento Surfaces, Sub-Pill Nav, Segmented Tabs & Controls
+   ========================================================================== */
+.vertx-bento-card {
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-card);
+}
+
+.vertx-subcard {
+  background-color: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-sub);
+}
+
+/* Contextual Sub-Pill Bars (Practice & AI Lookup) */
+.vertx-subnav-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.vertx-subnav-row.hidden {
+  display: none !important;
+}
+
+.vertx-subnav,
+.vertx-segmented,
+.uiv-liquid-tabs,
+.uiv-glass-tabs {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  box-shadow: var(--shadow-card);
+}
+
+.vertx-subnav--inset,
+.uiv-liquid-tabs,
+.uiv-glass-tabs {
+  background-color: var(--surface-2);
+  box-shadow: none;
+}
+
+.vertx-subnav-btn,
+.vertx-seg-tab,
+.uiv-liquid-tab,
+.uiv-glass-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 15px;
+  min-height: 36px;
+  border-radius: var(--r-pill);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s var(--ease), color 0.16s var(--ease);
+}
+
+.vertx-subnav-btn:hover:not(.is-active),
+.vertx-seg-tab:hover:not(.active):not(.is-active),
+.uiv-liquid-tab:hover:not(.active),
+.uiv-glass-tab:hover:not(.active) {
+  color: var(--ink);
+  background-color: var(--surface-hover);
+}
+
+.vertx-subnav-btn.is-active,
+.vertx-seg-tab.active,
+.vertx-seg-tab.is-active,
+.uiv-liquid-tab.active,
+.uiv-glass-tab.active {
+  background-color: var(--ink-btn) !important;
+  color: var(--ink-btn-fg) !important;
+}
+
+.uiv-liquid-slider,
+.uiv-glass-glider {
+  display: none !important;
+}
+
+/* Primary / Secondary / Danger / Chip Buttons */
+.vertx-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 20px;
+  min-height: 42px;
+  border-radius: var(--r-pill);
+  background-color: var(--ink-btn);
+  color: var(--ink-btn-fg);
+  font-size: 0.875rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.18s var(--ease), transform 0.18s var(--ease), opacity 0.18s;
+}
+
+.vertx-btn-primary:hover:not(:disabled) {
+  background-color: var(--ink-btn-hover);
+}
+
+.vertx-btn-primary:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.vertx-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 16px;
+  min-height: 40px;
+  border-radius: var(--r-pill);
+  background-color: var(--surface);
+  color: var(--ink);
+  font-size: 0.84375rem;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.18s var(--ease), border-color 0.18s var(--ease);
+}
+
+.vertx-btn-secondary:hover:not(:disabled) {
+  background-color: var(--surface-hover);
+  border-color: var(--ink-3);
+}
+
+.vertx-btn-secondary:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.vertx-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 16px;
+  min-height: 40px;
+  border-radius: var(--r-pill);
+  background-color: var(--rose-soft);
+  color: var(--rose-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border: 1px solid rgba(239, 68, 68, 0.24);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.18s var(--ease), border-color 0.18s var(--ease);
+}
+
+.vertx-btn-danger:hover:not(:disabled) {
+  border-color: var(--rose);
+}
+
+.vertx-btn-danger:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.vertx-nav-circle {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-pill);
+  background-color: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-card);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.18s var(--ease), border-color 0.18s var(--ease), transform 0.18s var(--ease);
+}
+
+.vertx-nav-circle:hover:not(:disabled) {
+  background-color: var(--surface-hover);
+  border-color: var(--ink-3);
+  transform: translateY(-1px);
+}
+
+/* Filter & Suggestion Chips */
+.vertx-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 13px;
+  min-height: 32px;
+  border-radius: var(--r-pill);
+  font-size: 0.78125rem;
+  font-weight: 600;
+  background-color: var(--surface-2);
+  color: var(--ink-2);
+  border: 1px solid var(--line);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s var(--ease), color 0.16s var(--ease), border-color 0.16s var(--ease);
+}
+
+.vertx-chip:hover:not(.is-active) {
+  background-color: var(--surface-hover);
+  color: var(--ink);
+}
+
+.vertx-chip.is-active {
+  background-color: var(--ink-btn);
+  color: var(--ink-btn-fg);
+  border-color: var(--ink-btn);
+}
+
+.vertx-chip--clear {
+  background-color: transparent;
+  color: var(--rose-ink);
+  border-color: rgba(239, 68, 68, 0.28);
+}
+
+.vertx-chip--clear:hover {
+  background-color: var(--rose-soft);
+  border-color: var(--rose);
+}
+
+/* Inputs, Search Pills & Selects */
+.vertx-search-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px 5px 16px;
+  background-color: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  transition: border-color 0.18s var(--ease), background-color 0.18s var(--ease);
+}
+
+.vertx-search-pill:focus-within {
+  background-color: var(--surface);
+  border-color: var(--ink-btn);
+}
+
+.vertx-search-pill input {
+  flex: 1;
+  min-width: 0;
+  background: transparent !important;
+  border: 0 !important;
+  color: var(--ink) !important;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  padding: 8px 4px;
+  box-shadow: none !important;
+}
+
+.vertx-search-pill input:focus,
+.vertx-search-pill input:focus-visible {
+  outline: none !important;
+}
+
+.vertx-input,
+.vertx-select,
+.vertx-textarea {
+  background-color: var(--surface-2) !important;
+  color: var(--ink) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--r-ctrl);
+  padding: 9px 13px;
+  font-size: 0.875rem;
+  transition: border-color 0.16s var(--ease), background-color 0.16s var(--ease);
+}
+
+.vertx-input--pill {
+  border-radius: var(--r-pill);
+  padding: 11px 20px;
+}
+
+.vertx-input:focus,
+.vertx-select:focus,
+.vertx-textarea:focus {
+  background-color: var(--surface) !important;
+  border-color: var(--coral) !important;
+}
+
+/* ==========================================================================
+   6. Semantic Badges, CEFR Levels & Status Dots
+   ========================================================================== */
+.vertx-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: var(--r-pill);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  border: 1px solid transparent;
+}
+
+.vertx-badge-neutral {
+  background-color: var(--surface-2);
+  color: var(--ink-2);
+  border-color: var(--line);
+}
+
+.vertx-badge-coral {
+  background-color: var(--coral-soft);
+  color: var(--coral-ink);
+  border-color: rgba(255, 107, 61, 0.24);
+}
+
+.vertx-badge-emerald,
+.cefr-a1,
+.cefr-a2,
+.vertx-cefr-a {
+  background-color: var(--emerald-soft) !important;
+  color: var(--emerald-ink) !important;
+  border: 1px solid rgba(16, 185, 129, 0.26) !important;
+  box-shadow: none !important;
+}
+
+.vertx-badge-sky,
+.cefr-b1,
+.cefr-b2,
+.vertx-cefr-b {
+  background-color: var(--sky-soft) !important;
+  color: var(--sky-ink) !important;
+  border: 1px solid rgba(59, 130, 246, 0.26) !important;
+  box-shadow: none !important;
+}
+
+.cefr-c1,
+.cefr-c2,
+.vertx-cefr-c {
+  background: var(--coral-soft) !important;
+  color: var(--coral-ink) !important;
+  border: 1px solid rgba(255, 107, 61, 0.26) !important;
+  box-shadow: none !important;
+}
+
+.vertx-badge-amber {
+  background-color: var(--amber-soft);
+  color: var(--amber-ink);
+  border-color: rgba(245, 158, 11, 0.28);
+}
+
+.vertx-badge-rose {
+  background-color: var(--rose-soft);
+  color: var(--rose-ink);
+  border-color: rgba(239, 68, 68, 0.26);
+}
+
+.vertx-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--r-pill);
+  flex-shrink: 0;
+}
+
+.vertx-status-dot--new { background-color: var(--ink-3); }
+.vertx-status-dot--learning { background-color: var(--sky); }
+.vertx-status-dot--mastered { background-color: var(--emerald); }
+
+/* ==========================================================================
+   7. Flashcards, SRS Progress & 5 Semantic Rating Cards (1-5)
+   ========================================================================== */
+.vertx-fc-stage {
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.vertx-fc-viewport {
+  width: 100%;
+  height: clamp(275px, 39dvh, 360px);
+}
+
+.flashcard-front,
+.flashcard-back {
+  background: var(--surface) !important;
+  color: var(--ink) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--r-card) !important;
+  box-shadow: var(--shadow-card) !important;
+  padding: 22px 28px;
+}
+
+.vertx-fc-word {
+  font-size: clamp(2.25rem, 4vw, 3.375rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+  color: var(--ink);
+}
+
+.vertx-fc-meaning {
+  font-size: clamp(1.5rem, 2.5vw, 2.125rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.28;
+  color: var(--ink) !important;
+  text-shadow: none !important;
+}
+
+/* 5 Semantic Rating Buttons (Flat surface + crisp semantic border & ink) */
+.btn-rate-forgot,
+.btn-rate-vhard,
+.btn-rate-hard,
+.btn-rate-good,
+.btn-rate-easy {
+  background: var(--surface) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-radius: var(--r-sub) !important;
+  box-shadow: var(--shadow-card) !important;
+  padding: 10px 12px;
+  min-height: 58px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.18s var(--ease), background-color 0.18s var(--ease), border-color 0.18s var(--ease) !important;
+}
+
+.btn-rate-forgot:hover,
+.btn-rate-vhard:hover,
+.btn-rate-hard:hover,
+.btn-rate-good:hover,
+.btn-rate-easy:hover {
+  transform: translateY(-3px);
+}
+
+.btn-rate-forgot {
+  border: 1.5px solid rgba(239, 68, 68, 0.42) !important;
+  color: var(--rose-ink) !important;
+}
+.btn-rate-forgot:hover {
+  background: var(--rose-soft) !important;
+  border-color: var(--rose) !important;
+}
+
+.btn-rate-vhard {
+  border: 1.5px solid rgba(255, 107, 61, 0.45) !important;
+  color: var(--coral-ink) !important;
+}
+.btn-rate-vhard:hover {
+  background: var(--coral-soft) !important;
+  border-color: var(--coral) !important;
+}
+
+.btn-rate-hard {
+  border: 1.5px solid rgba(245, 158, 11, 0.48) !important;
+  color: var(--amber-ink) !important;
+}
+.btn-rate-hard:hover {
+  background: var(--amber-soft) !important;
+  border-color: var(--amber) !important;
+}
+
+.btn-rate-good {
+  border: 1.5px solid rgba(59, 130, 246, 0.45) !important;
+  color: var(--sky-ink) !important;
+}
+.btn-rate-good:hover {
+  background: var(--sky-soft) !important;
+  border-color: var(--sky) !important;
+}
+
+.btn-rate-easy {
+  border: 1.5px solid rgba(16, 185, 129, 0.45) !important;
+  color: var(--emerald-ink) !important;
+}
+.btn-rate-easy:hover {
+  background: var(--emerald-soft) !important;
+  border-color: var(--emerald) !important;
+}
+
+html.dark .btn-rate-forgot span,
+html.dark .btn-rate-vhard span,
+html.dark .btn-rate-hard span,
+html.dark .btn-rate-good span,
+html.dark .btn-rate-easy span {
+  color: inherit !important;
+}
+
+/* SRS 6px Coral Progress Track & Telemetry Mini-Cards */
+.vertx-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: var(--r-pill);
+  background-color: var(--surface-2);
+  overflow: hidden;
+}
+
+.vertx-progress-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: var(--r-pill);
+  background: var(--coral-grad);
+  transition: width 0.28s var(--ease);
+}
+
+.vertx-telemetry-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.vertx-telemetry-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 11px;
+  background-color: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  font-size: 0.78125rem;
+  color: var(--ink-2);
+}
+
+.vertx-telemetry-card strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* ==========================================================================
+   8. Quiz / Fill / Match / Reader / Translator / Topics / Table Components
+   ========================================================================== */
+.vertx-quiz-opt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  padding: 14px 16px;
+  min-height: 58px;
+  border-radius: var(--r-sub);
+  background-color: var(--surface);
+  border: 1.5px solid var(--line);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.16s var(--ease), border-color 0.16s var(--ease), background-color 0.16s var(--ease);
+}
+
+.vertx-quiz-opt:hover:not(:disabled) {
+  transform: translateY(-2px);
+  background-color: var(--surface-2);
+  border-color: var(--ink-3);
+}
+
+.vertx-quiz-letter {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-pill);
+  background-color: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.vertx-quiz-opt.is-correct {
+  background-color: var(--emerald-soft) !important;
+  border-color: var(--emerald) !important;
+  color: var(--emerald-ink) !important;
+}
+
+.vertx-quiz-opt.is-correct .vertx-quiz-letter {
+  background-color: var(--emerald);
+  border-color: var(--emerald);
+  color: #FFFFFF;
+}
+
+.vertx-quiz-opt.is-wrong {
+  background-color: var(--rose-soft) !important;
+  border-color: var(--rose) !important;
+  color: var(--rose-ink) !important;
+}
+
+.vertx-quiz-opt.is-wrong .vertx-quiz-letter {
+  background-color: var(--rose);
+  border-color: var(--rose);
+  color: #FFFFFF;
+}
+
+.vertx-blank-underline {
+  display: inline-block;
+  min-width: 96px;
+  padding: 0 8px 2px;
+  margin: 0 4px;
+  border-bottom: 2px solid var(--coral);
+  color: var(--coral-ink);
+  font-weight: 700;
+  font-style: normal;
+  text-align: center;
+}
+
+/* Match Cards */
+.match-card {
+  background-color: var(--surface) !important;
+  border: 1.5px solid var(--line) !important;
+  border-radius: var(--r-sub) !important;
+  color: var(--ink) !important;
+  padding: 16px 14px;
+  min-height: 88px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-weight: 600;
+  box-shadow: var(--shadow-card);
+  transition: transform 0.18s var(--ease), border-color 0.18s var(--ease), background-color 0.18s var(--ease), opacity 0.25s var(--ease);
+}
+
+.match-card:hover:not(.matched) {
+  transform: translateY(-3px);
+  border-color: var(--ink-3) !important;
+}
+
+.match-card.selected {
+  border: 2px solid var(--ink-btn) !important;
+  background-color: var(--surface-2) !important;
+  color: var(--ink) !important;
+  transform: translateY(-2px);
+}
+
+.match-card.matched {
+  background-color: var(--emerald-soft) !important;
+  border-color: var(--emerald) !important;
+  color: var(--emerald-ink) !important;
+  opacity: 0.48;
+  pointer-events: none;
+}
+
+.match-card.wrong {
+  background-color: var(--rose-soft) !important;
+  border-color: var(--rose) !important;
+  color: var(--rose-ink) !important;
+}
+
+/* Interactive Reader 2-Column Sticky Layout */
+.vertx-reader-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 20px;
+  align-items: start;
+}
+
+.vertx-reader-sheet {
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  padding: 28px clamp(18px, 3vw, 40px);
+  min-height: 460px;
+  max-height: 74dvh;
+  overflow-y: auto;
+}
+
+.vertx-reader-prose {
+  font-size: 1.125rem;
+  line-height: 1.75 !important;
+  max-width: 74ch;
+  color: var(--ink);
+}
+
+.vertx-reader-aside {
+  position: sticky;
+  top: 78px;
+  background-color: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  padding: 22px;
+  box-shadow: var(--shadow-card);
+}
+
+.reader-word {
+  padding: 1px 4px;
+  border-radius: 6px;
+  transition: background-color 0.14s var(--ease), color 0.14s var(--ease);
+}
+
+.reader-word:hover {
+  background-color: var(--coral-soft) !important;
+  color: var(--coral-ink) !important;
+  transform: none !important;
+}
+
+.reader-word.is-saved {
+  background-color: transparent !important;
+  color: var(--ink) !important;
+  font-weight: 600;
+  border-bottom: 2px solid var(--emerald) !important;
+  border-radius: 0;
+}
+
+/* Translator 2-Column Bento */
+.vertx-translator-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: stretch;
+}
+
+/* Topics 40px Initial Circle & Row */
+.vertx-topic-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  background-color: var(--surface);
+  transition: background-color 0.15s var(--ease);
+}
+
+.vertx-topic-row:hover {
+  background-color: var(--surface-hover);
+}
+
+.vertx-initial-circle {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-pill);
+  background-color: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Recent Activities Vocab Table */
+.vertx-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.875rem;
+}
+
+.vertx-table thead th {
+  padding: 12px 16px;
+  font-size: 0.78125rem;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--ink-3);
+  background-color: var(--surface-2) !important;
+  border-bottom: 1px solid var(--line) !important;
+  white-space: nowrap;
+}
+
+.vertx-table tbody tr {
+  border-bottom: 1px solid var(--line-soft);
+  transition: background-color 0.14s var(--ease);
+}
+
+.vertx-table tbody tr:last-child {
+  border-bottom: 0;
+}
+
+.vertx-table tbody tr:hover,
+.vertx-table tbody tr:hover td {
+  background-color: var(--surface-hover) !important;
+}
+
+.vertx-table tbody td {
+  padding: 13px 16px;
+  color: var(--ink);
+  vertical-align: middle;
+}
+
+/* ==========================================================================
+   9. Flat Auth Gate, 5 Modals (2-Column Settings), Toast & .vertx-empty
+   ========================================================================== */
+.vertx-backdrop,
+.auth-gate-backdrop {
+  background: var(--backdrop-flat) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.vertx-modal-box,
+.auth-gate-card {
+  background-color: var(--surface) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--r-modal) !important;
+  box-shadow: var(--shadow-float) !important;
+  color: var(--ink);
+}
+
+/* Responsive 2-Column Settings Modal */
+.vertx-settings-box {
+  width: clamp(560px, 68vw, 960px);
+  max-width: 94vw;
+  max-height: 90dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.vertx-settings-header {
+  padding: 18px 24px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.vertx-settings-body {
+  padding: 20px 24px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.vertx-settings-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.vertx-settings-footer {
+  padding: 14px 24px;
+  border-top: 1px solid var(--line);
+  background-color: var(--surface);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.theme-mode-btn,
+.font-scale-btn {
+  background-color: var(--surface-2) !important;
+  border: 1px solid var(--line) !important;
+  color: var(--ink-2) !important;
+  border-radius: var(--r-ctrl);
+}
+
+.theme-mode-btn.active,
+.font-scale-btn.active {
+  background-color: var(--ink-btn) !important;
+  border-color: var(--ink-btn) !important;
+  color: var(--ink-btn-fg) !important;
+}
+
+/* Flat Toast Notification (14px radius + semantic status bar/dot) */
+.vertx-toast {
+  background-color: var(--surface) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: var(--r-sub) !important;
+  box-shadow: var(--shadow-float) !important;
+  padding: 12px 14px 12px 16px;
+  min-width: 260px;
+  max-width: min(400px, calc(100vw - 28px));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink);
+}
+
+.vertx-toast-accent {
+  width: 4px;
+  align-self: stretch;
+  min-height: 22px;
+  border-radius: var(--r-pill);
+  background-color: var(--emerald);
+  flex-shrink: 0;
+}
+
+.vertx-toast[data-tone="error"] .vertx-toast-accent {
+  background-color: var(--rose);
+}
+
+.vertx-toast[data-tone="warn"] .vertx-toast-accent {
+  background-color: var(--amber);
+}
+
+/* Clean Flat Empty State (.vertx-empty: 64px circle, 0 3D cube, 0 emoji) */
+.vertx-empty {
+  padding: 44px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.vertx-empty-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--r-pill);
+  background-color: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Simple flat loading spinner */
+.vertx-spinner {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-pill);
+  border: 2.5px solid var(--line);
+  border-top-color: var(--coral);
+  animation: vertxSpin 0.75s linear infinite;
+  margin: 0 auto;
+}
+
+@keyframes vertxSpin {
+  to { transform: rotate(360deg); }
+}
+
+/* ==========================================================================
+   10. Breakpoint Rules (1180-1439, 901-1179, 641-900, <=640 / 375px)
+   ========================================================================== */
+
+/* 1180px - 1439px: slightly tighter group pills so 3 clusters breathe */
+@media (max-width: 1439px) {
+  .vertx-group-btn {
+    padding: 7px 11px;
+    font-size: 0.8125rem;
+  }
+}
+
+/* 901px - 1179px: Bento KPI 2x2 + Smart Deck below */
+@media (max-width: 1179px) {
+  .vertx-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .vertx-reader-grid {
+    grid-template-columns: minmax(0, 1fr) 310px;
+  }
+  .vertx-group-btn {
+    padding: 7px 9px;
+    font-size: 0.78125rem;
+  }
+}
+
+/* <= 1023px: Stack Translator & Reader columns cleanly */
+@media (max-width: 1023px) {
+  .vertx-translator-grid,
+  .vertx-reader-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .vertx-reader-aside {
+    position: static;
+  }
+}
+
+/* <= 900px (768x1024 & phones): Hide vertical Left Rail, move 6-group pill bar to full-width scrollable Row 2, >=44px touch targets */
+@media (max-width: 900px) {
+  .vertx-topbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 8px;
+  }
+
+  .vertx-top-groups-wrap {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: flex-start;
+  }
+
+  .vertx-top-groups {
+    width: 100%;
+    padding: 4px;
+  }
+
+  .vertx-group-btn {
+    min-height: 44px;
+    padding: 8px 14px;
+    font-size: 0.84375rem;
+  }
+
+  .vertx-icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .vertx-signin-pill {
+    height: 44px;
+  }
+
+  .vertx-body-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .vertx-rail {
+    display: none;
+  }
+
+  .vertx-mobile-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+
+  .vertx-mobile-tools::-webkit-scrollbar {
+    display: none;
+  }
+
+  .vertx-mobile-tools .vertx-chip {
+    min-height: 44px;
+    padding: 8px 14px;
+  }
+
+  .vertx-subnav-btn,
+  .vertx-seg-tab,
+  .uiv-liquid-tab,
+  .uiv-glass-tab {
+    min-height: 44px;
+    padding: 8px 14px;
+  }
+}
+
+/* < 860px: Settings Modal collapses to 1 column min(94vw, 520px) */
+@media (max-width: 859px) {
+  .vertx-settings-box {
+    width: min(94vw, 520px);
+  }
+  .vertx-settings-cols {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+
+/* <= 640px (375x812 Mobile): 0 horizontal overflow, >=44x44px touch targets, 36px Flashcard word */
+@media (max-width: 640px) {
+  .vertx-app-shell {
+    padding: 10px 12px 28px;
+    gap: 12px;
+  }
+
+  .vertx-brand {
+    padding: 4px 11px 4px 5px;
+    gap: 8px;
+    min-height: 46px;
+  }
+
+  .vertx-brand-logo {
+    width: 34px;
+    height: 34px;
+  }
+
+  .vertx-brand-name {
+    font-size: 0.9375rem;
+  }
+
+  .vertx-hide-xs {
+    display: none !important;
+  }
+
+  .vertx-utility-pill,
+  .vertx-account-pill {
+    padding: 3px;
+    gap: 2px;
+  }
+
+  .vertx-signin-pill {
+    padding: 0 12px;
+  }
+
+  .vertx-signin-label-xs {
+    display: none;
+  }
+
+  .vertx-account-pill .auth-signout-btn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 8px;
+  }
+
+  .vertx-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .vertx-hero-card {
+    flex-wrap: wrap;
+    padding: 16px;
+  }
+
+  .vertx-hero-cta {
+    min-height: 44px;
+  }
+
+  .vertx-fc-viewport {
+    height: 300px;
+  }
+
+  .vertx-fc-word {
+    font-size: 2.25rem;
+  }
+
+  .flashcard-front,
+  .flashcard-back {
+    padding: 18px;
+  }
+}
+
+/* ==========================================================================
+   11. Reduced Motion Compliance
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .vertx-hero-card:hover,
+  .vertx-kpi-card--interactive:hover,
+  .btn-rate-forgot:hover,
+  .btn-rate-vhard:hover,
+  .btn-rate-hard:hover,
+  .btn-rate-good:hover,
+  .btn-rate-easy:hover,
+  .vertx-quiz-opt:hover,
+  .match-card:hover,
+  .vertx-nav-circle:hover {
+    transform: none !important;
+  }
+}
