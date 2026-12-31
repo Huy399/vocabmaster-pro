@@ -10,9 +10,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,600&display=swap" rel="stylesheet">
   <!-- Compiled Local Tailwind CSS, Base & Vertx Minimalist Fintech Bento Theme -->
   <!-- Preserved upload route prefix contract: /api/uploads/ -->
-  <link rel="stylesheet" href="/static/css/tailwind.min.css?v=20261231_vertx1">
-  <link rel="stylesheet" href="/static/style.css?v=20261231_vertx1">
-  <link rel="stylesheet" href="/static/css/vertx-theme.css?v=20261231_vertx1">
+  <link rel="stylesheet" href="/static/css/tailwind.min.css?v=20261231_vertx4">
+  <link rel="stylesheet" href="/static/style.css?v=20261231_vertx4">
+  <link rel="stylesheet" href="/static/css/vertx-theme.css?v=20261231_vertx4">
   <!-- Local Vendored Icons & Celebration Effects -->
   <script src="/static/vendor/lucide.min.js?v=20261222_p3" defer></script>
   <script src="/static/vendor/confetti.browser.min.js?v=20261222_p3" defer></script>
@@ -54,24 +54,22 @@
   <div id="app-bg-overlay"></div>
 
   <!-- Firebase Google Sign-In Auth Gate Overlay -->
-  <div id="auth-gate" class="auth-gate-backdrop hidden items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="auth-gate-title">
-    <div class="auth-gate-card">
+  <div id="auth-gate" class="auth-gate-backdrop vertx-backdrop hidden items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="auth-gate-title">
+    <div class="auth-gate-card vertx-modal-box">
       <div class="flex items-center justify-between gap-3 mb-6">
-        <div class="flex items-center space-x-3">
-          <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white shadow-md shadow-indigo-200 dark:shadow-none flex-shrink-0">
-            <i data-lucide="book-open-check" class="w-6 h-6"></i>
+        <div class="flex items-center gap-3">
+          <div class="vertx-brand-logo" aria-hidden="true">
+            <i data-lucide="book-open" class="w-5 h-5"></i>
           </div>
           <div>
-            <div class="flex items-center space-x-1.5">
-              <span class="text-xl font-black bg-gradient-to-r from-indigo-600 to-violet-600 bg-clip-text text-transparent leading-none">VocabMaster</span>
-              <span class="text-[10px] font-black px-1.5 py-0.5 rounded-md bg-gradient-to-r from-indigo-600 to-violet-600 text-white tracking-wider uppercase">Pro</span>
-            </div>
-            <p class="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1">Web học và tra cứu từ vựng hoàn toàn miễn phí</p>
+            <span class="vertx-brand-name text-lg leading-none block">VocabMaster</span>
+            <p class="vertx-muted mt-1">Web học và tra cứu từ vựng hoàn toàn miễn phí</p>
           </div>
         </div>
         <div class="flex items-center gap-1.5">
-          <button type="button" id="auth-gate-theme-toggle" onclick="applyThemeMode(document.documentElement.classList.contains('dark') ? 'light' : 'dark')" class="auth-gate-theme-btn" title="Chuyển chế độ Sáng / Tối" aria-label="Chuyển chế độ Sáng / Tối">
-            <i data-lucide="sun-moon" class="w-4 h-4"></i>
+          <button type="button" id="auth-gate-theme-toggle" onclick="setThemeMode(document.documentElement.classList.contains('dark') ? 'light' : 'dark')" class="auth-gate-theme-btn" title="Chuyển chế độ Sáng / Tối" aria-label="Chuyển chế độ Sáng / Tối">
+            <i data-lucide="sun" class="w-4 h-4 vertx-theme-icon-sun"></i>
+            <i data-lucide="moon" class="w-4 h-4 vertx-theme-icon-moon"></i>
           </button>
           <button type="button" id="auth-gate-close-btn" class="auth-gate-theme-btn hidden" title="Đóng" aria-label="Đóng cửa sổ đăng nhập">
             <i data-lucide="x" class="w-4 h-4"></i>
@@ -79,9 +77,9 @@
         </div>
       </div>
 
-      <h2 id="auth-gate-title" class="text-lg font-extrabold text-slate-800 dark:text-white mb-6">Đăng nhập để tiếp tục</h2>
+      <h2 id="auth-gate-title" class="vertx-h2 mb-5">Đăng nhập để tiếp tục</h2>
 
-      <div id="auth-gate-error" class="hidden mb-4 p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/70 text-rose-700 dark:text-rose-200 text-xs font-medium leading-relaxed" role="alert">
+      <div id="auth-gate-error" class="vertx-badge-rose hidden mb-4 p-3.5 rounded-2xl text-xs font-medium leading-relaxed" role="alert">
         <span id="auth-gate-error-text"></span>
       </div>
 
@@ -95,7 +93,7 @@
         <span>Đăng nhập bằng Google</span>
       </button>
 
-      <div id="auth-gate-loading" class="hidden mt-4 flex items-center justify-center gap-2.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+      <div id="auth-gate-loading" class="hidden mt-4 flex items-center justify-center gap-2.5 text-xs font-semibold" style="color: var(--ink-2);">
         <span class="auth-spinner" aria-hidden="true"></span>
         <span id="auth-gate-loading-text">Đang xác thực...</span>
       </div>
@@ -1323,53 +1321,40 @@
   </div> <!-- /#vertx-app-shell -->
 
   <!-- UPLOAD MODAL -->
-  <div id="modal-upload" role="dialog" aria-modal="true" aria-labelledby="modal-upload-title" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
-    <div class="uiv-modal-panel bg-white dark:bg-zinc-900 border border-transparent dark:border-zinc-800 w-full max-w-lg rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5 transition-all duration-200">
-      <div class="flex items-center justify-between">
-        <div class="flex items-center space-x-2.5">
-          <div class="p-2.5 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 rounded-xl">
-            <i data-lucide="file-up" class="w-6 h-6"></i>
-          </div>
-          <div>
-            <h3 id="modal-upload-title" class="text-lg font-bold text-slate-800 dark:text-zinc-100">Tải Tài Liệu Lên</h3>
-            <p class="text-xs text-slate-400 dark:text-zinc-500">Hỗ trợ file PDF (.pdf), Word (.docx), TXT (.txt) hoặc CSV (.csv)</p>
-          </div>
+  <div id="modal-upload" role="dialog" aria-modal="true" aria-labelledby="modal-upload-title" class="vertx-backdrop fixed inset-0 z-50 flex items-center justify-center hidden p-4">
+    <div class="vertx-modal-box w-full max-w-lg p-6 sm:p-7 space-y-5">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <h3 id="modal-upload-title" class="vertx-h2">Tải tài liệu lên</h3>
+          <p class="vertx-muted mt-0.5">Hỗ trợ file PDF (.pdf), Word (.docx), TXT (.txt) hoặc CSV (.csv)</p>
         </div>
-        <button onclick="closeUploadModal()" class="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 rounded-full cursor-pointer" aria-label="Đóng">
+        <button type="button" onclick="closeUploadModal()" class="vertx-icon-btn" aria-label="Đóng">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
 
       <!-- Drag and drop zone -->
-      <div id="drop-zone" role="button" tabindex="0" aria-label="Chọn hoặc kéo thả file tài liệu để tải lên" class="border-2 border-dashed border-indigo-200 dark:border-indigo-900/60 hover:border-indigo-500 dark:hover:border-indigo-400 rounded-2xl p-7 text-center bg-indigo-50/30 dark:bg-indigo-950/20 cursor-pointer transition-all duration-200 relative group" onclick="document.getElementById('file-input').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('file-input').click();}">
+      <div id="drop-zone" role="button" tabindex="0" aria-label="Chọn hoặc kéo thả file tài liệu để tải lên" class="vertx-subcard border-dashed border-2 p-7 text-center cursor-pointer transition-colors" onclick="document.getElementById('file-input').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('file-input').click();}">
         <input type="file" id="file-input" class="hidden" accept=".pdf,.docx,.txt,.csv" onchange="handleFileSelect(event)">
-        <div id="drop-icon-box" class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300 flex items-center justify-center transition-transform group-hover:scale-105 shadow-sm">
-          <i data-lucide="file-up" class="w-6 h-6"></i>
+        <div id="drop-icon-box" class="vertx-empty-icon mx-auto mb-3 w-12 h-12">
+          <i data-lucide="file-up" class="w-5 h-5"></i>
         </div>
-        <p id="drop-text" class="text-sm font-semibold text-slate-700 dark:text-zinc-200">Kéo thả file vào đây hoặc <span class="text-indigo-600 dark:text-indigo-400 underline font-bold">chọn từ máy tính</span></p>
-        <p class="text-xs text-slate-400 dark:text-zinc-500 mt-1">Hỗ trợ đầy đủ các định dạng văn bản (tối đa 25MB)</p>
+        <p id="drop-text" class="text-sm font-semibold" style="color: var(--ink);">Kéo thả file vào đây hoặc <span class="underline">chọn từ máy tính</span></p>
+        <p class="vertx-muted mt-1">Hỗ trợ đầy đủ các định dạng văn bản (tối đa 25MB)</p>
         <div class="flex items-center justify-center gap-2 mt-3.5 flex-wrap">
-          <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-black bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60 shadow-sm">
-            <i data-lucide="file-text" class="w-3 h-3 mr-1 inline text-rose-600"></i>PDF
-          </span>
-          <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-900/60">
-            DOCX
-          </span>
-          <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-900/60">
-            TXT
-          </span>
-          <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
-            CSV
-          </span>
+          <span class="vertx-badge vertx-badge-rose">PDF</span>
+          <span class="vertx-badge vertx-badge-sky">DOCX</span>
+          <span class="vertx-badge vertx-badge-amber">TXT</span>
+          <span class="vertx-badge vertx-badge-emerald">CSV</span>
         </div>
       </div>
 
       <!-- Options -->
       <div class="space-y-3">
-        <div class="flex items-center justify-between text-xs text-slate-600 dark:text-zinc-300 gap-2">
-          <span>Số lượng từ vựng cần trích xuất:</span>
-          <select id="upload-max-words" aria-label="Số từ vựng tối đa trích xuất" class="border border-slate-200 dark:border-zinc-700 rounded-lg px-2.5 py-1.5 font-semibold bg-white dark:bg-zinc-800 text-slate-800 dark:text-zinc-200 focus:outline-none cursor-pointer">
-            <option value="all" selected>⚡ Toàn bộ từ vựng có trong file (Tất cả, không giới hạn)</option>
+        <div class="flex items-center justify-between text-xs gap-2 flex-wrap" style="color: var(--ink-2);">
+          <span class="font-medium">Số lượng từ vựng cần trích xuất</span>
+          <select id="upload-max-words" aria-label="Số từ vựng tối đa trích xuất" class="vertx-select py-1.5 px-3 text-xs font-semibold cursor-pointer">
+            <option value="all" selected>Toàn bộ từ vựng có trong file (Tất cả)</option>
             <option value="50">50 từ vựng cốt lõi</option>
             <option value="100">100 từ vựng</option>
             <option value="250">250 từ vựng</option>
@@ -1377,395 +1362,248 @@
           </select>
         </div>
 
-        <div id="upload-ai-mode-hint" class="text-xs text-slate-500 dark:text-zinc-400 bg-slate-50 dark:bg-zinc-800/50 p-3 rounded-xl border border-slate-200 dark:border-zinc-700/60 flex items-start justify-between gap-2">
+        <div id="upload-ai-mode-hint" class="vertx-subcard text-xs p-3.5 flex items-start justify-between gap-2.5" style="color: var(--ink-2);">
           <div>
-            <span class="font-semibold text-indigo-600 dark:text-indigo-400">💡 Chế độ trích xuất:</span>
+            <span class="font-semibold" style="color: var(--ink);">Chế độ trích xuất: </span>
             <span id="upload-ai-mode-text">Đang dùng Smart NLP Offline (miễn phí, không cần API key).</span>
           </div>
-          <button type="button" onclick="closeUploadModal(); openSettingsModal();" class="shrink-0 px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900 text-indigo-700 dark:text-indigo-300 font-bold text-[11px] transition cursor-pointer">
+          <button type="button" onclick="closeUploadModal(); openSettingsModal();" class="vertx-chip shrink-0 py-1 px-2.5 text-[11px]">
             Cài đặt AI
           </button>
         </div>
       </div>
 
-      <!-- Upload button (UIverse #1 Primary CTA) -->
-      <div class="flex items-center space-x-3">
-        <button onclick="closeUploadModal()" class="uiv-pill-btn flex-1 py-3 border border-slate-200 dark:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-300 font-semibold rounded-xl text-sm transition cursor-pointer" aria-label="Hủy bỏ">
+      <div class="flex items-center gap-3 pt-1">
+        <button type="button" onclick="closeUploadModal()" class="vertx-btn-secondary flex-1" aria-label="Hủy bỏ">
           Hủy bỏ
         </button>
-        <button id="btn-submit-upload" onclick="startUpload()" class="uiv-cta-btn uiv-cta-btn--block flex-1" aria-label="Bắt đầu trích xuất">
+        <button type="button" id="btn-submit-upload" onclick="startUpload()" class="vertx-btn-primary flex-1" aria-label="Bắt đầu trích xuất">
           <span class="uiv-cta-label">Bắt đầu trích xuất</span>
-          <span class="uiv-cta-icon" aria-hidden="true">
-            <svg fill="currentColor" viewBox="0 0 24 24" class="w-4 h-4">
-              <path clip-rule="evenodd" fill-rule="evenodd" d="M12 2.25c-5.385 0-9.75 4.365-9.75 9.75s4.365 9.75 9.75 9.75 9.75-4.365 9.75-9.75S17.385 2.25 12 2.25zm4.28 10.28a.75.75 0 000-1.06l-3-3a.75.75 0 10-1.06 1.06l1.72 1.72H8.25a.75.75 0 000 1.5h5.69l-1.72 1.72a.75.75 0 101.06 1.06l3-3z"></path>
-            </svg>
-          </span>
         </button>
       </div>
     </div>
   </div>
 
-  <!-- SETTINGS MODAL -->
-  <div id="modal-settings" role="dialog" aria-modal="true" aria-labelledby="modal-settings-title" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
-    <div class="uiv-modal-panel bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 w-full max-w-md rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
-      <div class="flex items-center justify-between">
-        <div class="flex items-center space-x-2.5">
-          <div class="p-2 bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 rounded-xl">
-            <i data-lucide="settings-2" class="w-5 h-5"></i>
-          </div>
-          <h3 id="modal-settings-title" class="text-lg font-bold text-slate-800 dark:text-zinc-100">Cài Đặt Hệ Thống</h3>
+  <!-- SETTINGS MODAL (Responsive 2-Column >=860px / 1-Column <860px, Sticky Footer) -->
+  <div id="modal-settings" role="dialog" aria-modal="true" aria-labelledby="modal-settings-title" class="vertx-backdrop fixed inset-0 z-50 flex items-center justify-center hidden p-4">
+    <div class="vertx-modal-box vertx-settings-box">
+      <div class="vertx-settings-header">
+        <div>
+          <h3 id="modal-settings-title" class="vertx-h2">Cài đặt hệ thống</h3>
+          <p class="vertx-muted mt-0.5">Tùy chỉnh cấu hình AI, giọng đọc phát âm, giao diện và quản lý dữ liệu</p>
         </div>
-        <button onclick="closeSettingsModal()" class="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 rounded-full cursor-pointer" aria-label="Đóng cài đặt">
+        <button type="button" onclick="closeSettingsModal()" class="vertx-icon-btn" aria-label="Đóng cài đặt">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
 
-      <form onsubmit="event.preventDefault(); return false;" class="space-y-4">
-        <!-- AI Provider & API Key Configuration -->
-        <div class="p-3.5 rounded-2xl bg-slate-50/80 dark:bg-zinc-800/40 border border-slate-200/80 dark:border-zinc-700/60 space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <span class="block text-xs font-bold text-slate-600 dark:text-zinc-300 uppercase tracking-wider">Cấu hình AI (Tùy chọn)</span>
-            <span id="settings-ai-status-pill" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-200/80 dark:bg-zinc-700 text-slate-600 dark:text-zinc-300">Offline NLP</span>
-          </div>
+      <div class="vertx-settings-body">
+        <form onsubmit="event.preventDefault(); return false;" class="vertx-settings-cols">
+          <!-- LEFT COLUMN: AI Configuration & TTS Voice -->
+          <div class="space-y-4">
+            <!-- AI Provider & API Key -->
+            <div class="vertx-subcard p-4 space-y-3.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-semibold" style="color: var(--ink);">Cấu hình AI (Tùy chọn)</span>
+                <span id="settings-ai-status-pill" class="vertx-badge vertx-badge-neutral text-[11px]">Offline NLP</span>
+              </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div>
-              <label for="settings-ai-provider" class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Nhà cung cấp AI</label>
-              <select id="settings-ai-provider" onchange="onAiProviderChange()" class="w-full px-3 py-2 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs font-semibold bg-white dark:bg-zinc-800 text-slate-800 dark:text-zinc-100 focus:outline-none">
-                <option value="gemini">Google Gemini</option>
-                <option value="openai">OpenAI (GPT)</option>
-                <option value="groq">Groq (Llama Fast)</option>
-                <option value="openrouter">OpenRouter</option>
-                <option value="deepseek">DeepSeek</option>
-                <option value="custom">Custom / Local (Ollama, LM Studio)</option>
-              </select>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label for="settings-ai-provider" class="block text-xs font-medium mb-1" style="color: var(--ink-2);">Nhà cung cấp AI</label>
+                  <select id="settings-ai-provider" onchange="onAiProviderChange()" class="vertx-select w-full py-2 px-3 text-xs font-semibold">
+                    <option value="gemini">Google Gemini</option>
+                    <option value="openai">OpenAI (GPT)</option>
+                    <option value="groq">Groq (Llama Fast)</option>
+                    <option value="openrouter">OpenRouter</option>
+                    <option value="deepseek">DeepSeek</option>
+                    <option value="custom">Custom / Local (Ollama, LM Studio)</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="settings-ai-model" class="block text-xs font-medium mb-1" style="color: var(--ink-2);">Model AI</label>
+                  <div class="flex items-center gap-1.5">
+                    <select id="settings-ai-model" onchange="onAiModelChange()" class="vertx-select flex-1 min-w-0 py-2 px-3 text-xs font-semibold">
+                      <option value="gemini-3.8-flash">gemini-3.8-flash</option>
+                    </select>
+                    <button type="button" id="btn-refresh-ai-models" onclick="refreshAiModels()" class="vertx-icon-btn w-9 h-9 border" style="border-color: var(--line);" title="Tải danh sách model mới nhất từ API" aria-label="Làm mới danh sách model AI">
+                      <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div id="settings-ai-custom-model-wrap" class="hidden">
+                <label for="settings-ai-custom-model" class="block text-xs font-medium mb-1" style="color: var(--ink-2);">Tên Model tùy chỉnh</label>
+                <input type="text" id="settings-ai-custom-model" autocomplete="off" placeholder="llama3.2" class="vertx-input w-full text-xs">
+              </div>
+
+              <div id="settings-ai-base-url-wrap" class="hidden">
+                <label for="settings-ai-base-url" class="block text-xs font-medium mb-1" style="color: var(--ink-2);">OpenAI-Compatible Base URL</label>
+                <input type="url" id="settings-ai-base-url" autocomplete="off" placeholder="http://localhost:11434/v1" class="vertx-input w-full text-xs">
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label for="settings-gemini-key" class="block text-xs font-medium" style="color: var(--ink-2);">API Key</label>
+                  <a id="settings-ai-key-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold hover:underline inline-flex items-center gap-1" style="color: var(--coral-ink);">
+                    <span>Lấy API Key</span>
+                    <i data-lucide="external-link" class="w-3 h-3"></i>
+                  </a>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <div class="relative flex-1 flex items-center">
+                    <input type="password" id="settings-gemini-key" autocomplete="off" placeholder="AIzaSy..." class="vertx-input w-full pl-3 pr-16 py-2 text-sm">
+                    <div class="absolute right-1.5 flex items-center gap-0.5">
+                      <button type="button" id="btn-toggle-key-visibility" onclick="toggleApiKeyVisibility()" class="vertx-icon-btn w-7 h-7" title="Hiện / Ẩn API Key" aria-label="Hiện hoặc ẩn API Key">
+                        <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                      </button>
+                      <button type="button" id="btn-clear-api-key" onclick="clearAiApiKey()" class="vertx-icon-btn w-7 h-7" style="color: var(--rose-ink);" title="Xóa API Key" aria-label="Xóa API Key">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                      </button>
+                    </div>
+                  </div>
+                  <button type="button" id="btn-test-ai-key" onclick="testGeminiKey()" class="vertx-btn-secondary py-2 px-3.5 text-xs shrink-0" aria-label="Kiểm tra">
+                    Kiểm tra
+                  </button>
+                </div>
+                <p id="settings-key-status" class="vertx-muted text-xs mt-1.5">Nếu để trống, ứng dụng sẽ dùng bộ phân tích từ vựng Smart NLP có sẵn.</p>
+                <p class="vertx-muted text-[11px] mt-1 flex items-center gap-1.5">
+                  <i data-lucide="shield-check" class="w-3.5 h-3.5 shrink-0" style="color: var(--emerald-ink);"></i>
+                  <span>API key chỉ lưu cục bộ trong <code>localStorage</code> trên trình duyệt của bạn.</span>
+                </p>
+              </div>
             </div>
-            <div>
-              <label for="settings-ai-model" class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Model AI</label>
-              <div class="flex items-center space-x-1.5">
-                <select id="settings-ai-model" onchange="onAiModelChange()" class="flex-1 min-w-0 px-3 py-2 border border-slate-200 dark:border-zinc-700 rounded-xl text-xs font-semibold bg-white dark:bg-zinc-800 text-slate-800 dark:text-zinc-100 focus:outline-none">
-                  <option value="gemini-3.8-flash">gemini-3.8-flash</option>
+
+            <!-- TTS Voice Settings -->
+            <div class="vertx-subcard p-4 space-y-2.5">
+              <label for="settings-tts-voice" class="block text-sm font-semibold" style="color: var(--ink);">Giọng đọc phát âm (TTS)</label>
+              <div class="flex items-center flex-wrap sm:flex-nowrap gap-2">
+                <select id="settings-tts-voice" class="vertx-select flex-1 min-w-[160px] py-2 px-3 text-sm">
+                  <option value="en-US">English (Mỹ - US Accent)</option>
+                  <option value="en-GB">English (Anh - UK Accent)</option>
+                  <option value="en-AU">English (Úc - AU Accent)</option>
                 </select>
-                <button type="button" id="btn-refresh-ai-models" onclick="refreshAiModels()" class="shrink-0 p-2 border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 text-slate-500 hover:text-indigo-600 dark:text-zinc-400 dark:hover:text-indigo-300 rounded-xl transition cursor-pointer" title="Tải danh sách model mới nhất từ API" aria-label="Làm mới danh sách model AI">
-                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                <button type="button" onclick="testCurrentTtsVoice()" class="vertx-btn-secondary py-2 px-3 text-xs whitespace-nowrap" title="Nghe thử giọng phát âm" aria-label="Nghe thử giọng phát âm">
+                  <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+                  <span>Nghe thử</span>
+                </button>
+                <button type="button" onclick="testSpeakerBeep()" class="vertx-btn-secondary py-2 px-3 text-xs whitespace-nowrap" title="Kiểm tra loa máy tính" aria-label="Kiểm tra loa máy tính">
+                  <i data-lucide="bell" class="w-3.5 h-3.5"></i>
+                  <span>Thử loa</span>
+                </button>
+              </div>
+              <p id="tts-diagnostic-msg" class="vertx-muted text-[11px]"></p>
+            </div>
+          </div>
+
+          <!-- RIGHT COLUMN: Appearance (Light/Dark/System) + Typography + Data Management -->
+          <div class="space-y-4">
+            <!-- Theme Mode -->
+            <div class="vertx-subcard p-4 space-y-2.5">
+              <span class="block text-sm font-semibold" style="color: var(--ink);">Chế độ hiển thị</span>
+              <div class="grid grid-cols-3 gap-2" id="theme-mode-options">
+                <button type="button" onclick="setThemeMode('light')" data-mode="light" class="theme-mode-btn flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-semibold transition cursor-pointer" aria-label="Sáng">
+                  <i data-lucide="sun" class="w-4 h-4"></i>
+                  <span>Sáng</span>
+                </button>
+                <button type="button" onclick="setThemeMode('dark')" data-mode="dark" class="theme-mode-btn flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-semibold transition cursor-pointer" aria-label="Tối">
+                  <i data-lucide="moon" class="w-4 h-4"></i>
+                  <span>Tối</span>
+                </button>
+                <button type="button" onclick="setThemeMode('system')" data-mode="system" class="theme-mode-btn flex items-center justify-center gap-1.5 py-2.5 px-3 text-xs font-semibold transition cursor-pointer" aria-label="Tự động">
+                  <i data-lucide="monitor" class="w-4 h-4"></i>
+                  <span>Hệ thống</span>
                 </button>
               </div>
             </div>
-          </div>
 
-          <div id="settings-ai-custom-model-wrap" class="hidden">
-            <label for="settings-ai-custom-model" class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">Tên Model tùy chỉnh</label>
-            <input type="text" id="settings-ai-custom-model" autocomplete="off" placeholder="llama3.2" class="w-full px-3 py-2 border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-800 dark:text-zinc-100 rounded-xl text-xs font-mono focus:outline-none">
-          </div>
+            <!-- Font Family & Scale -->
+            <div class="vertx-subcard p-4 space-y-3.5">
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label for="settings-font-family" class="block text-sm font-semibold" style="color: var(--ink);">Phông chữ hiển thị</label>
+                  <span id="font-current-preview" class="vertx-badge vertx-badge-neutral text-[11px]">Be Vietnam Pro</span>
+                </div>
+                <select id="settings-font-family" onchange="setFontFamily(this.value)" class="vertx-select w-full py-2 px-3 text-sm font-medium">
+                  <option value="be-vietnam-pro">Be Vietnam Pro (Chuẩn tiếng Việt, dễ đọc nhất)</option>
+                  <option value="lexend">Lexend (Thiết kế đọc sách, chống mỏi mắt)</option>
+                  <option value="plus-jakarta-sans">Plus Jakarta Sans (Hiện đại, sắc nét)</option>
+                  <option value="inter">Inter (Tiêu chuẩn công nghệ tối giản)</option>
+                  <option value="nunito">Nunito (Mềm mại, bo tròn thân thiện)</option>
+                </select>
+              </div>
 
-          <div id="settings-ai-base-url-wrap" class="hidden">
-            <label for="settings-ai-base-url" class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mb-1">OpenAI-Compatible Base URL</label>
-            <input type="url" id="settings-ai-base-url" autocomplete="off" placeholder="http://localhost:11434/v1" class="w-full px-3 py-2 border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-800 dark:text-zinc-100 rounded-xl text-xs font-mono focus:outline-none">
-          </div>
-
-          <div>
-            <div class="flex items-center justify-between mb-1">
-              <label for="settings-gemini-key" class="block text-[11px] font-semibold text-slate-500 dark:text-zinc-400">API Key</label>
-              <a id="settings-ai-key-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1">
-                <span>Lấy API Key</span>
-                <i data-lucide="external-link" class="w-3 h-3"></i>
-              </a>
-            </div>
-            <div class="flex items-center space-x-1.5">
-              <div class="relative flex-1 flex items-center">
-                <input type="password" id="settings-gemini-key" autocomplete="off" placeholder="AIzaSy..." class="w-full pl-3 pr-16 py-2 border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-slate-800 dark:text-zinc-100 rounded-xl text-sm focus:outline-none focus:border-indigo-600 font-mono">
-                <div class="absolute right-1.5 flex items-center space-x-0.5">
-                  <button type="button" id="btn-toggle-key-visibility" onclick="toggleApiKeyVisibility()" class="p-1.5 text-slate-400 hover:text-slate-600 dark:text-zinc-400 dark:hover:text-zinc-200 rounded-lg hover:bg-slate-100 dark:hover:bg-zinc-700/60 transition cursor-pointer" title="Hiện / Ẩn API Key" aria-label="Hiện hoặc ẩn API Key">
-                    <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+              <div>
+                <span class="block text-xs font-semibold mb-2" style="color: var(--ink-2);">Cỡ chữ giao diện</span>
+                <div class="grid grid-cols-3 gap-2" id="font-scale-options">
+                  <button type="button" onclick="setFontScale('normal')" data-scale="normal" class="font-scale-btn flex items-center justify-center py-2 px-3 text-xs font-semibold transition cursor-pointer" aria-label="Vừa (100%)">
+                    <span>Vừa (100%)</span>
                   </button>
-                  <button type="button" id="btn-clear-api-key" onclick="clearAiApiKey()" class="p-1.5 text-slate-400 hover:text-rose-500 dark:text-zinc-400 dark:hover:text-rose-400 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer" title="Xóa API Key" aria-label="Xóa API Key">
-                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  <button type="button" onclick="setFontScale('medium')" data-scale="medium" class="font-scale-btn flex items-center justify-center py-2 px-3 text-xs font-semibold transition cursor-pointer" aria-label="Lớn (+10%)">
+                    <span>Lớn (+10%)</span>
+                  </button>
+                  <button type="button" onclick="setFontScale('large')" data-scale="large" class="font-scale-btn flex items-center justify-center py-2 px-3 text-xs font-semibold transition cursor-pointer" aria-label="Rất lớn (+20%)">
+                    <span>Rất lớn (+20%)</span>
                   </button>
                 </div>
               </div>
-              <button type="button" id="btn-test-ai-key" onclick="testGeminiKey()" class="uiv-pill-btn shrink-0 px-3 py-2 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900 text-indigo-700 dark:text-indigo-300 text-xs font-bold rounded-xl cursor-pointer transition" aria-label="Kiểm tra">
-                Kiểm tra
-              </button>
             </div>
-            <p id="settings-key-status" class="text-xs mt-1.5 text-slate-400 dark:text-zinc-500">Nếu để trống, ứng dụng sẽ dùng bộ phân tích từ vựng Smart NLP có sẵn.</p>
-            <p class="text-[11px] mt-1 text-slate-400 dark:text-zinc-500 flex items-center gap-1">
-              <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-500 shrink-0"></i>
-              <span>API key chỉ lưu cục bộ trong <code>localStorage</code> trên trình duyệt của bạn.</span>
-            </p>
-          </div>
-        </div>
 
-        <div>
-          <label for="settings-tts-voice" class="block text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider mb-1">Giọng đọc phát âm (TTS)</label>
-          <div class="flex items-center space-x-2">
-            <select id="settings-tts-voice" class="w-full px-3 py-2 border border-slate-200 dark:border-zinc-800 rounded-xl text-sm bg-slate-50 dark:bg-zinc-900 text-slate-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-600">
-              <option value="en-US">English (Mỹ - US Accent)</option>
-              <option value="en-GB">English (Anh - UK Accent)</option>
-              <option value="en-AU">English (Úc - AU Accent)</option>
-            </select>
-            <button type="button" onclick="testCurrentTtsVoice()" class="uiv-pill-btn px-3 py-2 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/80 text-indigo-700 dark:text-indigo-300 rounded-xl border border-indigo-200 dark:border-indigo-800 text-xs font-semibold whitespace-nowrap transition flex items-center space-x-1.5 cursor-pointer" title="Nghe thử giọng phát âm" aria-label="Nghe thử giọng phát âm">
-              <i data-lucide="volume-2" class="w-4 h-4"></i>
-              <span>Nghe thử</span>
-            </button>
-            <button type="button" onclick="testSpeakerBeep()" class="uiv-pill-btn px-3 py-2 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-700 dark:text-amber-300 rounded-xl border border-amber-200 dark:border-amber-800 text-xs font-semibold whitespace-nowrap transition flex items-center space-x-1.5 cursor-pointer" title="Kiểm tra loa máy tính (chuông synth)" aria-label="Kiểm tra loa máy tính (chuông synth)">
-              <i data-lucide="bell" class="w-4 h-4"></i>
-              <span>Thử loa</span>
-            </button>
-          </div>
-          <p id="tts-diagnostic-msg" class="text-[11px] text-slate-500 dark:text-zinc-400 mt-1.5"></p>
-        </div>
-
-        <!-- TÙY CHỌN GIAO DIỆN & CHỦ ĐỀ MÀU SẮC -->
-        <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
-          <div>
-            <span class="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2">Chế độ hiển thị</span>
-            <div class="grid grid-cols-3 gap-2" id="theme-mode-options">
-              <button type="button" onclick="setThemeMode('light')" data-mode="light" class="theme-mode-btn flex items-center justify-center space-x-1.5 py-2.5 px-3 border rounded-xl text-xs font-semibold transition cursor-pointer" aria-label="Sáng">
-                <i data-lucide="sun" class="w-4 h-4 text-amber-500"></i>
-                <span>Sáng</span>
+            <!-- Data Management -->
+            <div class="vertx-subcard p-4 space-y-2.5">
+              <span class="block text-sm font-semibold" style="color: var(--ink);">Quản lý dữ liệu</span>
+              <button type="button" onclick="closeSettingsModal(); clearAllWords()" class="vertx-btn-danger w-full py-2.5 text-xs" aria-label="Xóa sạch toàn bộ từ vựng trong kho">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                <span>Xóa sạch toàn bộ từ vựng trong kho</span>
               </button>
-              <button type="button" onclick="setThemeMode('dark')" data-mode="dark" class="theme-mode-btn flex items-center justify-center space-x-1.5 py-2.5 px-3 border rounded-xl text-xs font-semibold transition cursor-pointer" aria-label="Tối">
-                <i data-lucide="moon" class="w-4 h-4 text-indigo-400"></i>
-                <span>Tối</span>
-              </button>
-              <button type="button" onclick="setThemeMode('system')" data-mode="system" class="theme-mode-btn flex items-center justify-center space-x-1.5 py-2.5 px-3 border rounded-xl text-xs font-semibold transition cursor-pointer" aria-label="Tự động">
-                <i data-lucide="monitor" class="w-4 h-4 text-slate-400"></i>
-                <span>Tự động</span>
+              <button type="button" onclick="closeSettingsModal(); clearAllDocuments()" class="vertx-btn-secondary w-full py-2.5 text-xs" aria-label="Xóa sạch tất cả tài liệu đã tải lên">
+                <i data-lucide="folder-x" class="w-4 h-4"></i>
+                <span>Xóa sạch tất cả tài liệu đã tải lên</span>
               </button>
             </div>
           </div>
+        </form>
+      </div>
 
-          <div>
-            <span class="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-2">Chủ đề màu sắc</span>
-            <div class="grid grid-cols-5 gap-1.5 sm:gap-2" id="theme-color-options">
-              <button type="button" onclick="setThemeColor('indigo')" data-color="indigo" class="theme-color-btn flex flex-col items-center p-2 rounded-xl border-2 transition cursor-pointer" title="Indigo (Tím xanh)" aria-label="Indigo (Tím xanh)">
-                <span class="w-6 h-6 rounded-full flex items-center justify-center shadow-sm" style="background-color: #4f46e5;">
-                  <i data-lucide="check" class="check-icon w-3.5 h-3.5 text-white hidden"></i>
-                </span>
-                <span class="text-[10px] font-bold mt-1 text-slate-600 dark:text-slate-400">Indigo</span>
-              </button>
-              <button type="button" onclick="setThemeColor('emerald')" data-color="emerald" class="theme-color-btn flex flex-col items-center p-2 rounded-xl border-2 transition cursor-pointer" title="Emerald (Xanh ngọc)" aria-label="Emerald (Xanh ngọc)">
-                <span class="w-6 h-6 rounded-full flex items-center justify-center shadow-sm" style="background-color: #059669;">
-                  <i data-lucide="check" class="check-icon w-3.5 h-3.5 text-white hidden"></i>
-                </span>
-                <span class="text-[10px] font-bold mt-1 text-slate-600 dark:text-slate-400">Emerald</span>
-              </button>
-              <button type="button" onclick="setThemeColor('ocean')" data-color="ocean" class="theme-color-btn flex flex-col items-center p-2 rounded-xl border-2 transition cursor-pointer" title="Ocean (Biển xanh)" aria-label="Ocean (Biển xanh)">
-                <span class="w-6 h-6 rounded-full flex items-center justify-center shadow-sm" style="background-color: #0284c7;">
-                  <i data-lucide="check" class="check-icon w-3.5 h-3.5 text-white hidden"></i>
-                </span>
-                <span class="text-[10px] font-bold mt-1 text-slate-600 dark:text-slate-400">Ocean</span>
-              </button>
-              <button type="button" onclick="setThemeColor('amber')" data-color="amber" class="theme-color-btn flex flex-col items-center p-2 rounded-xl border-2 transition cursor-pointer" title="Amber (Cam ấm)" aria-label="Amber (Cam ấm)">
-                <span class="w-6 h-6 rounded-full flex items-center justify-center shadow-sm" style="background-color: #d97706;">
-                  <i data-lucide="check" class="check-icon w-3.5 h-3.5 text-white hidden"></i>
-                </span>
-                <span class="text-[10px] font-bold mt-1 text-slate-600 dark:text-slate-400">Amber</span>
-              </button>
-              <button type="button" onclick="setThemeColor('rose')" data-color="rose" class="theme-color-btn flex flex-col items-center p-2 rounded-xl border-2 transition cursor-pointer" title="Rose (Hồng tinh tế)" aria-label="Rose (Hồng tinh tế)">
-                <span class="w-6 h-6 rounded-full flex items-center justify-center shadow-sm" style="background-color: #e11d48;">
-                  <i data-lucide="check" class="check-icon w-3.5 h-3.5 text-white hidden"></i>
-                </span>
-                <span class="text-[10px] font-bold mt-1 text-slate-600 dark:text-slate-400">Rose</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- PHÔNG CHỮ HIỂN THỊ (TYPOGRAPHY) -->
-          <div class="pt-3 border-t border-slate-100 dark:border-zinc-800 space-y-3">
-            <div>
-              <div class="flex items-center justify-between mb-1.5">
-                <label for="settings-font-family" class="block text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider">Phông chữ hiển thị (Typography)</label>
-                <span id="font-current-preview" class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">Be Vietnam Pro</span>
-              </div>
-              <select id="settings-font-family" onchange="setFontFamily(this.value)" class="w-full px-3 py-2.5 border border-slate-200 dark:border-zinc-800 rounded-xl text-sm bg-slate-50 dark:bg-zinc-900 text-slate-800 dark:text-zinc-200 focus:outline-none focus:border-indigo-600 font-medium">
-                <option value="be-vietnam-pro">Be Vietnam Pro (Chuẩn tiếng Việt, thanh thoát, dễ đọc nhất ⭐)</option>
-                <option value="lexend">Lexend (Thiết kế đọc sách, chống mỏi mắt &amp; tăng tập trung)</option>
-                <option value="plus-jakarta-sans">Plus Jakarta Sans (Hiện đại, bo góc tinh xảo quốc tế)</option>
-                <option value="inter">Inter (Tiêu chuẩn công nghệ, sắc nét như Notion/Linear)</option>
-                <option value="nunito">Nunito (Mềm mại, bo tròn thân thiện kiểu Duolingo)</option>
-              </select>
-              <p class="text-[11px] mt-1 text-slate-400 dark:text-zinc-500">Tối ưu nét dấu tiếng Việt và phiên âm IPA tiếng Anh rõ ràng, dễ nhìn.</p>
-            </div>
-
-            <div>
-              <span class="block text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider mb-2">Cỡ chữ (Độ lớn văn bản)</span>
-              <div class="grid grid-cols-3 gap-2" id="font-scale-options">
-                <button type="button" onclick="setFontScale('normal')" data-scale="normal" class="font-scale-btn flex items-center justify-center py-2 px-3 border border-slate-200 dark:border-zinc-800 rounded-xl text-xs font-semibold transition cursor-pointer" aria-label="Vừa (100%)">
-                  <span>Vừa (100%)</span>
-                </button>
-                <button type="button" onclick="setFontScale('medium')" data-scale="medium" class="font-scale-btn flex items-center justify-center py-2 px-3 border border-slate-200 dark:border-zinc-800 rounded-xl text-xs font-semibold transition cursor-pointer" aria-label="Lớn (+10%)">
-                  <span>Lớn (+10%)</span>
-                </button>
-                <button type="button" onclick="setFontScale('large')" data-scale="large" class="font-scale-btn flex items-center justify-center py-2 px-3 border border-slate-200 dark:border-zinc-800 rounded-xl text-xs font-semibold transition cursor-pointer" aria-label="Rất lớn (+20%)">
-                  <span>Rất lớn (+20%)</span>
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <span class="block text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase tracking-wider mb-1.5">Chế độ mượt (Tối ưu máy yếu)</span>
-              <div class="grid grid-cols-3 gap-2" id="perf-mode-options">
-                <button type="button" onclick="setPerfMode('auto')" data-perf-mode="auto" class="perf-mode-btn flex items-center justify-center py-2 px-2 border border-slate-200 dark:border-zinc-800 rounded-xl text-xs font-semibold transition cursor-pointer" aria-label="Hiệu ứng Tự động">
-                  <span>Tự động</span>
-                </button>
-                <button type="button" onclick="setPerfMode('smooth')" data-perf-mode="smooth" class="perf-mode-btn flex items-center justify-center py-2 px-2 border border-slate-200 dark:border-zinc-800 rounded-xl text-xs font-semibold transition cursor-pointer" aria-label="Bật mượt máy yếu">
-                  <span>Siêu mượt</span>
-                </button>
-                <button type="button" onclick="setPerfMode('full')" data-perf-mode="full" class="perf-mode-btn flex items-center justify-center py-2 px-2 border border-slate-200 dark:border-zinc-800 rounded-xl text-xs font-semibold transition cursor-pointer" aria-label="Đầy đủ hiệu ứng">
-                  <span>Đầy đủ</span>
-                </button>
-              </div>
-              <p class="text-[11px] mt-1 text-slate-400 dark:text-zinc-500">Giảm hiệu ứng blur/chuyển động nặng giúp cuộn mượt trên thiết bị yếu mà giữ nguyên bố cục.</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- HÌNH NỀN GIAO DIỆN (BACKGROUND WALLPAPER) -->
-        <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3">
-          <div class="flex items-center justify-between">
-            <span class="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider">Hình nền giao diện</span>
-            <button type="button" onclick="removeBackground()" id="btn-remove-bg" class="text-xs text-rose-500 hover:text-rose-600 font-semibold hidden flex items-center space-x-1 cursor-pointer" aria-label="Xóa hình nền">
-              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-              <span>Xóa hình nền</span>
-            </button>
-          </div>
-
-          <!-- Upload ảnh từ máy tính/điện thoại -->
-          <div>
-            <input type="file" id="bg-file-input" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden" onchange="handleBackgroundUpload(event)">
-            <button type="button" onclick="document.getElementById('bg-file-input').click()" id="btn-upload-bg" class="w-full py-2.5 px-3 border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-indigo-500 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 bg-slate-50/50 dark:bg-slate-800/50 hover:bg-indigo-50/30 transition flex items-center justify-center space-x-2 cursor-pointer" aria-label="Tải ảnh từ máy lên làm hình nền...">
-              <i data-lucide="image-plus" class="w-4 h-4"></i>
-              <span id="bg-upload-status">Tải ảnh từ máy lên làm hình nền...</span>
-            </button>
-          </div>
-
-          <!-- Hình nền mẫu (Presets) -->
-          <div>
-            <p class="text-[11px] font-medium text-slate-400 mb-1.5">Hoặc chọn hình nền mẫu có sẵn:</p>
-            <div class="grid grid-cols-5 gap-1.5" id="bg-presets-container">
-              <!-- Preset 0: Mặc định (Trơn) -->
-              <div onclick="removeBackground()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();removeBackground();}" role="button" tabindex="0" aria-label="Nền trơn mặc định" class="bg-preset-thumb h-12 bg-slate-100 dark:bg-slate-800 flex flex-col items-center justify-center text-slate-400 border-2 border-slate-200 dark:border-slate-700 active" data-preset="none" title="Nền trơn mặc định">
-                <i data-lucide="ban" class="w-4 h-4"></i>
-                <span class="text-[9px] font-medium mt-0.5">Trơn</span>
-              </div>
-              <!-- Preset 1: Góc học tập tối giản -->
-              <div onclick="setBackgroundPreset('workspace')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();setBackgroundPreset('workspace');}" role="button" tabindex="0" aria-label="Hình nền Góc học tập tối giản" class="bg-preset-thumb h-12 bg-slate-200 dark:bg-slate-800 border-2" data-preset="workspace" title="Góc học tập tối giản">
-                <img class="w-full h-full object-cover" alt="" aria-hidden="true" loading="lazy" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" data-src="https://images.unsplash.com/photo-1499750310107-5fef28a66643?q=80&amp;w=300&amp;auto=format&amp;fit=crop">
-                <div class="absolute inset-0 bg-black/20 flex items-center justify-center">
-                  <i data-lucide="check" class="check-icon w-4 h-4 text-white hidden drop-shadow"></i>
-                </div>
-              </div>
-              <!-- Preset 2: Rừng thông mờ sương -->
-              <div onclick="setBackgroundPreset('nature')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();setBackgroundPreset('nature');}" role="button" tabindex="0" aria-label="Hình nền Rừng thông mờ sương" class="bg-preset-thumb h-12 bg-slate-200 dark:bg-slate-800 border-2" data-preset="nature" title="Rừng thông mờ sương">
-                <img class="w-full h-full object-cover" alt="" aria-hidden="true" loading="lazy" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" data-src="https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?q=80&amp;w=300&amp;auto=format&amp;fit=crop">
-                <div class="absolute inset-0 bg-black/20 flex items-center justify-center">
-                  <i data-lucide="check" class="check-icon w-4 h-4 text-white hidden drop-shadow"></i>
-                </div>
-              </div>
-              <!-- Preset 3: Bầu trời đêm ngàn sao -->
-              <div onclick="setBackgroundPreset('night')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();setBackgroundPreset('night');}" role="button" tabindex="0" aria-label="Hình nền Bầu trời đêm ngàn sao" class="bg-preset-thumb h-12 bg-slate-200 dark:bg-slate-800 border-2" data-preset="night" title="Bầu trời đêm ngàn sao">
-                <img class="w-full h-full object-cover" alt="" aria-hidden="true" loading="lazy" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" data-src="https://images.unsplash.com/photo-1506703719100-a0f3a48c0f86?q=80&amp;w=300&amp;auto=format&amp;fit=crop">
-                <div class="absolute inset-0 bg-black/20 flex items-center justify-center">
-                  <i data-lucide="check" class="check-icon w-4 h-4 text-white hidden drop-shadow"></i>
-                </div>
-              </div>
-              <!-- Preset 4: Hoàng hôn biển dịu êm -->
-              <div onclick="setBackgroundPreset('sunset')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();setBackgroundPreset('sunset');}" role="button" tabindex="0" aria-label="Hình nền Hoàng hôn dịu êm" class="bg-preset-thumb h-12 bg-slate-200 dark:bg-slate-800 border-2" data-preset="sunset" title="Hoàng hôn dịu êm">
-                <img class="w-full h-full object-cover" alt="" aria-hidden="true" loading="lazy" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" data-src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?q=80&amp;w=300&amp;auto=format&amp;fit=crop">
-                <div class="absolute inset-0 bg-black/20 flex items-center justify-center">
-                  <i data-lucide="check" class="check-icon w-3.5 h-3.5 text-white hidden drop-shadow"></i>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Sliders: Độ che phủ & Độ làm mờ -->
-          <div id="bg-controls-panel" class="space-y-2 pt-1 hidden">
-            <div>
-              <div class="flex justify-between items-center text-xs mb-1">
-                <span class="text-slate-500 font-medium">Độ phủ mờ (Overlay):</span>
-                <span id="bg-overlay-val" class="font-bold text-slate-700 dark:text-slate-300">35%</span>
-              </div>
-              <input type="range" id="bg-overlay-slider" aria-label="Độ phủ mờ hình nền" min="10" max="80" value="35" oninput="updateBackgroundOverlay(this.value)" class="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600">
-            </div>
-
-            <div>
-              <div class="flex justify-between items-center text-xs mb-1">
-                <span class="text-slate-500 font-medium">Độ làm mờ ảnh (Blur):</span>
-                <span id="bg-blur-val" class="font-bold text-slate-700 dark:text-slate-300">0px</span>
-              </div>
-              <input type="range" id="bg-blur-slider" aria-label="Độ làm mờ hình nền" min="0" max="16" value="0" oninput="updateBackgroundBlur(this.value)" class="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-indigo-600">
-            </div>
-          </div>
-        </div>
-
-        <div class="pt-2 border-t border-slate-100 dark:border-zinc-800 space-y-2">
-          <span class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Quản lý dữ liệu</span>
-          <button type="button" onclick="closeSettingsModal(); clearAllWords()" class="uiv-pill-btn w-full py-2 px-3 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-xs font-bold rounded-xl border border-rose-200 dark:border-rose-900/60 transition flex items-center justify-center space-x-2 cursor-pointer" aria-label="Xóa sạch toàn bộ từ vựng trong kho">
-            <i data-lucide="trash-2" class="w-4 h-4"></i>
-            <span>Xóa sạch toàn bộ từ vựng trong kho</span>
-          </button>
-          <button type="button" onclick="closeSettingsModal(); clearAllDocuments()" class="uiv-pill-btn w-full py-2 px-3 bg-slate-100 hover:bg-rose-50 hover:text-rose-700 dark:bg-zinc-800 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 text-slate-600 dark:text-zinc-300 text-xs font-bold rounded-xl border border-slate-200 dark:border-zinc-700 transition flex items-center justify-center space-x-2 cursor-pointer" aria-label="Xóa sạch tất cả tài liệu đã tải lên">
-            <i data-lucide="folder-x" class="w-4 h-4"></i>
-            <span>Xóa sạch tất cả tài liệu đã tải lên</span>
-          </button>
-        </div>
-      </form>
-
-      <!-- UIverse #1: Primary CTA Button (Save Settings) -->
-      <button onclick="saveSettings()" class="uiv-cta-btn uiv-cta-btn--block" aria-label="Lưu cài đặt">
-        <span class="uiv-cta-label">Lưu cài đặt</span>
-        <span class="uiv-cta-icon" aria-hidden="true">
-          <svg fill="currentColor" viewBox="0 0 24 24" class="w-4 h-4">
-            <path clip-rule="evenodd" fill-rule="evenodd" d="M12 2.25c-5.385 0-9.75 4.365-9.75 9.75s4.365 9.75 9.75 9.75 9.75-4.365 9.75-9.75S17.385 2.25 12 2.25zm4.28 10.28a.75.75 0 000-1.06l-3-3a.75.75 0 10-1.06 1.06l1.72 1.72H8.25a.75.75 0 000 1.5h5.69l-1.72 1.72a.75.75 0 101.06 1.06l3-3z"></path>
-          </svg>
-        </span>
-      </button>
+      <div class="vertx-settings-footer">
+        <button type="button" onclick="closeSettingsModal()" class="vertx-btn-secondary">Đóng</button>
+        <button type="button" onclick="saveSettings()" class="vertx-btn-primary px-6" aria-label="Lưu cài đặt">
+          <span>Lưu cài đặt</span>
+        </button>
+      </div>
     </div>
   </div>
 
   <!-- ADD MANUAL WORD MODAL -->
-  <div id="modal-add-word" role="dialog" aria-modal="true" aria-labelledby="modal-add-word-title" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
-    <div class="uiv-modal-panel bg-white dark:bg-zinc-900 border border-transparent dark:border-zinc-800 w-full max-w-md rounded-3xl p-6 sm:p-8 shadow-2xl space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 id="modal-add-word-title" class="text-lg font-bold text-slate-800 dark:text-zinc-100">Thêm Từ Vựng Mới</h3>
-        <button onclick="closeAddWordModal()" class="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-zinc-200 rounded-full cursor-pointer" aria-label="Đóng">
+  <div id="modal-add-word" role="dialog" aria-modal="true" aria-labelledby="modal-add-word-title" class="vertx-backdrop fixed inset-0 z-50 flex items-center justify-center hidden p-4">
+    <div class="vertx-modal-box w-full max-w-md p-6 sm:p-7 space-y-4">
+      <div class="flex items-center justify-between gap-3">
+        <h3 id="modal-add-word-title" class="vertx-h2">Thêm từ vựng mới</h3>
+        <button type="button" onclick="closeAddWordModal()" class="vertx-icon-btn" aria-label="Đóng">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
 
       <div class="space-y-3">
         <div>
-          <label for="manual-word" class="text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase">Từ tiếng Anh (*):</label>
-          <div class="uiv-focus-bar-wrap mt-1">
-            <input type="text" id="manual-word" placeholder="ví dụ: resilient" class="w-full px-3 py-2 border border-slate-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 rounded-xl text-sm focus:outline-none focus:border-indigo-600">
-            <span class="uiv-focus-highlight" aria-hidden="true"></span>
-            <span class="uiv-focus-bar" aria-hidden="true"></span>
-          </div>
+          <label for="manual-word" class="block text-xs font-semibold mb-1" style="color: var(--ink-2);">Từ tiếng Anh (*)</label>
+          <input type="text" id="manual-word" placeholder="ví dụ: resilient" class="vertx-input w-full text-sm">
         </div>
 
         <div>
-          <label for="manual-meaning" class="text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase">Nghĩa tiếng Việt (*):</label>
-          <div class="uiv-focus-bar-wrap mt-1">
-            <input type="text" id="manual-meaning" placeholder="ví dụ: kiên cường, mau phục hồi" class="w-full px-3 py-2 border border-slate-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 rounded-xl text-sm focus:outline-none focus:border-indigo-600">
-            <span class="uiv-focus-highlight" aria-hidden="true"></span>
-            <span class="uiv-focus-bar" aria-hidden="true"></span>
-          </div>
+          <label for="manual-meaning" class="block text-xs font-semibold mb-1" style="color: var(--ink-2);">Nghĩa tiếng Việt (*)</label>
+          <input type="text" id="manual-meaning" placeholder="ví dụ: kiên cường, mau phục hồi" class="vertx-input w-full text-sm">
         </div>
 
-        <div class="grid grid-cols-2 gap-2">
+        <div class="grid grid-cols-2 gap-2.5">
           <div>
-            <label for="manual-ipa" class="text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase">Phiên âm IPA:</label>
-            <div class="uiv-focus-bar-wrap mt-1">
-              <input type="text" id="manual-ipa" placeholder="/rɪˈzɪl.jənt/" class="w-full px-3 py-2 border border-slate-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 rounded-xl text-sm focus:outline-none focus:border-indigo-600 font-mono">
-              <span class="uiv-focus-highlight" aria-hidden="true"></span>
-              <span class="uiv-focus-bar" aria-hidden="true"></span>
-            </div>
+            <label for="manual-ipa" class="block text-xs font-semibold mb-1" style="color: var(--ink-2);">Phiên âm IPA</label>
+            <input type="text" id="manual-ipa" placeholder="/rɪˈzɪl.jənt/" class="vertx-input w-full text-sm">
           </div>
           <div>
-            <label for="manual-pos" class="text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase">Loại từ:</label>
-            <select id="manual-pos" class="w-full px-3 py-2 border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 dark:text-zinc-100 rounded-xl text-sm mt-1 focus:outline-none cursor-pointer">
+            <label for="manual-pos" class="block text-xs font-semibold mb-1" style="color: var(--ink-2);">Loại từ</label>
+            <select id="manual-pos" class="vertx-select w-full text-sm cursor-pointer">
               <option value="adjective">adjective</option>
               <option value="noun">noun</option>
               <option value="verb">verb</option>
@@ -1776,104 +1614,78 @@
         </div>
 
         <div>
-          <label for="manual-example" class="text-xs font-bold text-slate-600 dark:text-zinc-400 uppercase">Câu ví dụ ngữ cảnh:</label>
-          <textarea id="manual-example" rows="2" placeholder="He is resilient in the face of adversity." class="w-full px-3 py-2 border border-slate-200 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100 rounded-xl text-sm mt-1 focus:outline-none focus:border-indigo-600"></textarea>
+          <label for="manual-example" class="block text-xs font-semibold mb-1" style="color: var(--ink-2);">Câu ví dụ ngữ cảnh</label>
+          <textarea id="manual-example" rows="2" placeholder="He is resilient in the face of adversity." class="vertx-textarea w-full text-sm"></textarea>
         </div>
       </div>
 
-      <div class="flex items-center space-x-2.5 pt-2">
-        <button onclick="closeAddWordModal()" class="uiv-pill-btn flex-1 py-2.5 border border-slate-200 dark:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-800 rounded-xl text-sm font-semibold text-slate-600 dark:text-zinc-300 transition cursor-pointer" aria-label="Hủy">
+      <div class="flex items-center gap-2.5 pt-2">
+        <button type="button" onclick="closeAddWordModal()" class="vertx-btn-secondary flex-1" aria-label="Hủy">
           Hủy
         </button>
-        <button onclick="submitManualWord()" class="uiv-cta-btn uiv-cta-btn--block flex-1" aria-label="Lưu từ vựng">
-          <span class="uiv-cta-label">Lưu từ vựng</span>
-          <span class="uiv-cta-icon" aria-hidden="true">
-            <svg fill="currentColor" viewBox="0 0 24 24" class="w-4 h-4">
-              <path clip-rule="evenodd" fill-rule="evenodd" d="M12 2.25c-5.385 0-9.75 4.365-9.75 9.75s4.365 9.75 9.75 9.75 9.75-4.365 9.75-9.75S17.385 2.25 12 2.25zm4.28 10.28a.75.75 0 000-1.06l-3-3a.75.75 0 10-1.06 1.06l1.72 1.72H8.25a.75.75 0 000 1.5h5.69l-1.72 1.72a.75.75 0 101.06 1.06l3-3z"></path>
-            </svg>
-          </span>
+        <button type="button" onclick="submitManualWord()" class="vertx-btn-primary flex-1" aria-label="Lưu từ vựng">
+          <span>Lưu từ vựng</span>
         </button>
       </div>
     </div>
   </div>
 
   <!-- Import Report Summary Modal -->
-  <div id="modal-import-report" role="dialog" aria-modal="true" aria-labelledby="import-report-title" class="fixed inset-0 bg-slate-900/60 dark:bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-    <div class="uiv-modal-panel bg-white dark:bg-[#0d0d0d] w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden border border-slate-200 dark:border-zinc-800">
-      <div class="p-5 sm:p-6 border-b border-slate-100 dark:border-zinc-800 flex justify-between items-center">
-        <div class="flex items-center space-x-2.5">
-          <div class="p-2 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 rounded-xl">
-            <i data-lucide="file-check-2" class="w-5 h-5"></i>
+  <div id="modal-import-report" role="dialog" aria-modal="true" aria-labelledby="import-report-title" class="vertx-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div class="vertx-modal-box w-full max-w-lg overflow-hidden">
+      <div class="p-5 sm:p-6 border-b flex justify-between items-center" style="border-color: var(--line);">
+        <div class="flex items-center gap-2.5">
+          <div class="vertx-kpi-icon" style="color: var(--emerald-ink);">
+            <i data-lucide="file-check-2" class="w-4 h-4"></i>
           </div>
-          <h3 id="import-report-title" class="font-bold text-lg text-slate-800 dark:text-zinc-100">Báo cáo nhập từ vựng</h3>
+          <h3 id="import-report-title" class="vertx-h2">Báo cáo nhập từ vựng</h3>
         </div>
-        <button onclick="closeImportReportModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-zinc-300 p-1 rounded-lg transition cursor-pointer" aria-label="Đóng báo cáo nhập"><i data-lucide="x" class="w-5 h-5"></i></button>
+        <button type="button" onclick="closeImportReportModal()" class="vertx-icon-btn" aria-label="Đóng báo cáo nhập"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
-      <div id="import-report-body" class="p-5 sm:p-6 space-y-4 max-h-[70vh] overflow-y-auto text-sm text-slate-700 dark:text-zinc-200"></div>
-      <div class="px-5 sm:px-6 py-4 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-end gap-2">
-        <button onclick="closeImportReportModal()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold rounded-xl transition cursor-pointer">Đóng</button>
+      <div id="import-report-body" class="p-5 sm:p-6 space-y-4 max-h-[70vh] overflow-y-auto text-sm" style="color: var(--ink-2);"></div>
+      <div class="px-5 sm:px-6 py-4 border-t flex items-center justify-end gap-2" style="border-color: var(--line);">
+        <button type="button" onclick="closeImportReportModal()" class="vertx-btn-primary py-2 px-5 text-sm">Đóng</button>
       </div>
     </div>
   </div>
 
   <!-- Premade Decks Modal -->
-  <div id="premade-modal" role="dialog" aria-modal="true" aria-labelledby="premade-modal-title" class="fixed inset-0 bg-slate-900/60 dark:bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4 opacity-0 transition-opacity duration-300">
-    <div class="uiv-modal-panel bg-white dark:bg-[#0d0d0d] w-full max-w-md rounded-3xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-300 border border-slate-200 dark:border-zinc-800">
-      <div class="p-6 border-b border-slate-100 dark:border-zinc-800 flex justify-between items-center">
-        <h3 id="premade-modal-title" class="font-bold text-lg text-slate-800 dark:text-zinc-100">Thư viện Bộ từ vựng</h3>
-        <button onclick="closePremadeModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-zinc-300 p-1 rounded-lg transition cursor-pointer" aria-label="Đóng thư viện"><i data-lucide="x" class="w-5 h-5"></i></button>
+  <div id="premade-modal" role="dialog" aria-modal="true" aria-labelledby="premade-modal-title" class="vertx-backdrop fixed inset-0 z-50 hidden items-center justify-center p-4 opacity-0 transition-opacity duration-200">
+    <div class="vertx-modal-box w-full max-w-md overflow-hidden transform scale-95 transition-transform duration-200">
+      <div class="p-5 sm:p-6 border-b flex justify-between items-center" style="border-color: var(--line);">
+        <h3 id="premade-modal-title" class="vertx-h2">Thư viện bộ từ vựng</h3>
+        <button type="button" onclick="closePremadeModal()" class="vertx-icon-btn" aria-label="Đóng thư viện"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
-      <div class="p-6 space-y-3 max-h-[75vh] overflow-y-auto">
-        <div id="premade-imported-decks-section" class="hidden space-y-2 pb-3 mb-2 border-b border-slate-100 dark:border-zinc-800">
-          <p class="text-xs font-bold uppercase tracking-wider text-indigo-500 dark:text-indigo-400">Bộ từ vựng đã nhập</p>
+      <div class="p-5 sm:p-6 space-y-3 max-h-[75vh] overflow-y-auto">
+        <div id="premade-imported-decks-section" class="hidden space-y-2 pb-3 mb-2 border-b" style="border-color: var(--line-soft);">
+          <p class="vertx-muted font-semibold">Bộ từ vựng đã nhập</p>
           <div id="premade-imported-decks-tree" class="space-y-2"></div>
         </div>
-        <button onclick="loadPremadeDeck('toeic')" class="uiv-glass-card uiv-beam-card w-full p-4 border border-slate-200 dark:border-zinc-800 rounded-2xl hover:border-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 text-left transition flex items-center justify-between cursor-pointer group" aria-label="Từ vựng TOEIC cốt lõi Nạp 20 từ vựng chọn lọc cho kỳ thi TOEIC">
-          <div class="uiv-floating-orbs" aria-hidden="true">
-            <span class="uiv-orb uiv-orb-1"></span>
-            <span class="uiv-orb uiv-orb-2"></span>
-            <span class="uiv-orb uiv-orb-3"></span>
+        <button type="button" onclick="loadPremadeDeck('toeic')" class="vertx-subcard w-full p-4 text-left flex items-center justify-between gap-3 cursor-pointer hover:border-current transition-colors" aria-label="Từ vựng TOEIC cốt lõi Nạp 20 từ vựng chọn lọc cho kỳ thi TOEIC">
+          <div>
+            <h4 class="font-semibold text-sm" style="color: var(--ink);">Từ vựng TOEIC cốt lõi</h4>
+            <p class="vertx-muted text-xs mt-1">Nạp 20 từ vựng chọn lọc cho kỳ thi TOEIC</p>
           </div>
-          <div class="relative z-10">
-            <h4 class="font-bold text-slate-800 dark:text-zinc-100 text-sm group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">Từ vựng TOEIC cốt lõi</h4>
-            <p class="text-xs text-slate-500 mt-1">Nạp 20 từ vựng chọn lọc cho kỳ thi TOEIC</p>
-          </div>
-          <i data-lucide="plus-circle" class="w-5 h-5 text-indigo-500 flex-shrink-0 ml-2 relative z-10"></i>
+          <i data-lucide="plus-circle" class="w-5 h-5 flex-shrink-0" style="color: var(--ink-2);"></i>
         </button>
-        <button onclick="loadPremadeDeck('oxford')" class="uiv-glass-card uiv-beam-card w-full p-4 border border-slate-200 dark:border-zinc-800 rounded-2xl hover:border-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-950/30 text-left transition flex items-center justify-between cursor-pointer group" aria-label="Oxford 3000 (Chọn lọc) Nạp 20 từ vựng giao tiếp &amp; học thuật thông dụng">
-          <div class="uiv-floating-orbs" aria-hidden="true">
-            <span class="uiv-orb uiv-orb-1"></span>
-            <span class="uiv-orb uiv-orb-2"></span>
-            <span class="uiv-orb uiv-orb-3"></span>
+        <button type="button" onclick="loadPremadeDeck('oxford')" class="vertx-subcard w-full p-4 text-left flex items-center justify-between gap-3 cursor-pointer hover:border-current transition-colors" aria-label="Oxford 3000 (Chọn lọc) Nạp 20 từ vựng giao tiếp &amp; học thuật thông dụng">
+          <div>
+            <h4 class="font-semibold text-sm" style="color: var(--ink);">Oxford 3000 (Chọn lọc)</h4>
+            <p class="vertx-muted text-xs mt-1">Nạp 20 từ vựng giao tiếp &amp; học thuật thông dụng</p>
           </div>
-          <div class="relative z-10">
-            <h4 class="font-bold text-slate-800 dark:text-zinc-100 text-sm group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">Oxford 3000 (Chọn lọc)</h4>
-            <p class="text-xs text-slate-500 mt-1">Nạp 20 từ vựng giao tiếp &amp; học thuật thông dụng</p>
-          </div>
-          <i data-lucide="plus-circle" class="w-5 h-5 text-indigo-500 flex-shrink-0 ml-2 relative z-10"></i>
+          <i data-lucide="plus-circle" class="w-5 h-5 flex-shrink-0" style="color: var(--ink-2);"></i>
         </button>
       </div>
     </div>
   </div>
 
-  <!-- Floating Wave Toast Notification Card (UIverse #10) -->
-  <div id="toast" inert class="uiv-toast-card fixed bottom-6 right-6 z-50 translate-y-20 opacity-0 transition duration-300 pointer-events-none" role="status" aria-live="polite" aria-atomic="true">
-    <svg class="uiv-toast-wave" viewBox="0 0 1440 320" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <path d="M0,256L11.4,240C22.9,224,46,192,69,192C91.4,192,114,224,137,234.7C160,245,183,235,206,213.3C228.6,192,251,160,274,149.3C297.1,139,320,149,343,181.3C365.7,213,389,267,411,282.7C434.3,299,457,277,480,250.7C502.9,224,526,192,549,181.3C571.4,171,594,181,617,208C640,235,663,277,686,256C708.6,235,731,149,754,122.7C777.1,96,800,128,823,165.3C845.7,203,869,245,891,224C914.3,203,937,117,960,112C982.9,107,1006,181,1029,197.3C1051.4,213,1074,171,1097,144C1120,117,1143,107,1166,133.3C1188.6,160,1211,224,1234,218.7C1257.1,213,1280,139,1303,133.3C1325.7,128,1349,192,1371,192C1394.3,192,1417,128,1429,96L1440,64L1440,320L1428.6,320C1417.1,320,1394,320,1371,320C1348.6,320,1326,320,1303,320C1280,320,1257,320,1234,320C1211.4,320,1189,320,1166,320C1142.9,320,1120,320,1097,320C1074.3,320,1051,320,1029,320C1005.7,320,983,320,960,320C937.1,320,914,320,891,320C868.6,320,846,320,823,320C800,320,777,320,754,320C731.4,320,709,320,686,320C662.9,320,640,320,617,320C594.3,320,571,320,549,320C525.7,320,503,320,480,320C457.1,320,434,320,411,320C388.6,320,366,320,343,320C320,320,297,320,274,320C251.4,320,229,320,206,320C182.9,320,160,320,137,320C114.3,320,91,320,69,320C45.7,320,23,320,11,320L0,320Z" fill-opacity="1"></path>
-    </svg>
-    <div class="uiv-toast-icon" aria-hidden="true">
-      <i data-lucide="sparkles" class="w-4 h-4"></i>
-    </div>
-    <div class="uiv-toast-body">
-      <p class="uiv-toast-title">VocabMaster Pro</p>
-      <p id="toast-message" class="uiv-toast-sub">Thông báo</p>
-    </div>
-    <button type="button" id="toast-close-btn" onclick="window.VocabUI && window.VocabUI.dismissToast()" class="uiv-toast-close" aria-label="Đóng thông báo">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 15 15" stroke-width="0" fill="none" stroke="currentColor" class="w-3.5 h-3.5">
-        <path fill="currentColor" d="M11.7816 4.03157C12.0062 3.80702 12.0062 3.44295 11.7816 3.2184C11.5571 2.99385 11.193 2.99385 10.9685 3.2184L7.50005 6.68682L4.03164 3.2184C3.80708 2.99385 3.44301 2.99385 3.21846 3.2184C2.99391 3.44295 2.99391 3.80702 3.21846 4.03157L6.68688 7.49999L3.21846 10.9684C2.99391 11.193 2.99391 11.557 3.21846 11.7816C3.44301 12.0061 3.80708 12.0061 4.03164 11.7816L7.50005 8.31316L10.9685 11.7816C11.193 12.0061 11.5571 12.0061 11.7816 11.7816C12.0062 11.557 12.0062 11.193 11.7816 10.9684L8.31322 7.49999L11.7816 4.03157Z" clip-rule="evenodd" fill-rule="evenodd"></path>
-      </svg>
+  <!-- Flat Floating Toast Notification (14px radius, semantic accent bar, inert when hidden) -->
+  <div id="toast" inert class="vertx-toast fixed bottom-5 right-5 z-50 translate-y-20 opacity-0 transition duration-200 pointer-events-none" role="status" aria-live="polite" aria-atomic="true">
+    <span class="vertx-toast-accent" aria-hidden="true"></span>
+    <p id="toast-message" class="flex-1 text-sm font-medium leading-snug" style="color: var(--ink);">Thông báo</p>
+    <button type="button" id="toast-close-btn" onclick="window.VocabUI && window.VocabUI.dismissToast()" class="vertx-icon-btn w-8 h-8" aria-label="Đóng thông báo">
+      <i data-lucide="x" class="w-4 h-4"></i>
     </button>
-    <div class="uiv-toast-progress" aria-hidden="true"></div>
   </div>
 
   <!-- Global Audio Element for Fallback Playback -->
@@ -1881,7 +1693,7 @@
 
   <!-- Application Logic & UI Motion Runtime (Cache-Busted) -->
   <script src="/static/js/auth.js?v=20261227_auth2"></script>
-  <script src="/static/app.js?v=20261227_auth"></script>
-  <script src="/static/js/ui-motion.js?v=20261227_auth"></script>
+  <script src="/static/app.js?v=20261231_vertx4"></script>
+  <script src="/static/js/ui-motion.js?v=20261231_vertx4"></script>
 </body>
 </html>

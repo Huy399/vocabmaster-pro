@@ -798,7 +798,6 @@ function reloadUserPreferencesAndBootstrap() {
 // ==========================================
 document.addEventListener('DOMContentLoaded', () => {
   initTheme();
-  initPerfMode();
   initUploadDropZone();
 
   ['modal-upload', 'modal-settings', 'modal-add-word', 'premade-modal', 'modal-import-report'].forEach(modalId => {
@@ -5309,13 +5308,12 @@ async function startUpload() {
 }
 
 // ==========================================
-// Theme & Appearance Handlers
+// Theme & Appearance Handlers (Vertx Light / Obsidian Dark)
 // ==========================================
 function initTheme() {
   const savedMode = localStorage.getItem('vocabmaster_theme_mode') || 'system';
-  const savedColor = localStorage.getItem('vocabmaster_theme_color') || 'indigo';
+  document.documentElement.removeAttribute('data-theme');
 
-  applyThemeColor(savedColor);
   applyThemeMode(savedMode);
   initFont();
   initFontScale();
@@ -5364,22 +5362,12 @@ function setThemeMode(mode) {
   applyThemeMode(mode);
 }
 
-function applyThemeColor(color) {
-  state.themeColor = color;
-  document.documentElement.setAttribute('data-theme', color);
-
-  document.querySelectorAll('.theme-color-btn').forEach(btn => {
-    if (btn.dataset.color === color) {
-      btn.classList.add('active');
-    } else {
-      btn.classList.remove('active');
-    }
-  });
+function applyThemeColor() {
+  document.documentElement.removeAttribute('data-theme');
 }
 
-function setThemeColor(color) {
-  localStorage.setItem('vocabmaster_theme_color', color);
-  applyThemeColor(color);
+function setThemeColor() {
+  document.documentElement.removeAttribute('data-theme');
 }
 
 // ==========================================
@@ -5492,62 +5480,14 @@ function setFontScale(scale) {
   showToast(`Đã đổi cỡ chữ sang ${scaleNames[scale] || scale}`);
 }
 
-function isLowEndDeviceHeuristic() {
-  try {
-    const cores = navigator.hardwareConcurrency || 8;
-    const mem = navigator.deviceMemory || 8;
-    const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    return cores <= 4 || mem <= 4 || reduced;
-  } catch (_) {
-    return false;
-  }
-}
-
-function applyPerfMode(mode) {
-  const resolved = ['auto', 'smooth', 'full'].includes(mode) ? mode : 'auto';
-  const enableLite = resolved === 'smooth' || (resolved === 'auto' && isLowEndDeviceHeuristic());
-  document.documentElement.classList.toggle('uiv-lite-gpu', enableLite);
-  document.querySelectorAll('.perf-mode-btn').forEach(btn => {
-    const isActive = btn.dataset.perfMode === resolved;
-    btn.classList.toggle('active', isActive);
-    btn.classList.toggle('border-indigo-500', isActive);
-    btn.classList.toggle('bg-indigo-50', isActive);
-    btn.classList.toggle('text-indigo-700', isActive);
-    btn.classList.toggle('dark:bg-indigo-950/40', isActive);
-    btn.classList.toggle('dark:text-indigo-300', isActive);
-  });
-}
-
-function initPerfMode() {
-  const saved = localStorage.getItem('vocab_perf_mode') || 'auto';
-  applyPerfMode(saved);
-}
-
-function setPerfMode(mode) {
-  localStorage.setItem('vocab_perf_mode', mode);
-  applyPerfMode(mode);
-  const labels = {
-    'auto': 'Tự động (Theo cấu hình máy)',
-    'smooth': 'Bật mượt cho máy yếu',
-    'full': 'Đầy đủ hiệu ứng'
-  };
-  showToast(`Chế độ hiển thị: ${labels[mode] || mode}`);
-}
-
 // ==========================================
-// Custom Background Handlers
+// Custom Background Handlers (Null-Safe Contract Preserved, Legacy Wallpaper Ignored)
 // ==========================================
 function initBackground() {
-  const savedUrl = userStorageGet('vocabmaster_bg_url') || '';
-  const savedOverlay = parseInt(userStorageGet('vocabmaster_bg_overlay') || '35', 10);
-  const savedBlur = parseInt(userStorageGet('vocabmaster_bg_blur') || '0', 10);
-  const savedPreset = userStorageGet('vocabmaster_bg_preset') || 'none';
-
-  state.bgUrl = savedUrl;
-  state.bgOverlay = savedOverlay;
-  state.bgBlur = savedBlur;
-  state.bgPreset = savedPreset;
-
+  state.bgUrl = '';
+  state.bgOverlay = 35;
+  state.bgBlur = 0;
+  state.bgPreset = 'none';
   applyBackgroundDOM();
 }
 
@@ -6104,16 +6044,8 @@ function openSettingsModal() {
   const voiceInput = document.getElementById('settings-tts-voice');
   if (voiceInput) voiceInput.value = state.ttsVoice;
   applyThemeMode(state.themeMode || localStorage.getItem('vocabmaster_theme_mode') || 'system');
-  applyThemeColor(state.themeColor || localStorage.getItem('vocabmaster_theme_color') || 'indigo');
-  applyPerfMode(localStorage.getItem('vocab_perf_mode') || 'auto');
-  applyBackgroundDOM();
   const modal = document.getElementById('modal-settings');
   if (modal) {
-    modal.querySelectorAll('img[data-src]').forEach((img) => {
-      if (img.dataset.src && img.getAttribute('src') !== img.dataset.src) {
-        img.src = img.dataset.src;
-      }
-    });
     modal.classList.remove('hidden');
     refreshIcons(modal);
     focusModalSafely(modal);
@@ -6334,7 +6266,16 @@ function showToast(message) {
   const msg = document.getElementById('toast-message');
   if (!toast || !msg) return;
 
-  msg.textContent = message;
+  const text = String(message || '');
+  msg.textContent = text;
+  if (/lỗi|không thể|bị từ chối|chưa hỗ trợ/i.test(text)) {
+    toast.dataset.tone = 'error';
+  } else if (/cảnh báo|bẫy đảo chiều/i.test(text)) {
+    toast.dataset.tone = 'warn';
+  } else {
+    toast.dataset.tone = 'ok';
+  }
+
   toast.removeAttribute('inert');
   toast.classList.remove('translate-y-20', 'opacity-0');
   toast.classList.add('translate-y-0', 'opacity-100');
