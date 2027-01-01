@@ -4199,11 +4199,11 @@ function renderThesaurusList(containerId, countId, items, type) {
       <div class="thesaurus-item-card vertx-subcard ${type === 'synonym' ? 'is-synonym' : 'is-antonym'} p-3.5 group flex items-center justify-between gap-2.5" data-word="${wordEncoded}" data-meaning="${meaningEncoded}">
         <div class="thesaurus-lookup-trigger flex-1 min-w-0 cursor-pointer" title="Nhấp để tra cứu tiếp từ '${escapeHtml(it.word)}'">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="thesaurus-word-text font-bold text-sm sm:text-base truncate" style="color: var(--ink);">${escapeHtml(it.word)}</span>
+            <span class="thesaurus-word-text font-bold text-sm sm:text-base break-words" style="color: var(--ink);">${escapeHtml(it.word)}</span>
             ${it.pos ? `<span class="vertx-badge vertx-badge-neutral py-0.5 px-2 text-[11px]">${escapeHtml(it.pos)}</span>` : ''}
             <span class="thesaurus-saved-indicator ${isSaved ? '' : 'hidden'} vertx-status-dot vertx-status-dot--mastered" title="Đã có trong kho"></span>
           </div>
-          <p class="thesaurus-meaning-text text-xs line-clamp-2 mt-1 leading-snug" style="color: var(--ink-2);">${escapeHtml(meaningClean)}</p>
+          <p class="thesaurus-meaning-text text-xs mt-1 leading-relaxed break-words" style="color: var(--ink-2);">${escapeHtml(meaningClean)}</p>
         </div>
         <div class="flex items-center gap-1 flex-shrink-0">
           <button type="button" class="thesaurus-btn-speak vertx-icon-btn w-8 h-8" title="Phát âm">

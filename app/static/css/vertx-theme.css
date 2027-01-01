@@ -2006,10 +2006,34 @@ html.dark .vertx-subnav-btn.is-active .vertx-pill-count {
 }
 
 /* Thesaurus Synonyms / Antonyms Grid: Never crush cards or clip Vietnamese diacritics */
-#thesaurus-synonyms-grid,
-#thesaurus-antonyms-grid {
-  grid-auto-rows: max-content;
-  align-content: start;
+@media (max-width: 639px) {
+  #thesaurus-synonyms-grid,
+  #thesaurus-antonyms-grid {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px;
+    max-height: none !important;
+    overflow: visible !important;
+    padding-right: 0 !important;
+  }
+
+  .thesaurus-item-card {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 64px;
+    overflow: visible !important;
+    border-radius: 14px !important;
+  }
+}
+
+@media (min-width: 640px) {
+  #thesaurus-synonyms-grid,
+  #thesaurus-antonyms-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: max-content;
+    align-content: start;
+  }
 }
 
 @media (min-width: 1024px) {
@@ -2022,20 +2046,27 @@ html.dark .vertx-subnav-btn.is-active .vertx-pill-count {
 }
 
 .thesaurus-item-card {
-  height: auto;
-  min-height: max-content;
+  height: auto !important;
+  min-height: 64px;
   align-items: flex-start;
   padding: 12px 14px;
-  overflow: visible;
+  overflow: visible !important;
 }
 
 .thesaurus-item-card .thesaurus-word-text {
   line-height: 1.35;
+  white-space: normal !important;
+  overflow: visible !important;
+  overflow-wrap: anywhere;
 }
 
 .thesaurus-item-card .thesaurus-meaning-text {
-  line-height: 1.45;
-  padding-bottom: 1px;
+  display: block !important;
+  line-height: 1.55;
+  padding-bottom: 2px;
+  overflow: visible !important;
+  -webkit-line-clamp: unset !important;
+  overflow-wrap: anywhere;
 }
 
 /* <= 900px (768x1024 & phones): Hide vertical Left Rail, move 5-group pill bar to full-width scrollable Row 2, >=44px touch targets */
