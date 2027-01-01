@@ -10,9 +10,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,600&display=swap" rel="stylesheet">
   <!-- Compiled Local Tailwind CSS, Base & Vertx Minimalist Fintech Bento Theme -->
   <!-- Preserved upload route prefix contract: /api/uploads/ -->
-  <link rel="stylesheet" href="/static/css/tailwind.min.css?v=20261231_vertx5">
-  <link rel="stylesheet" href="/static/style.css?v=20261231_vertx5">
-  <link rel="stylesheet" href="/static/css/vertx-theme.css?v=20261231_vertx5">
+  <link rel="stylesheet" href="/static/css/tailwind.min.css?v=20261231_vertx6">
+  <link rel="stylesheet" href="/static/style.css?v=20261231_vertx6">
+  <link rel="stylesheet" href="/static/css/vertx-theme.css?v=20261231_vertx6">
   <!-- Local Vendored Icons & Celebration Effects -->
   <script src="/static/vendor/lucide.min.js?v=20261222_p3" defer></script>
   <script src="/static/vendor/confetti.browser.min.js?v=20261222_p3" defer></script>
@@ -77,7 +77,44 @@
         </div>
       </div>
 
-      <h2 id="auth-gate-title" class="vertx-h2 mb-5">Đăng nhập để tiếp tục</h2>
+      <h2 id="auth-gate-title" class="vertx-h2 mb-4">Đăng nhập để tiếp tục</h2>
+
+      <!-- Mini Vocab Card Preview (Pure HTML/CSS) -->
+      <div class="vertx-auth-preview" aria-label="Ví dụ thẻ học từ vựng">
+        <div class="vertx-auth-preview-top">
+          <div class="flex items-baseline gap-2 flex-wrap">
+            <span class="vertx-auth-preview-word">resilient</span>
+            <span class="vertx-auth-preview-ipa">/rɪˈzɪliənt/</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="vertx-badge vertx-cefr-b">B2</span>
+            <span class="vertx-badge vertx-badge-coral">Sau 3 ngày</span>
+          </div>
+        </div>
+        <p class="vertx-auth-preview-meaning">kiên cường, bền bỉ</p>
+      </div>
+
+      <!-- 3 Concise Product Benefits -->
+      <ul class="vertx-auth-benefits">
+        <li class="vertx-auth-benefit">
+          <span class="vertx-auth-benefit-icon" aria-hidden="true">
+            <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+          </span>
+          <span>Tự trích xuất từ &amp; ngữ cảnh từ PDF, Word, CSV, đề thi</span>
+        </li>
+        <li class="vertx-auth-benefit">
+          <span class="vertx-auth-benefit-icon" aria-hidden="true">
+            <i data-lucide="repeat" class="w-3.5 h-3.5"></i>
+          </span>
+          <span>Nhớ sâu với lịch ôn ngắt quãng thông minh</span>
+        </li>
+        <li class="vertx-auth-benefit">
+          <span class="vertx-auth-benefit-icon" aria-hidden="true">
+            <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
+          </span>
+          <span>Luyện bẫy đồng/trái nghĩa, điền cụm từ &amp; đọc tương tác</span>
+        </li>
+      </ul>
 
       <div id="auth-gate-error" class="vertx-badge-rose hidden mb-4 p-3.5 rounded-2xl text-xs font-medium leading-relaxed" role="alert">
         <span id="auth-gate-error-text"></span>
@@ -113,14 +150,11 @@
         <h1 class="vertx-brand-name">VocabMaster</h1>
       </div>
 
-      <!-- Center: 6 Main Functional Groups -->
+      <!-- Center: 5 Main Functional Groups -->
       <div class="vertx-top-groups-wrap">
         <nav id="vertx-top-groups" class="vertx-top-groups" aria-label="Nhóm chức năng chính">
-          <button type="button" data-group="flashcards" onclick="switchGroupTab('flashcards')" class="vertx-group-btn is-active" aria-current="page">
-            <span>Flashcards</span>
-          </button>
-          <button type="button" data-group="srs" onclick="switchGroupTab('srs')" class="vertx-group-btn">
-            <span>Ôn tập SRS</span>
+          <button type="button" data-group="review" onclick="switchGroupTab('review')" class="vertx-group-btn is-active" aria-current="page">
+            <span>Ôn tập</span>
             <span class="vertx-pill-count" data-mirror-badge="srs">0</span>
           </button>
           <button type="button" data-group="practice" onclick="switchGroupTab('practice')" class="vertx-group-btn">
@@ -323,6 +357,17 @@
           </button>
         </div>
 
+        <!-- Contextual Sub-Pill Bar: Review Group (Flashcards / SRS) -->
+        <div id="vertx-subnav-review" class="vertx-subnav-row">
+          <div class="vertx-subnav" role="tablist" aria-label="Chế độ ôn tập">
+            <button type="button" role="tab" aria-selected="true" data-subtab="flashcards" onclick="switchTab('flashcards')" class="vertx-subnav-btn is-active">Lật thẻ tự do</button>
+            <button type="button" role="tab" aria-selected="false" data-subtab="srs" onclick="switchTab('srs')" class="vertx-subnav-btn">
+              <span>Ôn đến hạn</span>
+              <span class="vertx-pill-count" data-mirror-badge="srs">0</span>
+            </button>
+          </div>
+        </div>
+
         <!-- Contextual Sub-Pill Bar: Practice Group (Quiz / Fill / Match) -->
         <div id="vertx-subnav-practice" class="vertx-subnav-row hidden">
           <div class="vertx-subnav" role="tablist" aria-label="Chế độ luyện tập">
@@ -346,7 +391,32 @@
 
         <!-- TAB 1: 3D FLASHCARDS -->
         <section id="pane-flashcards" class="tab-pane flex-1 flex flex-col items-center">
-          <div class="vertx-fc-stage">
+          <!-- Welcome Bento Empty State (shown only when state.words.length === 0) -->
+          <div id="fc-welcome-empty" class="vertx-bento-card vertx-empty vertx-welcome-card hidden">
+            <div class="vertx-empty-icon">
+              <i data-lucide="book-open" class="w-7 h-7"></i>
+            </div>
+            <div class="space-y-1.5">
+              <h2 class="vertx-h1">Bắt đầu kho từ vựng của bạn</h2>
+              <p class="vertx-sub max-w-md mx-auto">Nạp ngay bộ từ vựng chọn lọc hoặc tải lên tài liệu PDF, Word, CSV để tự động trích xuất từ kèm câu ví dụ.</p>
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+              <button type="button" onclick="openPremadeDecksModal()" class="vertx-btn-primary px-6">
+                <i data-lucide="library" class="w-4 h-4"></i>
+                <span>Nạp bộ từ mẫu</span>
+              </button>
+              <button type="button" onclick="openUploadModal()" class="vertx-btn-secondary px-6">
+                <i data-lucide="file-up" class="w-4 h-4"></i>
+                <span>Tải tài liệu lên</span>
+              </button>
+            </div>
+            <button type="button" onclick="openAddWordModal()" class="vertx-link-subtle mt-1">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>Thêm từ thủ công</span>
+            </button>
+          </div>
+
+          <div id="fc-active-stage" class="vertx-fc-stage">
             <!-- Card controls & counter -->
             <div class="w-full flex items-center justify-between gap-3">
               <div class="flex items-center gap-2 text-xs font-semibold" style="color: var(--ink-2);">
@@ -425,27 +495,27 @@
               </div>
             </div>
 
-            <!-- 5 Semantic SM-2 Rating Cards (1-5: rose / coral / amber / sky / emerald) -->
+            <!-- 5 Semantic FSRS Rating Cards (1-5: rose / coral / amber / sky / emerald) -->
             <div class="w-full grid grid-cols-2 sm:grid-cols-5 gap-2.5">
               <button type="button" onclick="rateCard(1)" class="btn-rate-forgot" aria-label="Quên (1) Ôn ngay">
                 <span class="text-sm font-bold">Quên (1)</span>
                 <span id="fc-interval-1" class="text-xs opacity-85 font-medium mt-0.5">Ôn ngay</span>
               </button>
-              <button type="button" onclick="rateCard(2)" class="btn-rate-vhard" aria-label="Rất khó (2) Sớm">
+              <button type="button" onclick="rateCard(2)" class="btn-rate-vhard" aria-label="Rất khó (2) Trong hôm nay">
                 <span class="text-sm font-bold">Rất khó (2)</span>
-                <span id="fc-interval-2" class="text-xs opacity-85 font-medium mt-0.5">Sớm</span>
+                <span id="fc-interval-2" class="text-xs opacity-85 font-medium mt-0.5">Trong hôm nay</span>
               </button>
-              <button type="button" onclick="rateCard(3)" class="btn-rate-hard" aria-label="Khó (3) Ôn sau 1d">
+              <button type="button" onclick="rateCard(3)" class="btn-rate-hard" aria-label="Khó (3) Sau 1 ngày">
                 <span class="text-sm font-bold">Khó (3)</span>
-                <span id="fc-interval-3" class="text-xs opacity-85 font-medium mt-0.5">Ôn sau 1d</span>
+                <span id="fc-interval-3" class="text-xs opacity-85 font-medium mt-0.5">Sau 1 ngày</span>
               </button>
-              <button type="button" onclick="rateCard(4)" class="btn-rate-good" aria-label="Tốt (4)">
+              <button type="button" onclick="rateCard(4)" class="btn-rate-good" aria-label="Tốt (4) Sau 3 ngày">
                 <span class="text-sm font-bold">Tốt (4)</span>
-                <span id="fc-interval-4" class="text-xs opacity-85 font-medium mt-0.5">Ôn sau 1d</span>
+                <span id="fc-interval-4" class="text-xs opacity-85 font-medium mt-0.5">Sau 3 ngày</span>
               </button>
-              <button type="button" onclick="rateCard(5)" class="btn-rate-easy col-span-2 sm:col-span-1" aria-label="Dễ (5)">
+              <button type="button" onclick="rateCard(5)" class="btn-rate-easy col-span-2 sm:col-span-1" aria-label="Dễ (5) Sau 15 ngày">
                 <span class="text-sm font-bold">Dễ (5)</span>
-                <span id="fc-interval-5" class="text-xs opacity-85 font-medium mt-0.5">Ôn sau 1d</span>
+                <span id="fc-interval-5" class="text-xs opacity-85 font-medium mt-0.5">Sau 15 ngày</span>
               </button>
             </div>
 
@@ -525,16 +595,21 @@
                 </div>
               </div>
 
-              <!-- SM-2 & FSRS Bento Mini-Cards -->
+              <!-- Review Summary & Collapsible Technical Details -->
               <div id="srs-telemetry" class="vertx-telemetry-grid">
                 <span class="vertx-telemetry-card">Lặp lại <strong id="srs-rep-count">0</strong> lần</span>
-                <span class="vertx-telemetry-card">Khoảng cách <strong id="srs-cur-interval">1</strong> ngày</span>
-                <span class="vertx-telemetry-card">Hệ số EF <strong id="srs-cur-ef">2.5</strong></span>
-                <span id="srs-fsrs-metrics" class="hidden inline-flex flex-wrap items-center gap-2">
-                  <span class="vertx-telemetry-card">Ổn định S <strong id="srs-fsrs-stability">0.0</strong> ngày</span>
-                  <span class="vertx-telemetry-card">Độ khó D <strong id="srs-fsrs-difficulty">5.0</strong></span>
-                </span>
+                <span class="vertx-telemetry-card">Chu kỳ <strong id="srs-cur-interval">1</strong> ngày</span>
                 <span id="srs-leech-badge" class="vertx-badge vertx-badge-rose hidden" title="Từ hay quên nhiều lần">Hay quên (Leech)</span>
+                <details class="vertx-tech-details">
+                  <summary>Chi tiết lịch ôn</summary>
+                  <div class="vertx-tech-details-body">
+                    <span class="vertx-telemetry-card">Hệ số EF <strong id="srs-cur-ef">2.5</strong></span>
+                    <span id="srs-fsrs-metrics" class="hidden inline-flex flex-wrap items-center gap-2">
+                      <span class="vertx-telemetry-card">Ổn định S <strong id="srs-fsrs-stability">0.0</strong> ngày</span>
+                      <span class="vertx-telemetry-card">Độ khó D <strong id="srs-fsrs-difficulty">5.0</strong></span>
+                    </span>
+                  </div>
+                </details>
               </div>
 
               <div id="srs-show-answer-btn-wrapper" class="flex justify-center">
@@ -544,25 +619,25 @@
               </div>
 
               <div id="srs-rating-buttons" class="hidden grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-                <button type="button" onclick="submitSrsReview(1)" class="btn-rate-forgot" aria-label="Quên (1)">
+                <button type="button" onclick="submitSrsReview(1)" class="btn-rate-forgot" aria-label="Quên (1) Ôn ngay">
                   <span class="text-sm font-bold">Quên (1)</span>
-                  <span id="srs-interval-1" class="text-xs opacity-85 font-medium mt-0.5">Hôm nay</span>
+                  <span id="srs-interval-1" class="text-xs opacity-85 font-medium mt-0.5">Ôn ngay</span>
                 </button>
-                <button type="button" onclick="submitSrsReview(2)" class="btn-rate-vhard" aria-label="Rất khó (2)">
+                <button type="button" onclick="submitSrsReview(2)" class="btn-rate-vhard" aria-label="Rất khó (2) Trong hôm nay">
                   <span class="text-sm font-bold">Rất khó (2)</span>
-                  <span id="srs-interval-2" class="text-xs opacity-85 font-medium mt-0.5">+1 ngày</span>
+                  <span id="srs-interval-2" class="text-xs opacity-85 font-medium mt-0.5">Trong hôm nay</span>
                 </button>
-                <button type="button" onclick="submitSrsReview(3)" class="btn-rate-hard" aria-label="Khó (3)">
+                <button type="button" onclick="submitSrsReview(3)" class="btn-rate-hard" aria-label="Khó (3) Sau 1 ngày">
                   <span class="text-sm font-bold">Khó (3)</span>
-                  <span id="srs-interval-3" class="text-xs opacity-85 font-medium mt-0.5">+1 ngày</span>
+                  <span id="srs-interval-3" class="text-xs opacity-85 font-medium mt-0.5">Sau 1 ngày</span>
                 </button>
-                <button type="button" onclick="submitSrsReview(4)" class="btn-rate-good" aria-label="Tốt (4)">
+                <button type="button" onclick="submitSrsReview(4)" class="btn-rate-good" aria-label="Tốt (4) Sau 3 ngày">
                   <span class="text-sm font-bold">Tốt (4)</span>
-                  <span id="srs-interval-4" class="text-xs opacity-85 font-medium mt-0.5">+3 ngày</span>
+                  <span id="srs-interval-4" class="text-xs opacity-85 font-medium mt-0.5">Sau 3 ngày</span>
                 </button>
-                <button type="button" onclick="submitSrsReview(5)" class="btn-rate-easy col-span-2 sm:col-span-1" aria-label="Dễ (5)">
+                <button type="button" onclick="submitSrsReview(5)" class="btn-rate-easy col-span-2 sm:col-span-1" aria-label="Dễ (5) Sau 15 ngày">
                   <span class="text-sm font-bold">Dễ (5)</span>
-                  <span id="srs-interval-5" class="text-xs opacity-85 font-medium mt-0.5">+6 ngày</span>
+                  <span id="srs-interval-5" class="text-xs opacity-85 font-medium mt-0.5">Sau 15 ngày</span>
                 </button>
               </div>
             </div>
@@ -773,7 +848,7 @@
                   <p class="vertx-sub mt-0.5">Tra cứu nghĩa tiếng Việt, phát âm chuẩn và mạng lưới từ đồng nghĩa, trái nghĩa</p>
                 </div>
                 <span id="thesaurus-engine-badge" class="vertx-badge vertx-badge-neutral self-start sm:self-auto">
-                  <span>Datamuse + Google GTX</span>
+                  <span>Từ điển tích hợp</span>
                 </span>
               </div>
 
@@ -1018,7 +1093,7 @@
                 <p class="vertx-sub mt-0.5">Dịch ngữ cảnh tự nhiên và tự động bóc tách từ vựng trọng tâm từ kho từ điển</p>
               </div>
               <span id="translator-engine-badge" class="vertx-badge vertx-badge-neutral self-start sm:self-auto">
-                <span>Smart Context + 108K Dict</span>
+                <span>Từ điển tích hợp</span>
               </span>
             </div>
 
@@ -1145,10 +1220,12 @@
                 <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                 <span>Xóa file này</span>
               </button>
-              <button type="button" onclick="clearAllDocuments()" class="vertx-btn-secondary py-2 px-3.5 text-xs" title="Xóa tất cả các file tài liệu đã tải lên" aria-label="Xóa tất cả các file tài liệu đã tải lên">
-                <i data-lucide="folder-x" class="w-3.5 h-3.5"></i>
-                <span>Xóa tất cả</span>
-              </button>
+              <span class="vertx-danger-divider border-l pl-3 ml-1">
+                <button type="button" onclick="clearAllDocuments()" class="vertx-btn-danger py-2 px-3.5 text-xs" title="Xóa tất cả các file tài liệu đã tải lên" aria-label="Xóa tất cả các file tài liệu đã tải lên">
+                  <i data-lucide="folder-x" class="w-3.5 h-3.5"></i>
+                  <span>Xóa tất cả</span>
+                </button>
+              </span>
             </div>
           </div>
 
@@ -1253,10 +1330,12 @@
                     <i data-lucide="download" class="w-4 h-4"></i>
                     <span class="hidden sm:inline">Xuất CSV</span>
                   </button>
-                  <button type="button" onclick="clearAllWords()" class="vertx-btn-danger py-2 px-3.5 text-xs" title="Xóa toàn bộ từ vựng đã lưu" aria-label="Xóa toàn bộ từ vựng đã lưu">
-                    <i data-lucide="trash-2" class="w-4 h-4"></i>
-                    <span class="hidden sm:inline">Xóa tất cả</span>
-                  </button>
+                  <span class="vertx-danger-divider border-l pl-3 ml-1">
+                    <button type="button" onclick="clearAllWords()" class="vertx-btn-danger py-2 px-3.5 text-xs" title="Xóa toàn bộ từ vựng đã lưu" aria-label="Xóa toàn bộ từ vựng đã lưu">
+                      <i data-lucide="trash-2" class="w-4 h-4"></i>
+                      <span class="hidden sm:inline">Xóa tất cả</span>
+                    </button>
+                  </span>
                 </div>
               </div>
             </div>
@@ -1365,7 +1444,7 @@
         <div id="upload-ai-mode-hint" class="vertx-subcard text-xs p-3.5 flex items-start justify-between gap-2.5" style="color: var(--ink-2);">
           <div>
             <span class="font-semibold" style="color: var(--ink);">Chế độ trích xuất: </span>
-            <span id="upload-ai-mode-text">Đang dùng Smart NLP Offline (miễn phí, không cần API key).</span>
+            <span id="upload-ai-mode-text">Đang dùng Trích xuất tự động (miễn phí, không cần khóa API).</span>
           </div>
           <button type="button" onclick="closeUploadModal(); openSettingsModal();" class="vertx-chip shrink-0 py-1 px-2.5 text-[11px]">
             Cài đặt AI
@@ -1405,7 +1484,7 @@
             <div class="vertx-subcard p-4 space-y-3.5">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-sm font-semibold" style="color: var(--ink);">Cấu hình AI (Tùy chọn)</span>
-                <span id="settings-ai-status-pill" class="vertx-badge vertx-badge-neutral text-[11px]">Offline NLP</span>
+                <span id="settings-ai-status-pill" class="vertx-badge vertx-badge-neutral text-[11px]">Trích xuất tự động</span>
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1467,7 +1546,7 @@
                     Kiểm tra
                   </button>
                 </div>
-                <p id="settings-key-status" class="vertx-muted text-xs mt-1.5">Nếu để trống, ứng dụng sẽ dùng bộ phân tích từ vựng Smart NLP có sẵn.</p>
+                <p id="settings-key-status" class="vertx-muted text-xs mt-1.5">Nếu để trống, ứng dụng sẽ dùng Trích xuất tự động (miễn phí, không cần khóa API).</p>
                 <p class="vertx-muted text-[11px] mt-1 flex items-center gap-1.5">
                   <i data-lucide="shield-check" class="w-3.5 h-3.5 shrink-0" style="color: var(--emerald-ink);"></i>
                   <span>API key chỉ lưu cục bộ trong <code>localStorage</code> trên trình duyệt của bạn.</span>
@@ -1679,6 +1758,33 @@
     </div>
   </div>
 
+  <!-- Destructive Confirmation Modal (Clear All Words / Documents) -->
+  <div id="modal-confirm-danger" role="dialog" aria-modal="true" aria-labelledby="confirm-danger-title" aria-describedby="confirm-danger-desc" class="vertx-backdrop fixed inset-0 z-50 flex items-center justify-center hidden p-4" onclick="if(event.target === this) closeConfirmDangerModal()">
+    <div class="vertx-modal-box w-full max-w-md p-6 sm:p-7 space-y-5">
+      <div class="flex items-start gap-3.5">
+        <div class="vertx-danger-icon" aria-hidden="true">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div class="flex-1 min-w-0">
+          <h3 id="confirm-danger-title" class="vertx-h2">Xác nhận xóa vĩnh viễn</h3>
+          <p id="confirm-danger-desc" class="vertx-sub mt-1.5 leading-relaxed">Thao tác này sẽ xóa toàn bộ dữ liệu đã chọn và không thể hoàn tác.</p>
+        </div>
+        <button type="button" onclick="closeConfirmDangerModal()" class="vertx-icon-btn shrink-0" aria-label="Đóng hộp thoại xác nhận">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="flex items-center justify-end gap-2.5 pt-1">
+        <button type="button" onclick="closeConfirmDangerModal()" class="vertx-btn-secondary px-5">
+          Hủy
+        </button>
+        <button type="button" id="confirm-danger-action-btn" onclick="executeConfirmDangerAction()" class="vertx-btn-danger-solid">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+          <span>Xóa vĩnh viễn</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Flat Floating Toast Notification (14px radius, semantic accent bar, inert when hidden) -->
   <div id="toast" inert class="vertx-toast fixed bottom-5 right-5 z-50 translate-y-20 opacity-0 transition duration-200 pointer-events-none" role="status" aria-live="polite" aria-atomic="true">
     <span class="vertx-toast-accent" aria-hidden="true"></span>
@@ -1693,7 +1799,7 @@
 
   <!-- Application Logic & UI Motion Runtime (Cache-Busted) -->
   <script src="/static/js/auth.js?v=20261227_auth2"></script>
-  <script src="/static/app.js?v=20261231_vertx4"></script>
-  <script src="/static/js/ui-motion.js?v=20261231_vertx4"></script>
+  <script src="/static/app.js?v=20261231_vertx6"></script>
+  <script src="/static/js/ui-motion.js?v=20261231_vertx6"></script>
 </body>
 </html>

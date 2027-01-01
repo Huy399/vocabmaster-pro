@@ -1589,6 +1589,225 @@ html.dark .btn-rate-easy span {
   color: var(--ink);
 }
 
+.auth-gate-card {
+  max-width: 460px !important;
+}
+
+/* Auth Gate Mini-Card Preview & Benefits */
+.vertx-auth-preview {
+  background-color: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sub);
+  padding: 14px 16px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vertx-auth-preview-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.vertx-auth-preview-word {
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  line-height: 1.2;
+}
+
+.vertx-auth-preview-ipa {
+  font-size: 0.8125rem;
+  color: var(--ink-3);
+  font-weight: 500;
+}
+
+.vertx-auth-preview-meaning {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.vertx-auth-benefits {
+  list-style: none;
+  margin: 0 0 20px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vertx-auth-benefit {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.vertx-auth-benefit-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-pill);
+  background-color: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--coral-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Subnav Pill Count & Review Group Polish */
+.vertx-subnav-btn .vertx-pill-count {
+  margin-left: 4px;
+}
+
+.vertx-subnav-btn.is-active .vertx-pill-count {
+  background-color: rgba(255, 255, 255, 0.2);
+  color: var(--ink-btn-fg);
+}
+
+html.dark .vertx-subnav-btn.is-active .vertx-pill-count {
+  background-color: rgba(17, 17, 17, 0.14);
+  color: var(--ink-btn-fg);
+}
+
+/* Flashcards 0-Word Welcome Bento Card */
+.vertx-welcome-card {
+  width: 100%;
+  max-width: 620px;
+  margin: 8px auto 0;
+  padding: 40px 28px;
+}
+
+.vertx-link-subtle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink-3);
+  background: transparent;
+  border: none;
+  padding: 6px 10px;
+  border-radius: var(--r-pill);
+  cursor: pointer;
+  transition: color 0.18s var(--ease), background-color 0.18s var(--ease);
+}
+
+.vertx-link-subtle:hover {
+  color: var(--ink);
+  background-color: var(--surface-hover);
+}
+
+/* Collapsible SRS Technical Telemetry Details */
+.vertx-tech-details {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.vertx-tech-details > summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--r-pill);
+  background-color: var(--surface-2);
+  border: 1px solid var(--line);
+  font-size: 0.78125rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.18s var(--ease), color 0.18s var(--ease);
+}
+
+.vertx-tech-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.vertx-tech-details > summary::after {
+  content: '▾';
+  font-size: 0.75rem;
+  opacity: 0.7;
+  transition: transform 0.18s var(--ease);
+}
+
+.vertx-tech-details[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+.vertx-tech-details > summary:hover {
+  background-color: var(--surface-hover);
+  color: var(--ink);
+}
+
+.vertx-tech-details-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+/* Separated Destructive Action Divider & Solid Danger Confirm CTA */
+.vertx-danger-divider {
+  display: inline-flex;
+  align-items: center;
+  border-left: 1px solid var(--line);
+  padding-left: 0.75rem;
+  margin-left: 0.25rem;
+}
+
+.vertx-btn-danger-solid {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 0 20px;
+  border-radius: var(--r-pill);
+  background-color: var(--rose);
+  border: 1px solid transparent;
+  color: #FFFFFF;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.18s var(--ease), transform 0.18s var(--ease);
+}
+
+.vertx-btn-danger-solid:hover:not(:disabled) {
+  opacity: 0.92;
+}
+
+.vertx-btn-danger-solid:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.vertx-danger-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r-pill);
+  background-color: var(--rose-soft);
+  color: var(--rose-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
 /* Responsive 2-Column Settings Modal */
 .vertx-settings-box {
   width: clamp(560px, 68vw, 960px);

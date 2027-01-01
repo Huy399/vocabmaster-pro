@@ -498,7 +498,7 @@ function getEnglishLemmaCandidates(word) {
 }
 
 let _lastModalTriggerEl = null;
-const MODAL_IDS = ['modal-upload', 'modal-settings', 'modal-add-word', 'premade-modal', 'modal-import-report'];
+const MODAL_IDS = ['modal-upload', 'modal-settings', 'modal-add-word', 'premade-modal', 'modal-import-report', 'modal-confirm-danger'];
 const FOCUSABLE_MODAL_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 
 function refreshIcons(root) {
@@ -619,6 +619,55 @@ function closeAllModals() {
 
   const importReport = document.getElementById('modal-import-report');
   if (importReport && !importReport.classList.contains('hidden')) closeImportReportModal();
+
+  const confirmDanger = document.getElementById('modal-confirm-danger');
+  if (confirmDanger && !confirmDanger.classList.contains('hidden')) closeConfirmDangerModal();
+}
+
+let _pendingConfirmDangerAction = null;
+
+function openConfirmDangerModal({ title, message, confirmLabel = 'Xóa vĩnh viễn', onConfirm }) {
+  const modal = document.getElementById('modal-confirm-danger');
+  if (!modal) {
+    if (typeof onConfirm === 'function') onConfirm();
+    return;
+  }
+  captureModalFocusTrigger();
+  _pendingConfirmDangerAction = typeof onConfirm === 'function' ? onConfirm : null;
+
+  const titleEl = document.getElementById('confirm-danger-title');
+  const descEl = document.getElementById('confirm-danger-desc');
+  const actionBtn = document.getElementById('confirm-danger-action-btn');
+  if (titleEl) titleEl.textContent = title || 'Xác nhận xóa vĩnh viễn';
+  if (descEl) descEl.textContent = message || 'Thao tác này không thể hoàn tác.';
+  if (actionBtn) {
+    actionBtn.disabled = false;
+    const labelSpan = actionBtn.querySelector('span');
+    if (labelSpan) labelSpan.textContent = confirmLabel;
+  }
+
+  modal.classList.remove('hidden');
+  refreshIcons(modal);
+  focusModalSafely(modal);
+}
+
+function closeConfirmDangerModal() {
+  const modal = document.getElementById('modal-confirm-danger');
+  _pendingConfirmDangerAction = null;
+  if (modal) {
+    modal.classList.add('hidden');
+  }
+  restoreModalFocusTrigger();
+}
+
+async function executeConfirmDangerAction() {
+  const fn = _pendingConfirmDangerAction;
+  const actionBtn = document.getElementById('confirm-danger-action-btn');
+  if (actionBtn) actionBtn.disabled = true;
+  closeConfirmDangerModal();
+  if (typeof fn === 'function') {
+    await fn();
+  }
 }
 
 // Per-flow AbortController + monotonic request-ID registry
@@ -955,11 +1004,11 @@ function handleGlobalKeydown(e) {
 }
 
 // ==========================================
-// Navigation & Tab Management (Vertx 6-Group + 10-Tab Rail + Sub-Pills)
+// Navigation & Tab Management (Vertx 5-Group + 10-Tab Rail + Sub-Pills)
 // ==========================================
 const TAB_TO_GROUP = {
-  flashcards: 'flashcards',
-  srs: 'srs',
+  flashcards: 'review',
+  srs: 'review',
   quiz: 'practice',
   fill: 'practice',
   match: 'practice',
@@ -971,6 +1020,7 @@ const TAB_TO_GROUP = {
 };
 
 state.lastGroupTab = {
+  review: 'flashcards',
   practice: 'quiz',
   ai: 'thesaurus',
 };
@@ -990,6 +1040,13 @@ function syncNavBadgeMirrors() {
 }
 
 function switchGroupTab(groupName) {
+  if (groupName === 'review') {
+    const nextTab = ['flashcards', 'srs'].includes(state.lastGroupTab?.review)
+      ? state.lastGroupTab.review
+      : 'flashcards';
+    switchTab(nextTab);
+    return;
+  }
   if (groupName === 'practice') {
     const nextTab = ['quiz', 'fill', 'match'].includes(state.lastGroupTab?.practice)
       ? state.lastGroupTab.practice
@@ -1065,11 +1122,12 @@ function switchTab(tabName) {
     vocabDebounceTimer = null;
   }
 
-  // Remember most recent sub-tab for Practice & AI Lookup groups
+  // Remember most recent sub-tab for Review, Practice & AI Lookup groups
   if (!state.lastGroupTab) {
-    state.lastGroupTab = { practice: 'quiz', ai: 'thesaurus' };
+    state.lastGroupTab = { review: 'flashcards', practice: 'quiz', ai: 'thesaurus' };
   }
-  const activeGroup = TAB_TO_GROUP[tabName] || 'flashcards';
+  const activeGroup = TAB_TO_GROUP[tabName] || 'review';
+  if (activeGroup === 'review') state.lastGroupTab.review = tabName;
   if (activeGroup === 'practice') state.lastGroupTab.practice = tabName;
   if (activeGroup === 'ai') state.lastGroupTab.ai = tabName;
 
@@ -1084,7 +1142,7 @@ function switchTab(tabName) {
     activeBtn.setAttribute('aria-selected', 'true');
   }
 
-  // Sync Floating Topbar 6-group pill bar
+  // Sync Floating Topbar 5-group pill bar
   let activeGroupBtn = null;
   document.querySelectorAll('#vertx-top-groups [data-group]').forEach((btn) => {
     const isMatch = btn.getAttribute('data-group') === activeGroup;
@@ -1097,7 +1155,16 @@ function switchTab(tabName) {
     }
   });
 
-  // Sync contextual sub-pill bars (Practice & AI Lookup)
+  // Sync contextual sub-pill bars (Review, Practice & AI Lookup)
+  const reviewSubnav = document.getElementById('vertx-subnav-review');
+  if (reviewSubnav) {
+    reviewSubnav.classList.toggle('hidden', activeGroup !== 'review');
+    reviewSubnav.querySelectorAll('[data-subtab]').forEach((btn) => {
+      const isSub = btn.getAttribute('data-subtab') === tabName;
+      btn.classList.toggle('is-active', isSub);
+      btn.setAttribute('aria-selected', isSub ? 'true' : 'false');
+    });
+  }
   const practiceSubnav = document.getElementById('vertx-subnav-practice');
   if (practiceSubnav) {
     practiceSubnav.classList.toggle('hidden', activeGroup !== 'practice');
@@ -1950,18 +2017,44 @@ function formatCleanSentence(sentence, word) {
 // 1. FLASHCARDS 3D MODE
 // ==========================================
 function previewSm2Interval(wordObj, quality, mode) {
+  if (quality === 1) return 'Ôn ngay';
+  if (quality === 2) return 'Trong hôm nay';
+
   const reps = Math.max(0, parseInt(wordObj?.repetitions, 10) || 0);
-  const ef = parseFloat(wordObj?.ease_factor) || 2.5;
-  const curInt = Math.max(1, parseInt(wordObj?.interval, 10) || 1);
-  if (quality < 3) {
-    if (mode === 'flashcard') return quality === 1 ? 'Ôn ngay' : 'Sớm';
-    return quality === 1 ? 'Hôm nay' : '+1 ngày';
+  const rawStab = wordObj?.fsrs_stability ?? wordObj?.stability;
+  const stability = Number.isFinite(parseFloat(rawStab)) ? parseFloat(rawStab) : 0;
+
+  // New card (matches FSRS S0 weights in app/srs.py: Hard=1.18, Good=3.13, Easy=15.47)
+  if (reps === 0 && !(stability > 0)) {
+    if (quality === 3) return 'Sau 1 ngày';
+    if (quality === 4) return 'Sau 3 ngày';
+    return 'Sau 15 ngày';
   }
-  let nextInt = 1;
-  if (reps === 0) nextInt = 1;
-  else if (reps === 1) nextInt = 6;
-  else nextInt = Math.min(365, Math.max(1, Math.round(curInt * ef)));
-  return mode === 'flashcard' ? `Ôn sau ${nextInt}d` : `+${nextInt} ngày`;
+
+  // Reviewed card: monotonically increasing Hard < Good < Easy ("Sau X ngày")
+  const ef = Math.max(1.3, Math.min(3.0, parseFloat(wordObj?.ease_factor) || 2.5));
+  const curInt = Math.max(1, parseInt(wordObj?.interval, 10) || 1);
+  const base = stability > 0 ? stability : curInt;
+
+  let goodDays = reps <= 1
+    ? Math.max(3, Math.round(base * 2.0))
+    : Math.max(3, Math.round(base * Math.max(1.6, Math.min(ef, 2.6))));
+  goodDays = Math.min(364, Math.max(2, goodDays));
+
+  let hardDays = Math.max(1, Math.min(goodDays - 1, Math.round(Math.max(1, base * 1.15))));
+  if (hardDays >= goodDays) {
+    hardDays = Math.max(1, goodDays - 1);
+  }
+
+  let easyDays = Math.min(365, Math.max(goodDays + 1, Math.round(goodDays * 1.5)));
+  if (easyDays <= goodDays) {
+    goodDays = Math.max(2, Math.min(goodDays, 364));
+    hardDays = Math.max(1, Math.min(hardDays, goodDays - 1));
+    easyDays = Math.min(365, goodDays + 1);
+  }
+
+  const days = quality === 3 ? hardDays : (quality === 4 ? goodDays : easyDays);
+  return `Sau ${days} ngày`;
 }
 
 function getVertxCefrClass(level) {
@@ -1976,6 +2069,8 @@ function renderFlashcard() {
   const cardInner = document.getElementById('flashcard-inner');
   const jumpInput = document.getElementById('fc-jump-input');
   const totalCount = document.getElementById('fc-total-count');
+  const welcomeEmpty = document.getElementById('fc-welcome-empty');
+  const activeStage = document.getElementById('fc-active-stage');
   if (cardInner) {
     cardInner.classList.remove('is-flipped');
     state.isCardFlipped = false;
@@ -1984,6 +2079,11 @@ function renderFlashcard() {
   const rateButtons = document.querySelectorAll('#pane-flashcards .btn-rate-forgot, #pane-flashcards .btn-rate-vhard, #pane-flashcards .btn-rate-hard, #pane-flashcards .btn-rate-good, #pane-flashcards .btn-rate-easy');
 
   if (!state.words || state.words.length === 0) {
+    if (welcomeEmpty) {
+      welcomeEmpty.classList.remove('hidden');
+      refreshIcons(welcomeEmpty);
+    }
+    if (activeStage) activeStage.classList.add('hidden');
     rateButtons.forEach(b => { b.disabled = true; b.classList.add('opacity-40', 'cursor-not-allowed'); });
     const frontWord = document.getElementById('fc-front-word');
     if (frontWord) frontWord.textContent = 'Kho từ đang trống';
@@ -2015,6 +2115,8 @@ function renderFlashcard() {
     return;
   }
 
+  if (welcomeEmpty) welcomeEmpty.classList.add('hidden');
+  if (activeStage) activeStage.classList.remove('hidden');
   rateButtons.forEach(b => { b.disabled = false; b.classList.remove('opacity-40', 'cursor-not-allowed'); });
 
   if (state.currentCardIndex >= state.words.length) state.currentCardIndex = 0;
@@ -2848,10 +2950,15 @@ function nextQuizQuestion() {
     if (optionsContainer) {
       optionsContainer.innerHTML = `
         <div class="col-span-full vertx-empty">
-          <p class="vertx-sub">Bạn có thể nạp ngay bộ từ mẫu từ Thư viện để bắt đầu luyện tập.</p>
-          <button type="button" onclick="openPremadeDecksModal()" class="vertx-btn-primary">
-            Mở thư viện bộ từ mẫu
-          </button>
+          <p class="vertx-sub">Bạn có thể nạp ngay bộ từ mẫu hoặc tải tài liệu lên để bắt đầu luyện trắc nghiệm.</p>
+          <div class="flex flex-wrap items-center justify-center gap-2.5">
+            <button type="button" onclick="openPremadeDecksModal()" class="vertx-btn-primary">
+              Nạp bộ từ mẫu
+            </button>
+            <button type="button" onclick="openUploadModal()" class="vertx-btn-secondary">
+              Tải tài liệu lên
+            </button>
+          </div>
         </div>
       `;
     }
@@ -3161,7 +3268,17 @@ function nextFillQuestion() {
     const nextBtn = document.getElementById('fill-next-btn');
     const fillCounterEl = document.getElementById('fill-counter');
     if (meaningEl) meaningEl.textContent = 'Kho từ đang trống';
-    if (sentenceEl) sentenceEl.innerHTML = '<span class="text-slate-400 italic">Vui lòng tải lên tài liệu hoặc thêm từ vựng để bắt đầu luyện tập điền từ.</span>';
+    if (sentenceEl) {
+      sentenceEl.innerHTML = `
+        <div class="vertx-empty py-6">
+          <p class="vertx-sub">Hãy nạp bộ từ mẫu hoặc tải tài liệu lên để bắt đầu luyện điền từ vào chỗ trống.</p>
+          <div class="flex flex-wrap items-center justify-center gap-2.5">
+            <button type="button" onclick="openPremadeDecksModal()" class="vertx-btn-primary text-sm">Nạp bộ từ mẫu</button>
+            <button type="button" onclick="openUploadModal()" class="vertx-btn-secondary text-sm">Tải tài liệu lên</button>
+          </div>
+        </div>
+      `;
+    }
     if (inputEl) { inputEl.value = ''; inputEl.disabled = true; }
     if (hintEl) hintEl.textContent = '';
     if (resultBox) resultBox.classList.add('hidden');
@@ -3418,9 +3535,14 @@ function startMatchGame() {
         <div class="col-span-full vertx-empty">
           <div class="vertx-empty-icon"><i data-lucide="grid-2x2" class="w-7 h-7"></i></div>
           <p class="vertx-sub">Cần ít nhất 4 từ vựng trong kho để ghép cặp thẻ.</p>
-          <button type="button" onclick="openPremadeDecksModal()" class="vertx-btn-primary">
-            Nạp bộ từ mẫu từ Thư viện
-          </button>
+          <div class="flex flex-wrap items-center justify-center gap-2.5">
+            <button type="button" onclick="openPremadeDecksModal()" class="vertx-btn-primary">
+              Nạp bộ từ mẫu
+            </button>
+            <button type="button" onclick="openUploadModal()" class="vertx-btn-secondary">
+              Tải tài liệu lên
+            </button>
+          </div>
         </div>
       `;
       refreshIcons(grid);
@@ -3717,12 +3839,10 @@ function renderThesaurusResult(data) {
   // Cập nhật badge engine thực tế cho Thesaurus
   const thesaurusBadge = document.getElementById('thesaurus-engine-badge');
   if (thesaurusBadge && data) {
-    const providerId = normalizeAiProvider(data.ai_provider || state.aiProvider);
-    const providerLabel = (AI_PROVIDERS_CONFIG[providerId] && AI_PROVIDERS_CONFIG[providerId].label) || providerId;
     const modelLabel = data.ai_model || state.aiModel;
     const badgeText = data.engine === 'ai'
-      ? `${providerLabel} (${modelLabel}) + Datamuse`
-      : 'Datamuse + Google GTX';
+      ? `AI · ${modelLabel}`
+      : 'Từ điển tích hợp';
     setBadgeLabel(thesaurusBadge, badgeText);
   }
 
@@ -4508,28 +4628,34 @@ async function clearAllDocuments() {
     showToast('Không có tài liệu nào để xóa.');
     return;
   }
-  const confirmed = confirm(`⚠️ CẢNH BÁO: Bạn có chắc chắn muốn xóa TOÀN BỘ ${count} tài liệu đã tải lên trong hệ thống?\n\nThao tác này không thể hoàn tác!`);
-  if (!confirmed) return;
 
-  try {
-    const res = await authFetch('/api/documents', { method: 'DELETE' });
-    if (res.ok) {
-      state.currentDoc = null;
-      const deleteBtn = document.getElementById('btn-delete-doc');
-      if (deleteBtn) deleteBtn.disabled = true;
-      document.getElementById('reader-text-container').innerHTML = '<p class="text-slate-400 dark:text-zinc-500 italic text-center py-20">Đã xóa sạch tất cả tài liệu. Hãy tải tài liệu mới để bắt đầu học.</p>';
-      await loadDocuments();
-      await loadStats();
-      showToast('🗑️ Đã xóa sạch toàn bộ tài liệu đã tải lên!');
-    } else if (res.status === 401 || res.status === 403) {
-      showToast(`🔒 Bị từ chối (HTTP ${res.status}): Máy chủ đang bật bảo vệ ADMIN_API_KEY nên không thể xóa toàn bộ tài liệu từ trình duyệt.`);
-    } else {
-      showToast('Lỗi khi xóa tài liệu');
+  openConfirmDangerModal({
+    title: 'Xóa toàn bộ tài liệu đã tải lên?',
+    message: `Bạn sắp xóa vĩnh viễn ${count} tài liệu đã tải lên trong hệ thống. Thao tác này không thể hoàn tác.`,
+    confirmLabel: 'Xóa vĩnh viễn',
+    onConfirm: async () => {
+      try {
+        const res = await authFetch('/api/documents', { method: 'DELETE' });
+        if (res.ok) {
+          state.currentDoc = null;
+          const deleteBtn = document.getElementById('btn-delete-doc');
+          if (deleteBtn) deleteBtn.disabled = true;
+          document.getElementById('reader-text-container').innerHTML = '<div class="vertx-empty py-16"><div class="vertx-empty-icon"><i data-lucide="file-text" class="w-7 h-7"></i></div><p class="vertx-sub max-w-md mx-auto">Đã xóa sạch tất cả tài liệu. Hãy tải tài liệu mới để bắt đầu đọc tương tác.</p><button type="button" onclick="openUploadModal()" class="vertx-btn-primary">Tải tài liệu lên</button></div>';
+          refreshIcons(document.getElementById('reader-text-container'));
+          await loadDocuments();
+          await loadStats();
+          showToast(`Đã xóa sạch toàn bộ ${count} tài liệu đã tải lên.`);
+        } else if (res.status === 401 || res.status === 403) {
+          showToast(`Bị từ chối (HTTP ${res.status}): Máy chủ đang bật bảo vệ ADMIN_API_KEY nên không thể xóa toàn bộ tài liệu từ trình duyệt.`);
+        } else {
+          showToast('Lỗi khi xóa tài liệu');
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Lỗi kết nối máy chủ');
+      }
     }
-  } catch (err) {
-    console.error(err);
-    showToast('Lỗi kết nối máy chủ');
-  }
+  });
 }
 
 async function lookupWord(word, contextSentence = '') {
@@ -4965,36 +5091,41 @@ async function clearAllWords() {
     showToast('Kho từ vựng hiện đang trống.');
     return;
   }
-  const confirmed = confirm(`⚠️ CẢNH BÁO: Bạn có chắc chắn muốn xóa TOÀN BỘ ${count} từ vựng trong cơ sở dữ liệu (bao gồm cả các từ ngoài bộ đề/bộ lọc hiện tại)?\n\nThao tác này sẽ xóa sạch danh sách từ và toàn bộ tiến độ ôn tập (SRS), không thể hoàn tác!`);
-  if (!confirmed) return;
 
-  try {
-    const res = await authFetch('/api/words', { method: 'DELETE' });
-    if (res.ok) {
-      thesaurusCache.clear();
-      state.words = [];
-      state.dueWords = [];
-      state.currentCardIndex = 0;
-      state.srsIndex = 0;
-      state.examFilter = { deck: '', section: '', group: '', crossOnly: false };
-      state.examDeckSearch = '';
-      saveExamFilter(state.examFilter);
-      renderExamFilterBar();
-      await loadExamDeckTree();
-      renderVocabTable();
-      renderFlashcard();
-      renderSrsCard();
-      loadStats();
-      showToast(`🗑️ Đã xóa sạch toàn bộ ${count} từ vựng trong cơ sở dữ liệu!`);
-    } else if (res.status === 401 || res.status === 403) {
-      showToast(`🔒 Bị từ chối (HTTP ${res.status}): Máy chủ đang bật bảo vệ ADMIN_API_KEY nên không thể xóa toàn bộ từ vựng từ trình duyệt.`);
-    } else {
-      showToast('Có lỗi xảy ra khi xóa danh sách từ');
+  openConfirmDangerModal({
+    title: 'Xóa toàn bộ kho từ vựng?',
+    message: `Bạn sắp xóa vĩnh viễn ${count} từ vựng (bao gồm cả tiến độ ôn tập và các từ ngoài bộ lọc hiện tại). Thao tác này không thể hoàn tác.`,
+    confirmLabel: 'Xóa vĩnh viễn',
+    onConfirm: async () => {
+      try {
+        const res = await authFetch('/api/words', { method: 'DELETE' });
+        if (res.ok) {
+          thesaurusCache.clear();
+          state.words = [];
+          state.dueWords = [];
+          state.currentCardIndex = 0;
+          state.srsIndex = 0;
+          state.examFilter = { deck: '', section: '', group: '', crossOnly: false };
+          state.examDeckSearch = '';
+          saveExamFilter(state.examFilter);
+          renderExamFilterBar();
+          await loadExamDeckTree();
+          renderVocabTable();
+          renderFlashcard();
+          renderSrsCard();
+          loadStats();
+          showToast(`Đã xóa sạch toàn bộ ${count} từ vựng trong kho.`);
+        } else if (res.status === 401 || res.status === 403) {
+          showToast(`Bị từ chối (HTTP ${res.status}): Máy chủ đang bật bảo vệ ADMIN_API_KEY nên không thể xóa toàn bộ từ vựng từ trình duyệt.`);
+        } else {
+          showToast('Có lỗi xảy ra khi xóa danh sách từ');
+        }
+      } catch (err) {
+        console.error('Error clearing words:', err);
+        showToast('Lỗi kết nối máy chủ');
+      }
     }
-  } catch (err) {
-    console.error('Error clearing words:', err);
-    showToast('Lỗi kết nối máy chủ');
-  }
+  });
 }
 
 // ==========================================
@@ -5272,8 +5403,8 @@ async function startUpload() {
       showImportReportModal(data);
     } else {
       const usedMode = data.extraction_mode === 'ai'
-        ? `AI (${data.ai_provider || state.aiProvider}/${data.ai_model || state.aiModel})`
-        : 'Smart NLP Offline';
+        ? `AI · ${data.ai_model || state.aiModel}`
+        : 'Trích xuất tự động (miễn phí, không cần khóa API)';
       if (data.ai_warning) {
         showToast(`⚠️ Trích xuất ${data.extracted_count} từ bằng ${usedMode} — ${data.ai_warning}`);
       } else {
@@ -5917,7 +6048,7 @@ function onAiProviderChange() {
     } else if (savedKey) {
       statusEl.textContent = `Đã lưu API Key cho ${cfg.label}. Bấm "Kiểm tra" hoặc "Lưu cài đặt" để kích hoạt.`;
     } else {
-      statusEl.textContent = 'Nếu để trống, ứng dụng sẽ dùng bộ phân tích từ vựng Smart NLP có sẵn (offline).';
+      statusEl.textContent = 'Nếu để trống, ứng dụng sẽ dùng Trích xuất tự động (miễn phí, không cần khóa API).';
     }
     statusEl.className = 'text-xs mt-1.5 text-slate-400 dark:text-zinc-500';
   }
@@ -5954,24 +6085,24 @@ function updateAiStatusBadges() {
   if (pill) {
     if (active) {
       pill.textContent = 'AI đang bật';
-      pill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50';
+      pill.className = 'vertx-badge vertx-badge-emerald text-[11px]';
     } else {
-      pill.textContent = 'Offline NLP';
-      pill.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-200/80 dark:bg-zinc-700 text-slate-600 dark:text-zinc-300';
+      pill.textContent = 'Trích xuất tự động';
+      pill.className = 'vertx-badge vertx-badge-neutral text-[11px]';
     }
   }
 
   const uploadText = document.getElementById('upload-ai-mode-text');
   if (uploadText) {
     uploadText.textContent = active
-      ? `Đang bật ${cfg.label} (${model}). File sẽ được phân tích ngữ cảnh chuyên sâu bằng AI.`
-      : 'Đang dùng Smart NLP Offline (miễn phí, hoạt động 100% không cần API key).';
+      ? `Đang bật AI · ${model}. File sẽ được phân tích ngữ cảnh chuyên sâu bằng AI.`
+      : 'Đang dùng Trích xuất tự động (miễn phí, không cần khóa API).';
   } else {
     const uploadHint = document.getElementById('upload-ai-mode-hint');
     if (uploadHint) {
       uploadHint.textContent = active
-        ? `💡 Chế độ trích xuất: Đang bật ${cfg.label} (${model}).`
-        : '💡 Chế độ trích xuất: Đang dùng Smart NLP Offline.';
+        ? `Chế độ trích xuất: Đang bật AI · ${model}.`
+        : 'Chế độ trích xuất: Trích xuất tự động (miễn phí, không cần khóa API).';
     }
   }
 
@@ -5979,7 +6110,7 @@ function updateAiStatusBadges() {
   if (translatorBadge) {
     setBadgeLabel(
       translatorBadge,
-      active ? `${cfg.label} (${model}) + 108K Dict` : 'Smart Context + 108K Dict'
+      active ? `AI · ${model}` : 'Từ điển tích hợp'
     );
   }
 
@@ -5987,7 +6118,7 @@ function updateAiStatusBadges() {
   if (thesaurusBadge) {
     setBadgeLabel(
       thesaurusBadge,
-      active ? `${cfg.label} (${model}) + Datamuse` : 'Datamuse + Google GTX'
+      active ? `AI · ${model}` : 'Từ điển tích hợp'
     );
   }
 }
@@ -6027,11 +6158,11 @@ function syncAiSettingsUI() {
 
   if (statusEl) {
     if (isAiConfigured()) {
-      statusEl.textContent = `Đang bật AI: ${cfg.label} (${state.aiModel || cfg.defaultModel}).`;
+      statusEl.textContent = `Đang bật AI · ${state.aiModel || cfg.defaultModel}.`;
       statusEl.className = 'text-xs mt-1.5 text-emerald-600 dark:text-emerald-400 font-medium';
     } else {
-      statusEl.textContent = 'Nếu để trống, ứng dụng sẽ dùng bộ phân tích từ vựng Smart NLP có sẵn (offline).';
-      statusEl.className = 'text-xs mt-1.5 text-slate-400 dark:text-zinc-500';
+      statusEl.textContent = 'Nếu để trống, ứng dụng sẽ dùng Trích xuất tự động (miễn phí, không cần khóa API).';
+      statusEl.className = 'vertx-muted text-xs mt-1.5';
     }
   }
 
@@ -6764,11 +6895,9 @@ async function executeSmartTranslation() {
   // Cập nhật badge động ở header Translator
   const translatorBadge = document.getElementById('translator-engine-badge');
   if (translatorBadge) {
-    const pCfg = AI_PROVIDERS_CONFIG[normalizeAiProvider(aiProviderUsed)];
-    const pLabel = (pCfg && pCfg.label) || aiProviderUsed;
     setBadgeLabel(
       translatorBadge,
-      engineUsed === 'ai' ? `${pLabel} (${aiModelUsed}) + 108K Dict` : 'Smart Context + 108K Dict'
+      engineUsed === 'ai' ? `AI · ${aiModelUsed}` : 'Từ điển tích hợp'
     );
   }
 
