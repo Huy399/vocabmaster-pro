@@ -783,8 +783,16 @@ html.dark .stats-card:not([class*="uiv-"]):hover {
 
 .thesaurus-item-card {
   position: relative;
+  height: auto;
+  min-height: max-content;
+  align-items: flex-start;
+  padding: 12px 14px;
   transition: transform 0.18s var(--ease, ease), border-color 0.18s var(--ease, ease), background-color 0.18s var(--ease, ease);
-  overflow: hidden;
+}
+
+.thesaurus-item-card .thesaurus-meaning-text {
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 .thesaurus-item-card:hover {

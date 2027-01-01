@@ -1226,8 +1226,15 @@ function switchTab(tabName) {
   window.VocabUI?.animatePaneEntrance?.(tabName);
 
   // Keep active group centered inside horizontal mobile topbar strip without vertically scrolling the window
-  if (window.innerWidth <= 900 && activeGroupBtn && typeof activeGroupBtn.scrollIntoView === 'function') {
-    activeGroupBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  if (activeGroupBtn && typeof activeGroupBtn.scrollIntoView === 'function') {
+    try {
+      const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      activeGroupBtn.scrollIntoView({
+        behavior: reducedMotion ? 'auto' : 'smooth',
+        inline: 'center',
+        block: 'nearest',
+      });
+    } catch (_) {}
   }
 }
 
