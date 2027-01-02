@@ -10,9 +10,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,600&display=swap" rel="stylesheet">
   <!-- Compiled Local Tailwind CSS, Base & Vertx Minimalist Fintech Bento Theme -->
   <!-- Preserved upload route prefix contract: /api/uploads/ -->
-  <link rel="stylesheet" href="/static/css/tailwind.min.css?v=20261231_vertx6">
-  <link rel="stylesheet" href="/static/style.css?v=20261231_vertx8">
-  <link rel="stylesheet" href="/static/css/vertx-theme.css?v=20261231_vertx8">
+  <link rel="stylesheet" href="/static/css/tailwind.min.css?v=20270102_p4">
+  <link rel="stylesheet" href="/static/style.css?v=20270102_p6">
+  <link rel="stylesheet" href="/static/css/vertx-theme.css?v=20270102_p6">
   <!-- Local Vendored Icons & Celebration Effects -->
   <script src="/static/vendor/lucide.min.js?v=20261222_p3" defer></script>
   <script src="/static/vendor/confetti.browser.min.js?v=20261222_p3" defer></script>
@@ -21,6 +21,7 @@
     (function() {
       try {
         const mode = localStorage.getItem('vocabmaster_theme_mode') || 'system';
+        document.documentElement.removeAttribute('data-palette');
         const font = localStorage.getItem('vocabmaster_font') || 'be-vietnam-pro';
         const scale = localStorage.getItem('vocabmaster_font_scale') || 'normal';
 
@@ -79,19 +80,14 @@
 
       <h2 id="auth-gate-title" class="vertx-h2 mb-4">Đăng nhập để tiếp tục</h2>
 
-      <!-- Mini Vocab Card Preview (Pure HTML/CSS) -->
-      <div class="vertx-auth-preview" aria-label="Ví dụ thẻ học từ vựng">
-        <div class="vertx-auth-preview-top">
-          <div class="flex items-baseline gap-2 flex-wrap">
-            <span class="vertx-auth-preview-word">resilient</span>
-            <span class="vertx-auth-preview-ipa">/rɪˈzɪliənt/</span>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <span class="vertx-badge vertx-cefr-b">B2</span>
-            <span class="vertx-badge vertx-badge-coral">Sau 3 ngày</span>
-          </div>
-        </div>
-        <p class="vertx-auth-preview-meaning">kiên cường, bền bỉ</p>
+      <!-- Instant 5-Card Micro-Sprint (100% Client-Side Guest Sandbox) -->
+      <section id="auth-micro-sprint" class="vm-sprint mb-4" aria-label="Học thử nhanh 5 từ"></section>
+
+      <!-- Aspect-Matched Auth Init Skeleton (shown during Google SDK cold-start) -->
+      <div id="auth-gate-skeleton" class="vm-skeleton-stack hidden mb-4" aria-busy="false" aria-live="polite" aria-label="Đang khởi tạo đăng nhập Google">
+        <div class="vm-skeleton-bar vm-skeleton-bar--title"></div>
+        <div class="vm-skeleton-bar vm-skeleton-bar--btn"></div>
+        <p id="auth-gate-skeleton-label" class="vertx-muted text-xs text-center mt-1.5">Đang khởi tạo đăng nhập Google...</p>
       </div>
 
       <!-- 3 Concise Product Benefits -->
@@ -291,59 +287,17 @@
           </button>
         </div>
 
-        <!-- Bento KPI Strip (Visible on default Flashcards tab; hidden on other 9 tabs to maximize workspace height) -->
-        <section id="vertx-kpi-strip" class="vertx-kpi-grid" aria-label="Tổng quan tiến độ học tập">
-          <!-- 1. Single Coral Hero Card (#stat-due) -->
-          <div class="vertx-hero-card">
-            <div class="vertx-hero-main">
-              <span class="vertx-hero-chip">Cần ôn hôm nay</span>
-              <div class="vertx-hero-stat-row">
-                <p id="stat-due" class="vertx-hero-number">0</p>
-                <span class="vertx-hero-unit">từ đến hạn</span>
-              </div>
-              <div class="vertx-hero-progress" aria-hidden="true">
-                <div id="kpi-due-progress" class="vertx-hero-progress-bar"></div>
-              </div>
-            </div>
-            <button type="button" onclick="switchTab('srs')" class="vertx-hero-cta" aria-label="Ôn tập ngay">
-              <span>Ôn tập ngay</span>
-              <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
-            </button>
+        <!-- Guest Micro-Sprint Sync Consent Banner (shown after onAuthenticated when queue exists) -->
+        <div id="sprint-sync-banner" class="vm-sync-banner hidden" role="region" aria-label="Đồng bộ từ học thử">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="vertx-badge vertx-badge-emerald shrink-0">Học thử</span>
+            <p class="text-sm font-medium" style="color: var(--ink);">Bạn có <strong id="sprint-sync-count" class="tabular-nums">0</strong> từ từ phiên học thử. Lưu vào kho học ngay?</p>
           </div>
-
-          <!-- 2. Total Words Bento Card (#stat-total) -->
-          <div class="vertx-kpi-card vertx-kpi-card--interactive" onclick="switchTab('manage')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();switchTab('manage');}" role="button" tabindex="0" aria-label="Tổng kho từ">
-            <div class="min-w-0">
-              <p class="vertx-kpi-label">Tổng kho từ</p>
-              <p id="stat-total" class="vertx-kpi-value">0</p>
-            </div>
-            <div class="vertx-kpi-icon" aria-hidden="true">
-              <i data-lucide="layers" class="w-4 h-4"></i>
-            </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" id="sprint-sync-confirm-btn" class="vertx-btn-primary py-2 px-4 text-xs">Đồng bộ vào kho</button>
+            <button type="button" id="sprint-sync-dismiss-btn" class="vertx-btn-secondary py-2 px-3 text-xs">Bỏ qua</button>
           </div>
-
-          <!-- 3. Learning Words Bento Card (#stat-learning) -->
-          <div class="vertx-kpi-card">
-            <div class="min-w-0">
-              <p class="vertx-kpi-label">Đang học</p>
-              <p id="stat-learning" class="vertx-kpi-value">0</p>
-            </div>
-            <div class="vertx-kpi-icon" aria-hidden="true">
-              <i data-lucide="trending-up" class="w-4 h-4"></i>
-            </div>
-          </div>
-
-          <!-- 4. Mastered Words Bento Card (#stat-mastered) -->
-          <div class="vertx-kpi-card">
-            <div class="min-w-0">
-              <p class="vertx-kpi-label">Đã thành thạo</p>
-              <p id="stat-mastered" class="vertx-kpi-value">0</p>
-            </div>
-            <div class="vertx-kpi-icon" aria-hidden="true">
-              <i data-lucide="award" class="w-4 h-4"></i>
-            </div>
-          </div>
-        </section>
+        </div>
 
         <!-- Smart Deck Shared Filter Bento Card -->
         <div id="exam-filter-bar" class="vertx-smart-deck hidden">
@@ -357,8 +311,8 @@
           </button>
         </div>
 
-        <!-- Contextual Sub-Pill Bar: Review Group (Flashcards / SRS) -->
-        <div id="vertx-subnav-review" class="vertx-subnav-row">
+        <!-- Contextual 1-Row Review Header: Sub-Pill Tabs (Left) + Compact Memory HUD (Right) -->
+        <div id="vertx-subnav-review" class="vertx-subnav-row vm-review-header-row">
           <div class="vertx-subnav" role="tablist" aria-label="Chế độ ôn tập">
             <button type="button" role="tab" aria-selected="true" data-subtab="flashcards" onclick="switchTab('flashcards')" class="vertx-subnav-btn is-active">Lật thẻ tự do</button>
             <button type="button" role="tab" aria-selected="false" data-subtab="srs" onclick="switchTab('srs')" class="vertx-subnav-btn">
@@ -366,7 +320,109 @@
               <span class="vertx-pill-count" data-mirror-badge="srs">0</span>
             </button>
           </div>
+
+          <div id="vm-compact-hud" class="vm-compact-hud" role="region" aria-label="Tóm tắt độ bền trí nhớ và tiến độ">
+            <button type="button" id="btn-hud-rescue" class="vm-hud-chip vm-hud-chip--rescue hidden" data-mode="rescue" aria-label="Cứu từ sắp quên trong 90 giây">
+              <i data-lucide="zap" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+              <span id="hud-rescue-label">Cứu từ sắp quên (90s)</span>
+            </button>
+            <span id="hud-streak-chip" class="vm-hud-chip vm-hud-chip--streak hidden" aria-label="Chuỗi ngày học liên tiếp">
+              <i data-lucide="flame" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+              <span id="hud-streak-label" class="tabular-nums">0 ngày</span>
+            </span>
+            <button type="button" id="hud-vocab-chip" class="vm-hud-chip vm-hud-chip--vocab" onclick="switchTab('manage')" aria-label="Mở kho từ vựng">
+              <i data-lucide="layers" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+              <span id="hud-vocab-count" class="tabular-nums">0 từ</span>
+              <span id="hud-vocab-cefr" class="vm-hud-cefr-meta hidden"></span>
+            </button>
+            <button type="button" id="btn-toggle-bento-drawer" class="vm-hud-chip vm-hud-chip--drawer" aria-expanded="false" aria-controls="vertx-kpi-strip">
+              <span>Radar &amp; Tiến độ</span>
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5 shrink-0 vm-hud-chevron" aria-hidden="true"></i>
+            </button>
+          </div>
         </div>
+
+        <!-- Collapsible Asymmetric 4-Column Memory Decay Bento Drawer (Closed by default to keep Flashcard 100% above the fold) -->
+        <section id="vertx-kpi-strip" class="vertx-kpi-grid hidden" aria-hidden="true" aria-label="Tổng quan tiến độ học tập và độ bền trí nhớ">
+          <!-- 1. Primary 2x2 Radar Card: Coral Hero Header + 5-8 At-Risk Words & 90s Rescue CTA -->
+          <div class="vm-bento-radar">
+            <div class="vertx-hero-card vm-bento-radar-hero">
+              <div class="vertx-hero-main">
+                <span class="vertx-hero-chip">Radar trí nhớ · Ebbinghaus</span>
+                <div class="vertx-hero-stat-row">
+                  <p id="stat-due" class="vertx-hero-number">0</p>
+                  <span class="vertx-hero-unit">từ đến hạn</span>
+                </div>
+                <div class="vertx-hero-progress" aria-hidden="true">
+                  <div id="kpi-due-progress" class="vertx-hero-progress-bar"></div>
+                </div>
+              </div>
+              <button type="button" id="btn-rescue-90s" class="vertx-hero-cta" data-mode="srs" aria-label="Ôn tập ngay">
+                <span id="btn-rescue-90s-label">Ôn tập ngay</span>
+                <i data-lucide="zap" class="w-4 h-4" aria-hidden="true"></i>
+              </button>
+            </div>
+            <div class="vm-bento-radar-body">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="vm-bento-subhead">Độ bền trí nhớ thấp nhất</span>
+                <span class="vertx-muted text-xs">Chạm từ để cứu ngay</span>
+              </div>
+              <div id="memory-decay-list" class="vm-decay-list" aria-live="polite">
+                <p class="vm-decay-empty">Thêm từ vựng hoặc lưu từ học thử để kích hoạt radar độ bền trí nhớ Ebbinghaus.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Compact KPI Counts Bento Tile (#stat-total / #stat-learning / #stat-mastered) -->
+          <div class="vertx-kpi-card vm-bento-counts">
+            <div class="w-full space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="vertx-kpi-label">Kho từ cá nhân</span>
+                <button type="button" onclick="switchTab('manage')" class="vertx-link-subtle text-xs py-1 px-2" aria-label="Mở kho từ vựng">
+                  <span>Xem tất cả</span>
+                  <i data-lucide="arrow-up-right" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                </button>
+              </div>
+              <div class="vm-bento-counts-grid">
+                <div class="vm-count-cell" onclick="switchTab('manage')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();switchTab('manage');}" role="button" tabindex="0" aria-label="Tổng kho từ">
+                  <span class="vertx-muted text-xs">Tổng từ</span>
+                  <p id="stat-total" class="vm-count-val tabular-nums">0</p>
+                </div>
+                <div class="vm-count-cell">
+                  <span class="vertx-muted text-xs">Đang học</span>
+                  <p id="stat-learning" class="vm-count-val tabular-nums">0</p>
+                </div>
+                <div class="vm-count-cell">
+                  <span class="vertx-muted text-xs">Thành thạo</span>
+                  <p id="stat-mastered" class="vm-count-val tabular-nums">0</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. 14-Day Activity Streak Bento Tile -->
+          <div class="vertx-kpi-card vm-bento-streak">
+            <div class="w-full space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="vertx-kpi-label">Chuỗi 14 ngày</span>
+                <span id="bento-streak-count" class="vertx-badge vertx-badge-emerald tabular-nums">0 ngày</span>
+              </div>
+              <div id="bento-streak-grid" class="vm-streak-grid" role="group" aria-label="Biểu đồ hoạt động 14 ngày gần nhất"></div>
+              <p class="vertx-muted text-xs">Cường độ ôn tập 2 tuần qua</p>
+            </div>
+          </div>
+
+          <!-- 4. CEFR Distribution Bento Tile (Spans 2 Columns on Desktop) -->
+          <div class="vertx-kpi-card vm-bento-cefr">
+            <div class="w-full space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="vertx-kpi-label">Phân bổ cấp độ CEFR</span>
+                <span class="vertx-muted text-xs">A1–C2 theo kho thực tế</span>
+              </div>
+              <div id="bento-cefr-bars" class="vm-cefr-bars"></div>
+            </div>
+          </div>
+        </section>
 
         <!-- Contextual Sub-Pill Bar: Practice Group (Quiz / Fill / Match) -->
         <div id="vertx-subnav-practice" class="vertx-subnav-row hidden">
@@ -398,8 +454,9 @@
             </div>
             <div class="space-y-1.5">
               <h2 class="vertx-h1">Bắt đầu kho từ vựng của bạn</h2>
-              <p class="vertx-sub max-w-md mx-auto">Nạp ngay bộ từ vựng chọn lọc hoặc tải lên tài liệu PDF, Word, CSV để tự động trích xuất từ kèm câu ví dụ.</p>
+              <p class="vertx-sub max-w-md mx-auto">Thử ngay 5 từ bên dưới hoặc tải tài liệu PDF, Word, CSV để tự động trích xuất từ kèm câu ví dụ.</p>
             </div>
+            <section id="welcome-micro-sprint" class="vm-sprint vm-sprint--welcome w-full text-left" aria-label="Học thử nhanh 5 từ"></section>
             <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
               <button type="button" onclick="openPremadeDecksModal()" class="vertx-btn-primary px-6">
                 <i data-lucide="library" class="w-4 h-4"></i>
@@ -424,7 +481,11 @@
                 <input type="number" id="fc-jump-input" min="1" value="1" onchange="jumpToCard(this.value)" class="vertx-input w-16 py-1.5 px-2 text-center font-bold text-xs" title="Nhập số thẻ để nhảy nhanh" aria-label="Nhập số thẻ để nhảy nhanh">
                 <span id="fc-total-count" class="vertx-muted font-semibold">/ 0</span>
               </div>
-              <div class="flex items-center gap-2">
+              <div class="flex items-center flex-wrap gap-2">
+                <button type="button" id="btn-fc-recall-mode" class="vertx-chip is-active" aria-pressed="true" title="Bật/tắt chế độ gõ bóng mờ nhớ từ trên mặt trước">
+                  <i data-lucide="keyboard" class="w-3.5 h-3.5"></i>
+                  <span>Nhớ từ</span>
+                </button>
                 <span class="vertx-muted hidden sm:inline">Phím Space để lật · 1-5 chấm điểm</span>
                 <button type="button" onclick="shuffleWords()" class="vertx-chip" title="Xáo trộn ngẫu nhiên" aria-label="Xáo trộn ngẫu nhiên">
                   <i data-lucide="shuffle" class="w-3.5 h-3.5"></i>
@@ -446,12 +507,27 @@
                     </div>
 
                     <div class="my-auto text-center py-2">
-                      <h2 id="fc-front-word" class="vertx-fc-word">Kho từ đang trống</h2>
-                      <div class="mt-3 flex items-center justify-center flex-wrap gap-2.5">
-                        <p id="fc-front-ipa" class="vertx-sub text-base sm:text-lg font-medium">Hãy tải lên file PDF/Word hoặc thêm từ mới</p>
-                        <button type="button" onclick="event.stopPropagation(); speakWord()" class="vertx-nav-circle" title="Phát âm" aria-label="Phát âm">
-                          <i data-lucide="volume-2" class="w-4 h-4"></i>
-                        </button>
+                      <div id="fc-front-classic">
+                        <h2 id="fc-front-word" class="vertx-fc-word">Kho từ đang trống</h2>
+                        <div class="mt-3 flex items-center justify-center flex-wrap gap-2.5">
+                          <p id="fc-front-ipa" class="vertx-sub text-base sm:text-lg font-medium">Hãy tải lên file PDF/Word hoặc thêm từ mới</p>
+                          <button type="button" onclick="event.stopPropagation(); speakWord()" class="vertx-nav-circle" title="Phát âm" aria-label="Phát âm">
+                            <i data-lucide="volume-2" class="w-4 h-4"></i>
+                          </button>
+                        </div>
+                      </div>
+
+                      <!-- Feature 4A: Ghost-Typing Active Recall Zone -->
+                      <div id="fc-ghost-typing" class="vm-ghost-zone hidden" aria-live="polite">
+                        <p id="fc-ghost-meaning" class="vm-ghost-meaning"></p>
+                        <p id="fc-ghost-clue" class="vm-ghost-clue hidden"></p>
+                        <div id="fc-ghost-slots" class="vm-ghost-slots" role="group" aria-label="Khe gõ ký tự nhớ từ"></div>
+                        <div class="vm-ghost-meta">
+                          <span class="vertx-muted text-xs">Gõ thẳng chữ cái trên bàn phím · <kbd class="vm-kbd">Space</kbd> để lật ngay</span>
+                          <button type="button" onclick="event.stopPropagation(); speakWord()" class="vertx-nav-circle vm-ghost-speak" title="Nghe gợi ý phát âm" aria-label="Nghe gợi ý phát âm">
+                            <i data-lucide="volume-2" class="w-4 h-4"></i>
+                          </button>
+                        </div>
                       </div>
                     </div>
 
@@ -482,6 +558,9 @@
                       </div>
 
                       <p id="fc-back-exam-note" class="hidden vertx-muted italic max-w-2xl mx-auto"></p>
+
+                      <!-- Feature 4B: Nuance Spectrum Rail on Flashcard Back -->
+                      <div id="fc-back-nuance" class="hidden max-w-2xl mx-auto text-left pt-1" onclick="event.stopPropagation()"></div>
 
                       <div id="fc-back-exam-meta" class="hidden max-w-2xl mx-auto text-left space-y-1.5 pt-0.5"></div>
                     </div>
@@ -534,6 +613,13 @@
         <!-- TAB 2: SPACED REPETITION (SM-2) DUE SESSION -->
         <section id="pane-srs" class="tab-pane hidden flex-1 flex flex-col items-center">
           <div class="vertx-bento-card w-full max-w-4xl 2xl:max-w-5xl p-6 sm:p-8 lg:p-10 space-y-5">
+            <div id="srs-rescue-banner" class="vm-rescue-banner hidden" role="status" aria-live="polite">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="vertx-badge vertx-badge-coral shrink-0">Cứu từ 90s</span>
+                <span id="srs-rescue-text" class="text-sm font-semibold truncate" style="color: var(--ink);">Phiên cứu từ 90 giây</span>
+              </div>
+              <button type="button" id="srs-rescue-exit-btn" class="vertx-chip text-xs shrink-0">Thoát cứu từ</button>
+            </div>
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 class="vertx-h1">Phiên ôn tập ngắt quãng</h2>
@@ -943,6 +1029,9 @@
                 </div>
               </div>
 
+              <!-- Feature 4B: Nuance Spectrum Rail (Antonyms <- Headword -> Academic Synonyms) -->
+              <div id="thesaurus-nuance-spectrum" class="vertx-bento-card p-4 sm:p-5 hidden"></div>
+
               <!-- 2 Parallel Bento Cards: Synonyms (Emerald) & Antonyms (Rose) -->
               <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
                 <!-- Left: Synonyms -->
@@ -1229,7 +1318,7 @@
             </div>
           </div>
 
-          <!-- 2-Column Bento Reader: Document Sheet (Left) + Sticky Lookup Card (Right 360px) -->
+          <!-- Focused 68ch Single-Column Reader Sheet (static right column removed) -->
           <div class="vertx-reader-grid flex-1">
             <div class="vertx-reader-sheet" id="reader-text-container">
               <div class="vertx-empty py-16">
@@ -1241,54 +1330,55 @@
               </div>
             </div>
 
-            <!-- Sticky Context Lookup Card -->
-            <aside class="vertx-reader-aside flex flex-col justify-between gap-5" aria-label="Tra từ ngữ cảnh">
-              <div class="space-y-4">
-                <div class="flex items-center justify-between border-b pb-3" style="border-color: var(--line-soft);">
-                  <span class="text-sm font-semibold" style="color: var(--ink);">Tra từ ngữ cảnh</span>
+            <!-- Floating Non-Modal Contextual X-Ray Hover Card (Desktop Popover / Mobile <=220px Bottom Sheet) -->
+            <div id="xray-hover-card" class="vm-xray-card hidden" role="dialog" aria-modal="false" aria-labelledby="lookup-word">
+              <div class="vm-xray-head">
+                <div class="flex items-center gap-2 min-w-0 flex-wrap">
+                  <h3 id="lookup-word" class="vm-xray-word">...</h3>
+                  <span id="lookup-ipa" class="vm-xray-ipa">/.../</span>
                   <span id="lookup-badge" class="vertx-badge vertx-badge-neutral">Sẵn sàng</span>
                 </div>
-
-                <div id="lookup-content" class="space-y-4">
-                  <div>
-                    <h3 id="lookup-word" class="text-2xl font-bold tracking-tight" style="color: var(--ink);">...</h3>
-                    <div class="flex items-center flex-wrap gap-2 mt-1.5">
-                      <span id="lookup-ipa" class="vertx-muted">/.../</span>
-                      <button type="button" onclick="speakLookupWord()" class="vertx-icon-btn w-8 h-8" title="Phát âm từ vựng" aria-label="Phát âm từ vựng">
-                        <i data-lucide="volume-2" class="w-4 h-4"></i>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div>
-                    <span class="vertx-muted font-semibold">Nghĩa tiếng Việt</span>
-                    <p id="lookup-meaning" class="text-base font-semibold mt-1 leading-snug" style="color: var(--ink);">Click vào một từ trong văn bản để xem nghĩa</p>
-                  </div>
-
-                  <div>
-                    <div class="flex items-center justify-between mb-1">
-                      <span class="vertx-muted font-semibold">Câu trong bài đọc</span>
-                      <button type="button" id="btn-speak-sentence" onclick="speakLookupSentence()" class="vertx-chip py-1 px-2.5 text-xs" title="Nghe đọc cả câu" aria-label="Nghe đọc cả câu">
-                        <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
-                        <span>Nghe câu</span>
-                      </button>
-                    </div>
-                    <p id="lookup-sentence" class="vertx-subcard text-xs sm:text-sm italic p-3 leading-relaxed" style="color: var(--ink-2);">...</p>
-                  </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button type="button" onclick="speakLookupWord()" class="vertx-icon-btn vm-touch-44" title="Phát âm từ vựng" aria-label="Phát âm từ vựng">
+                    <i data-lucide="volume-2" class="w-4 h-4"></i>
+                  </button>
+                  <button type="button" id="xray-close-btn" class="vertx-icon-btn vm-touch-44" title="Đóng thẻ tra từ (Esc)" aria-label="Đóng thẻ tra từ">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                  </button>
                 </div>
               </div>
 
-              <div class="space-y-2 pt-2 border-t" style="border-color: var(--line-soft);">
-                <button type="button" id="lookup-save-btn" onclick="saveLookupWordToStudy()" class="vertx-btn-primary w-full text-sm" disabled aria-label="+ Thêm vào danh sách học">
+              <div id="lookup-content" class="vm-xray-body">
+                <div class="flex items-baseline justify-between gap-2 flex-wrap">
+                  <p id="lookup-meaning" class="vm-xray-meaning">Rê chuột hoặc chạm vào một từ trong bài đọc để xem nghĩa ngữ cảnh</p>
+                </div>
+                <div id="xray-synonyms" class="vm-xray-synonyms hidden" aria-label="Từ đồng nghĩa gần nhất"></div>
+
+                <div class="vm-xray-context">
+                  <div class="flex items-center justify-between gap-2 mb-1">
+                    <span class="vertx-muted text-xs font-semibold">Câu ngữ cảnh (dùng tạo thẻ Điền từ)</span>
+                    <button type="button" id="btn-speak-sentence" onclick="speakLookupSentence()" class="vertx-chip py-1 px-2.5 text-xs" title="Nghe đọc cả câu" aria-label="Nghe đọc cả câu">
+                      <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
+                      <span>Nghe câu</span>
+                    </button>
+                  </div>
+                  <p id="lookup-sentence" class="vm-xray-sentence">...</p>
+                </div>
+              </div>
+
+              <div class="vm-xray-actions">
+                <button type="button" id="lookup-save-btn" onclick="saveLookupWordToStudy()" class="vertx-btn-primary flex-1 text-xs sm:text-sm" disabled aria-label="+ Lưu thành thẻ Điền từ từ câu này">
                   <i data-lucide="bookmark-plus" class="w-4 h-4"></i>
-                  <span>+ Thêm vào danh sách học</span>
+                  <span>+ Lưu thành thẻ Điền từ từ câu này</span>
                 </button>
-                <button type="button" id="lookup-thesaurus-btn" onclick="openThesaurusFromReader()" class="vertx-btn-secondary w-full text-xs" aria-label="Tra từ đồng nghĩa &amp; trái nghĩa">
-                  <i data-lucide="split" class="w-3.5 h-3.5"></i>
-                  <span>Tra từ đồng nghĩa &amp; trái nghĩa</span>
+                <button type="button" id="xray-practice-cloze-btn" class="vertx-btn-secondary hidden text-xs" aria-label="Luyện Điền từ ngay">
+                  <span>Luyện Điền từ</span>
+                </button>
+                <button type="button" id="lookup-thesaurus-btn" onclick="openThesaurusFromReader()" class="vertx-icon-btn vm-touch-44" title="Tra từ đồng nghĩa &amp; trái nghĩa" aria-label="Tra từ đồng nghĩa &amp; trái nghĩa">
+                  <i data-lucide="split" class="w-4 h-4"></i>
                 </button>
               </div>
-            </aside>
+            </div>
           </div>
         </section>
 
@@ -1798,8 +1888,9 @@
   <audio id="global-tts-audio" preload="auto" class="hidden"></audio>
 
   <!-- Application Logic & UI Motion Runtime (Cache-Busted) -->
-  <script src="/static/js/auth.js?v=20261227_auth2"></script>
-  <script src="/static/app.js?v=20261231_vertx8"></script>
+  <script src="/static/js/auth.js?v=20270102_p4"></script>
+  <script src="/static/app.js?v=20270102_p6"></script>
   <script src="/static/js/ui-motion.js?v=20261231_vertx6"></script>
+  <script src="/static/js/learning-innovations.js?v=20270102_p4" defer></script>
 </body>
 </html>

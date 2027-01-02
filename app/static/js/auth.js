@@ -74,6 +74,9 @@
       btn.classList.toggle('opacity-60', !!loading);
       btn.classList.toggle('cursor-not-allowed', !!loading);
     }
+    if (window.VocabInnovations && typeof window.VocabInnovations.setAuthGateLoading === 'function') {
+      window.VocabInnovations.setAuthGateLoading(!!loading, label);
+    }
   }
 
   function showAuthGate(errorMsg, options) {

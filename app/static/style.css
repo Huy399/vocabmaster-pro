@@ -327,23 +327,14 @@ html.dark .reader-word.is-saved {
 }
 
 html.dark #pane-reader .bg-slate-50:not([class*="uiv-"]) {
-  background-color: rgba(13, 18, 32, 0.85);
-  border-color: rgba(255, 255, 255, 0.08);
+  background-color: var(--surface-2, #20232A);
+  border-color: var(--line, rgba(255, 255, 255, 0.08));
 }
 
 html.dark #lookup-sentence {
-  background-color: rgba(17, 22, 37, 0.85);
-  border-color: rgba(255, 255, 255, 0.08);
+  background-color: var(--surface-2, #20232A);
+  border-color: var(--line, rgba(255, 255, 255, 0.08));
   color: #d4d4d8;
-}
-
-/* Modals & Popups in Dark Mode (scoped away from .uiv-modal-panel & .uiv-toast-card) */
-html.dark #modal-settings > div:not([class*="uiv-"]),
-html.dark #modal-add-word > div:not([class*="uiv-"]),
-html.dark #modal-upload > div:not([class*="uiv-"]) {
-  background-color: #0d1220 !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.9) !important;
 }
 
 html.dark #toast:not([class*="uiv-"]) {
@@ -352,20 +343,20 @@ html.dark #toast:not([class*="uiv-"]) {
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.8) !important;
 }
 
-/* Table in Dark Mode (non-important so uiverse-tables-modals.css wins cleanly) */
+/* Table in Dark Mode */
 html.dark table th {
-  background-color: rgba(11, 15, 25, 0.9);
-  color: #94a3b8;
-  border-color: rgba(255, 255, 255, 0.08);
+  background-color: var(--surface-2, #20232A);
+  color: var(--ink-3, #9CA3AF);
+  border-color: var(--line, rgba(255, 255, 255, 0.08));
 }
 
 html.dark table tr:hover td {
-  background-color: rgba(30, 41, 59, 0.5);
+  background-color: var(--surface-hover, #262A33);
 }
 
 html.dark #vocab-pagination select {
-  background-color: rgba(13, 18, 32, 0.85);
-  border-color: rgba(255, 255, 255, 0.12);
+  background-color: var(--surface-2, #20232A);
+  border-color: var(--line, rgba(255, 255, 255, 0.12));
   color: #f4f4f5;
 }
 

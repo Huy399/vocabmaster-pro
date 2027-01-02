@@ -283,7 +283,6 @@ const state = {
   geminiModel: AI_PROVIDERS_CONFIG.gemini.defaultModel,
   ttsVoice: 'en-US',
   themeMode: localStorage.getItem('vocabmaster_theme_mode') || 'system',
-  themeColor: localStorage.getItem('vocabmaster_theme_color') || 'indigo',
 
   // Background Settings (hydrated per-user after VocabAuth.init)
   bgUrl: '',
@@ -874,6 +873,7 @@ document.addEventListener('DOMContentLoaded', () => {
       onAuthenticated: () => {
         resetUserSessionState();
         reloadUserPreferencesAndBootstrap();
+        window.VocabInnovations?.checkPendingSprintSync?.();
       },
       onSignedOut: () => {
         resetUserSessionState();
@@ -885,14 +885,18 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 function handleGlobalKeydown(e) {
-  // Close open modal on Escape (even if focus is currently inside an input)
+  // Close open modal or floating X-Ray Hover Card on Escape (even if focus is inside an input)
   if (e.key === 'Escape') {
+    if (window.VocabInnovations?.isXRayOpen?.()) {
+      window.VocabInnovations.closeXRayCard(true);
+      return;
+    }
     closeAllModals();
     return;
   }
 
-  // Ignore shortcuts when already handled
-  if (e.defaultPrevented) return;
+  // Ignore shortcuts when already handled or while Vietnamese/CJK IME is composing
+  if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
   const textInputSelector = 'input, textarea, select, [contenteditable="true"], [contenteditable=""]';
   if ((e.target && typeof e.target.closest === 'function' && e.target.closest(textInputSelector)) ||
       (document.activeElement && typeof document.activeElement.closest === 'function' && document.activeElement.closest(textInputSelector))) {
@@ -903,14 +907,18 @@ function handleGlobalKeydown(e) {
     const interactiveSelector = 'button, a[href], [role="button"], [role="tab"], summary';
     if ((e.target && typeof e.target.closest === 'function' && e.target.closest(interactiveSelector)) ||
         (document.activeElement && typeof document.activeElement.closest === 'function' && document.activeElement.closest(interactiveSelector))) {
-      return;
+      // Allow Space on #flashcard-3d itself to flip cleanly without double-handling
+      const activeEl = document.activeElement;
+      if (!((e.code === 'Space' || e.key === ' ') && activeEl && activeEl.id === 'flashcard-3d')) {
+        return;
+      }
     }
   }
   // Ignore shortcuts with modifier keys (Ctrl, Alt, Meta)
   if (e.ctrlKey || e.altKey || e.metaKey) return;
 
-  // If any modal is open, ignore learning shortcuts
-  const openModal = document.querySelector('#modal-upload:not(.hidden), #modal-settings:not(.hidden), #modal-add-word:not(.hidden), #premade-modal:not(.hidden), #modal-import-report:not(.hidden)');
+  // If any modal or auth-gate is open, ignore learning shortcuts
+  const openModal = document.querySelector('#auth-gate:not(.hidden), #modal-upload:not(.hidden), #modal-settings:not(.hidden), #modal-add-word:not(.hidden), #premade-modal:not(.hidden), #modal-import-report:not(.hidden), #modal-confirm-danger:not(.hidden)');
   if (openModal) return;
 
   const activePane = document.querySelector('.tab-pane:not(.hidden)');
@@ -934,6 +942,8 @@ function handleGlobalKeydown(e) {
       rateCard(4);
     } else if (e.key === '5') {
       rateCard(5);
+    } else if (window.VocabInnovations?.handleGhostKeydown?.(e)) {
+      return;
     }
   } else if (activePane.id === 'pane-srs') {
     if (e.code === 'Space') {
@@ -1098,6 +1108,7 @@ function switchTab(tabName) {
 
   // Abort pending Reader document loading & lookup if navigating away
   if (tabName !== 'reader') {
+    window.VocabInnovations?.closeXRayCard?.(false);
     if (typeof readerAbortCtrl !== 'undefined' && readerAbortCtrl) {
       readerAbortCtrl.abort();
       readerAbortCtrl = null;
@@ -1184,10 +1195,12 @@ function switchTab(tabName) {
     });
   }
 
-  // Show 4 Bento KPI strip only on default Flashcards tab to give full vertical room on the other 9 tabs
-  const kpiStrip = document.getElementById('vertx-kpi-strip');
-  if (kpiStrip) {
-    kpiStrip.classList.toggle('hidden', tabName !== 'flashcards');
+  // Sync Compact HUD & Collapsible Bento Drawer visibility (Flashcards tab only)
+  if (window.VocabInnovations && typeof window.VocabInnovations.syncTabHudVisibility === 'function') {
+    window.VocabInnovations.syncTabHudVisibility(tabName);
+  } else {
+    const kpiStrip = document.getElementById('vertx-kpi-strip');
+    if (kpiStrip) kpiStrip.classList.add('hidden');
   }
 
   // Hide all panes
@@ -1260,9 +1273,9 @@ async function loadStats() {
     const dueProgressEl = document.getElementById('kpi-due-progress');
     if (dueProgressEl) {
       const reviewedRatio = totalWords > 0
-        ? Math.max(8, Math.min(100, Math.round(((totalWords - dueReviews) / totalWords) * 100)))
+        ? Math.max(0.08, Math.min(1, (totalWords - dueReviews) / totalWords))
         : 0;
-      dueProgressEl.style.width = `${reviewedRatio}%`;
+      dueProgressEl.style.transform = `scaleX(${reviewedRatio.toFixed(3)})`;
     }
 
     if (_prevMasteredWords !== null && nextMastered > _prevMasteredWords) {
@@ -1275,6 +1288,7 @@ async function loadStats() {
     const navTotal = document.getElementById('nav-badge-total');
     if (navTotal) navTotal.textContent = totalWords;
     syncNavBadgeMirrors();
+    window.VocabInnovations?.renderMemoryDecayBento?.();
   } catch (err) {
     console.error('Error fetching stats:', err);
   }
@@ -1578,6 +1592,7 @@ async function loadWords() {
     syncNavBadgeMirrors();
     renderFlashcard();
     renderVocabTable();
+    window.VocabInnovations?.renderMemoryDecayBento?.();
   } catch (err) {
     if (err && err.name === 'AbortError') return;
     if (!isFlowCurrent('loadWords', seq)) return;
@@ -2116,6 +2131,9 @@ function renderFlashcard() {
     if (backExamNote) { backExamNote.textContent = ''; backExamNote.classList.add('hidden'); }
     const backExamMeta = document.getElementById('fc-back-exam-meta');
     if (backExamMeta) { backExamMeta.innerHTML = ''; backExamMeta.classList.add('hidden'); }
+    const backNuance = document.getElementById('fc-back-nuance');
+    if (backNuance) { backNuance.innerHTML = ''; backNuance.classList.add('hidden'); }
+    window.VocabInnovations?.renderGhostTyping?.(null);
 
     if (jumpInput) { jumpInput.value = 0; jumpInput.max = 0; }
     if (totalCount) totalCount.textContent = '/ 0';
@@ -2173,26 +2191,24 @@ function renderFlashcard() {
     document.getElementById('fc-back-example').textContent = cleanSentence ? `"${cleanSentence}"` : `Example for ${fcWord}`;
   }
 
+  const backNuance = document.getElementById('fc-back-nuance');
   const backExamMeta = document.getElementById('fc-back-exam-meta');
+  const synsList = Array.isArray(w.synonyms) ? w.synonyms.slice(0, 5) : [];
+  const antsList = Array.isArray(w.antonyms) ? w.antonyms.slice(0, 5) : [];
+
+  if (backNuance && window.VocabInnovations && typeof window.VocabInnovations.renderNuanceSpectrum === 'function') {
+    window.VocabInnovations.renderNuanceSpectrum(backNuance, {
+      headword: fcWord,
+      synonyms: synsList.map(s => ({ word: s })),
+      antonyms: antsList.map(a => ({ word: a })),
+      compact: true,
+    });
+  }
+
   if (backExamMeta) {
-    const syns = Array.isArray(w.synonyms) ? w.synonyms.slice(0, 5) : [];
-    const ants = Array.isArray(w.antonyms) ? w.antonyms.slice(0, 5) : [];
     const refs = Array.isArray(w.exam_refs) ? w.exam_refs : [];
     const crossCount = Number(w.cross_exam_count) || 1;
     const parts = [];
-
-    if (syns.length > 0) {
-      const pills = syns.map(s =>
-        `<button type="button" data-word="${escapeHtml(s)}" onclick="event.stopPropagation(); speakText(this.getAttribute('data-word'))" class="vertx-badge vertx-badge-emerald cursor-pointer">${escapeHtml(s)}</button>`
-      ).join('');
-      parts.push(`<div class="flex flex-wrap items-center gap-1.5"><span class="vertx-muted font-semibold mr-1">Đồng nghĩa:</span>${pills}</div>`);
-    }
-    if (ants.length > 0) {
-      const pills = ants.map(a =>
-        `<button type="button" data-word="${escapeHtml(a)}" onclick="event.stopPropagation(); speakText(this.getAttribute('data-word'))" class="vertx-badge vertx-badge-rose cursor-pointer">${escapeHtml(a)}</button>`
-      ).join('');
-      parts.push(`<div class="flex flex-wrap items-center gap-1.5"><span class="vertx-muted font-semibold mr-1">Trái nghĩa:</span>${pills}</div>`);
-    }
 
     const badges = [];
     refs.forEach(r => {
@@ -2218,6 +2234,8 @@ function renderFlashcard() {
       backExamMeta.classList.add('hidden');
     }
   }
+
+  window.VocabInnovations?.renderGhostTyping?.(w);
 
   // Dynamic SM-2 interval previews on Flashcard rating buttons
   for (let q = 1; q <= 5; q++) {
@@ -2295,6 +2313,7 @@ async function rateCard(quality) {
       if (resData && resData.word) {
         Object.assign(current, resData.word);
       }
+      window.VocabInnovations?.recordReviewActivity?.(current.id);
       loadStats();
       showToast(`Đã ghi nhận đánh giá cho "${current.word}"`);
       nextCard();
@@ -2325,6 +2344,15 @@ async function initSrsSession() {
     fsrsFeedbackEl.classList.add('hidden');
     fsrsFeedbackEl.textContent = '';
   }
+  const rescueQueue = window.VocabInnovations?.consumeActiveRescueQueue?.();
+  if (Array.isArray(rescueQueue) && rescueQueue.length > 0) {
+    state.dueWords = rescueQueue;
+    state.srsIndex = 0;
+    state.srsReviewedCount = 0;
+    renderSrsCard();
+    return;
+  }
+
   srsAbortCtrl = new AbortController();
   const signal = srsAbortCtrl.signal;
 
@@ -2584,9 +2612,11 @@ async function submitSrsReview(quality) {
           fsrsFeedbackEl.classList.remove('hidden');
         }
       }
+      window.VocabInnovations?.recordReviewActivity?.(w.id);
       loadStats();
       state.srsReviewedCount = (state.srsReviewedCount || 0) + 1;
       state.srsIndex++;
+      window.VocabInnovations?.onSrsCardReviewed?.();
       renderSrsCard();
     }
   } catch (err) {
@@ -3917,6 +3947,17 @@ function renderThesaurusResult(data) {
     levelEl.classList.toggle('hidden', !data.cefr_level);
   }
 
+  // Render Nuance Spectrum Rail above Synonyms/Antonyms cards
+  const spectrumEl = document.getElementById('thesaurus-nuance-spectrum');
+  if (spectrumEl && window.VocabInnovations && typeof window.VocabInnovations.renderNuanceSpectrum === 'function') {
+    window.VocabInnovations.renderNuanceSpectrum(spectrumEl, {
+      headword: data.word || '',
+      synonyms: Array.isArray(data.synonyms) ? data.synonyms : [],
+      antonyms: Array.isArray(data.antonyms) ? data.antonyms : [],
+      compact: false,
+    });
+  }
+
   // Render Synonyms
   renderThesaurusList('thesaurus-synonyms-grid', 'thesaurus-syn-count', data.synonyms || [], 'synonym');
 
@@ -4206,10 +4247,10 @@ function renderThesaurusList(containerId, countId, items, type) {
           <p class="thesaurus-meaning-text text-xs mt-1 leading-relaxed break-words" style="color: var(--ink-2);">${escapeHtml(meaningClean)}</p>
         </div>
         <div class="flex items-center gap-1 flex-shrink-0">
-          <button type="button" class="thesaurus-btn-speak vertx-icon-btn w-8 h-8" title="Phát âm">
+          <button type="button" class="thesaurus-btn-speak vertx-icon-btn w-8 h-8" title="Phát âm" aria-label="Nghe phát âm ${escapeHtml(it.word)}">
             <i data-lucide="volume-2" class="w-3.5 h-3.5"></i>
           </button>
-          <button type="button" class="thesaurus-btn-save vertx-icon-btn w-8 h-8" style="${isSaved ? 'color: var(--emerald-ink); cursor: default;' : ''}" title="${isSaved ? 'Đã lưu trong kho' : 'Thêm vào kho từ'}" ${isSaved ? 'disabled' : ''}>
+          <button type="button" class="thesaurus-btn-save vertx-icon-btn w-8 h-8" style="${isSaved ? 'color: var(--emerald-ink); cursor: default;' : ''}" title="${isSaved ? 'Đã lưu trong kho' : 'Thêm vào kho từ'}" aria-label="${isSaved ? `Đã lưu ${escapeHtml(it.word)} trong kho` : `Lưu từ ${escapeHtml(it.word)} vào kho học`}" ${isSaved ? 'disabled' : ''}>
             <i data-lucide="${isSaved ? 'check' : 'plus'}" class="w-3.5 h-3.5"></i>
           </button>
         </div>
@@ -4374,7 +4415,10 @@ function setupReaderDelegation() {
         || wordEl.closest('[data-sentence]')?.getAttribute('data-sentence')
         || '';
       const cleanWord = normalizeLookupWord(rawWord);
-      if (cleanWord) lookupWord(cleanWord, sentence);
+      if (cleanWord) {
+        window.VocabInnovations?.openXRayForElement?.(wordEl, { pinned: true });
+        lookupWord(cleanWord, sentence, { silent: false });
+      }
     }
   });
 
@@ -4451,7 +4495,7 @@ async function loadReaderDoc(docId) {
         tbl += `
           <tr class="hover:bg-slate-50/80 dark:hover:bg-zinc-800/60 transition" data-sentence="${escapeHtml(displaySentence)}">
             <td class="py-2 px-3.5 font-semibold text-slate-800 dark:text-zinc-100">
-              <span class="reader-word ${savedClass} cursor-pointer" data-word="${escapeHtml(row.word)}">${escapeHtml(row.word)}</span>
+              <button type="button" class="reader-word ${savedClass} cursor-pointer" data-word="${escapeHtml(row.word)}" aria-haspopup="dialog">${escapeHtml(row.word)}</button>
             </td>
             <td class="py-2 px-2">
               <span class="px-1.5 py-0.5 text-[11px] rounded bg-slate-100 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400 font-mono">${escapeHtml(row.pos || '-')}</span>
@@ -4537,7 +4581,8 @@ async function loadReaderDoc(docId) {
                 const clean = tok.toLowerCase();
                 const isSaved = savedWordSet.has(clean);
                 const savedClass = isSaved ? 'is-saved' : '';
-                lineHtml += `<span class="reader-word ${savedClass} cursor-pointer" data-word="${escapeHtml(tok)}">${escapeHtml(tok)}</span>`;
+                const academicClass = (!isSaved && tok.length >= 7) ? ' xray-academic' : '';
+                lineHtml += `<button type="button" class="reader-word ${savedClass}${academicClass} cursor-pointer" data-word="${escapeHtml(tok)}" aria-haspopup="dialog">${escapeHtml(tok)}</button>`;
               } else {
                 lineHtml += escapeHtml(tok);
               }
@@ -4665,13 +4710,19 @@ async function clearAllDocuments() {
   });
 }
 
-async function lookupWord(word, contextSentence = '') {
+async function lookupWord(word, contextSentence = '', options = {}) {
   const cleanWord = normalizeLookupWord(word);
   if (!cleanWord) return;
   state.activeLookupWord = cleanWord;
 
-  // Phát âm ngay lập tức trong sự kiện click của người dùng để bảo toàn User Gesture token
-  speakText(cleanWord);
+  // Phát âm ngay lập tức khi click chủ động (im lặng khi hover lướt để tránh ồn)
+  if (!options || !options.silent) {
+    speakText(cleanWord);
+  }
+
+  const practiceClozeBtn = document.getElementById('xray-practice-cloze-btn');
+  if (practiceClozeBtn) practiceClozeBtn.classList.add('hidden');
+  window.VocabInnovations?.updateXRaySynonyms?.(cleanWord);
 
   document.getElementById('lookup-word').textContent = cleanWord;
   document.getElementById('lookup-badge').textContent = 'Đang tra cứu...';
@@ -4710,7 +4761,7 @@ async function lookupWord(word, contextSentence = '') {
     
     const saveBtn = document.getElementById('lookup-save-btn');
     saveBtn.disabled = true;
-    saveBtn.innerHTML = '<i data-lucide="bookmark-plus" class="w-4 h-4 mr-1"></i><span>+ Thêm vào danh sách học</span>';
+    saveBtn.innerHTML = '<i data-lucide="bookmark-plus" class="w-4 h-4 mr-1"></i><span>+ Lưu thành thẻ Điền từ từ câu này</span>';
 
     const cacheKey = cleanWord.toLowerCase();
 
@@ -4894,7 +4945,7 @@ async function saveLookupWordToStudy() {
       })
     });
     if (res.ok) {
-      showToast(`Đã thêm "${word}" vào kho từ vựng`);
+      showToast(`Đã lưu "${word}" thành thẻ Điền từ (Cloze) từ câu đang đọc!`);
       await loadWords();
       await loadStats();
 
@@ -4908,7 +4959,9 @@ async function saveLookupWordToStudy() {
 
       // Xóa cache thesaurus để trạng thái is_saved được làm mới
       thesaurusCache.clear();
-      lookupWord(word, sentence); // refresh card state
+      lookupWord(word, sentence, { silent: true }); // refresh card state
+      const practiceBtn = document.getElementById('xray-practice-cloze-btn');
+      if (practiceBtn) practiceBtn.classList.remove('hidden');
     }
   } catch (err) {
     showToast('Lỗi khi lưu từ');
@@ -5451,6 +5504,8 @@ async function startUpload() {
 function initTheme() {
   const savedMode = localStorage.getItem('vocabmaster_theme_mode') || 'system';
   document.documentElement.removeAttribute('data-theme');
+  document.documentElement.removeAttribute('data-palette');
+  localStorage.removeItem('vocabmaster_theme_color');
 
   applyThemeMode(savedMode);
   initFont();
@@ -5502,10 +5557,12 @@ function setThemeMode(mode) {
 
 function applyThemeColor() {
   document.documentElement.removeAttribute('data-theme');
+  document.documentElement.removeAttribute('data-palette');
 }
 
 function setThemeColor() {
   document.documentElement.removeAttribute('data-theme');
+  document.documentElement.removeAttribute('data-palette');
 }
 
 // ==========================================
